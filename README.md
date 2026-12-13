@@ -146,9 +146,9 @@ Snoozy is not distributed through the App Store.
 Launch at login is off until you turn it on, and Snoozy follows sessions only
 while it is running.
 
-Snoozy must run directly from `/Applications/Snoozy.app`. A copy in a
-subfolder, on the mounted DMG, or in Downloads cannot manage the closed-lid
-service.
+Snoozy must run directly from the Applications folder, such as
+`/Applications/Snoozy.app`. A copy in a subfolder, on the mounted DMG, or in
+Downloads cannot manage the closed-lid service.
 
 Codex requires one manual trust step.
 Run `/hooks` in Codex.

@@ -41,9 +41,9 @@ so a missing terminal event can leave a record Working until the 12-hour stale
 record backstop removes it.
 
 **Closed-lid support is unavailable.** Confirm Snoozy is running directly
-from `/Applications/Snoozy.app`. Then check **System Settings → General →
-Login Items & Extensions → App Background Activity** for the closed-lid service
-approval.
+from the Applications folder, such as `/Applications/Snoozy.app`. Then check
+**System Settings → General → Login Items & Extensions → App Background
+Activity** for the closed-lid service approval.
 
 **Can Snoozy follow remote, cloud, or SSH sessions?** No. It observes only
 supported local sessions running on the same Mac.
@@ -64,9 +64,9 @@ Running both apps is not supported: their closed-lid services both manage the
 Mac's sleep setting. If you don't switch, Let It Brew 1.0.x keeps working, but
 it gets no more updates.
 
-**Why must the app be in `/Applications`?** The privileged closed-lid service is
-tied to the exact signed app at `/Applications/Snoozy.app`. Running from a
-subfolder, mounted DMG, or Downloads disables closed-lid management.
+**Why must the app be in `/Applications`?** The privileged closed-lid service
+works only with the signed Snoozy app directly inside `/Applications`. Running
+from a subfolder, mounted DMG, or Downloads disables closed-lid management.
 
 **Do settings survive an update?** Yes. Updating replaces the app bundle while
 leaving preferences, agent connections, and session data in place. About 30

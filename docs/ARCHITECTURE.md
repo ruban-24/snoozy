@@ -400,11 +400,12 @@ without guessing a value, where an unreadable sleep debt blocks.
 An app that asks a root process to change your sleep settings has to prove, both
 ways, that it is talking to the intended peer. Three gates do that.
 
-**1. Location and team.** `BackgroundServiceEligibility` requires the app to be
-running from exactly `/Applications/Snoozy.app` and to carry Apple Developer
-Team `MV2UL94MDC`. A copy in Downloads, on the mounted DMG, or inside a subfolder
-is refused before an `SMAppService` is even constructed. This is why the README
-insists on that exact path.
+**1. Location and team.** `BackgroundServiceEligibility` requires the running
+bundle to sit directly inside `/Applications`, to have Snoozy's bundle
+identifier, and to be signed with that identifier by Apple Developer Team
+`MV2UL94MDC`. The bundle's file name is not checked. A copy in Downloads, on
+the mounted DMG, or inside a subfolder is refused before an `SMAppService` is
+even constructed. This is why the README insists on the Applications folder.
 
 **2. Signature, not path.** `RuntimeSigningIdentity` validates the live code
 signature and reads the Team ID from signing metadata, falling back to the
