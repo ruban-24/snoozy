@@ -391,8 +391,11 @@ private func holds(_ sessions: [SessionRecord], _ children: [AgentChildProcess])
             runningApprovals: running
         ).holdSystem)
     }
-    for tool in [AgentID.claude, .copilot, .gemini, .qwen] {
+    for tool in [AgentID.claude, .copilot, .qwen] {
         #expect(RunningApprovals.answerIsSilent(waiting(tool: tool)))
+    }
+    for tool in [AgentID.cursor, .antigravity] {
+        #expect(!RunningApprovals.answerIsSilent(waiting(tool: tool)))
     }
 }
 

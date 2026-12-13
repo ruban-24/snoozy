@@ -11,9 +11,10 @@ public enum UninstallStep: String, CaseIterable, Equatable, Sendable {
     case removeCopilotHooks
     case removePiHooks
     case removeCursorHooks
-    case removeGeminiHooks
+    case removeAntigravityHooks
     case removeQwenHooks
     case removeKimiHooks
+    case removeLegacyGeminiHooks
     case retainBundleForHookRetry
     case disableLaunchAtLogin
     case deleteUserData
@@ -26,7 +27,8 @@ public enum UninstallStep: String, CaseIterable, Equatable, Sendable {
             true
         case .removeClaudeHooks, .removeCodexHooks,
              .removeOpenCodeHooks, .removeCopilotHooks, .removePiHooks,
-             .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
+             .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
+             .removeLegacyGeminiHooks,
              .retainBundleForHookRetry,
              .disableLaunchAtLogin,
              .deleteUserData, .clearPreferences, .trashBundle:
@@ -75,9 +77,11 @@ public protocol UninstallEnvironment: AnyObject, Sendable {
     func removeCopilotHooks() async -> Result<Void, UninstallFailure>
     func removePiHooks() async -> Result<Void, UninstallFailure>
     func removeCursorHooks() async -> Result<Void, UninstallFailure>
-    func removeGeminiHooks() async -> Result<Void, UninstallFailure>
+    func removeAntigravityHooks() async -> Result<Void, UninstallFailure>
     func removeQwenHooks() async -> Result<Void, UninstallFailure>
     func removeKimiHooks() async -> Result<Void, UninstallFailure>
+    /// Removes the Gemini CLI hooks an earlier Snoozy installed before Gemini CLI was retired.
+    func removeLegacyGeminiHooks() async -> Result<Void, UninstallFailure>
     func disableLaunchAtLogin() async -> Result<Void, UninstallFailure>
     func deleteUserData() async -> Result<Void, UninstallFailure>
     func clearPreferences() async -> Result<Void, UninstallFailure>
@@ -144,9 +148,10 @@ public final class UninstallCoordinator {
             environment.removeCopilotHooks,
             environment.removePiHooks,
             environment.removeCursorHooks,
-            environment.removeGeminiHooks,
+            environment.removeAntigravityHooks,
             environment.removeQwenHooks,
             environment.removeKimiHooks,
+            environment.removeLegacyGeminiHooks,
         ]
 
         var leftovers: [UninstallFailure] = []

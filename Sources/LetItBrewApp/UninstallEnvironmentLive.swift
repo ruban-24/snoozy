@@ -104,8 +104,15 @@ extension LetItBrewAppModel: UninstallEnvironment {
         await removeHooks(agentID: "cursor", agentName: "Cursor", step: .removeCursorHooks)
     }
 
-    func removeGeminiHooks() async -> Result<Void, UninstallFailure> {
-        await removeHooks(agentID: "gemini", agentName: "Gemini CLI", step: .removeGeminiHooks)
+    func removeAntigravityHooks() async -> Result<Void, UninstallFailure> {
+        await removeHooks(agentID: "antigravity", agentName: "Antigravity", step: .removeAntigravityHooks)
+    }
+
+    func removeLegacyGeminiHooks() async -> Result<Void, UninstallFailure> {
+        await removeHooks(
+            agentID: GeminiHooks.retiredAgentKey, agentName: "Gemini CLI", step: .removeLegacyGeminiHooks,
+            howToRemove: "To remove the Gemini CLI hooks an earlier Snoozy added, delete the entries ending in __snoozy_gemini_hook from ~/.gemini/settings.json. Without Snoozy they do nothing."
+        )
     }
 
     func removeQwenHooks() async -> Result<Void, UninstallFailure> {
@@ -119,8 +126,11 @@ extension LetItBrewAppModel: UninstallEnvironment {
     private func removeHooks(
         agentID: String,
         agentName: String,
-        step: UninstallStep
+        step: UninstallStep,
+        howToRemove: String? = nil
     ) async -> Result<Void, UninstallFailure> {
+        let howToRemove = howToRemove
+            ?? "To remove Snoozy's \(agentName) hooks, restore Snoozy from the Trash if needed, open it, disconnect \(agentName) in Settings → Agents, then try uninstalling again. Until then, the hooks are inert."
         let helperURL = helperURL
         let results = await Task.detached(priority: .userInitiated) {
             AgentHelperBatchRunner.run(
@@ -133,14 +143,14 @@ extension LetItBrewAppModel: UninstallEnvironment {
         guard let result = results.first else {
             return failure(
                 step,
-                "To remove Snoozy's \(agentName) hooks, restore Snoozy from the Trash if needed, open it, disconnect \(agentName) in Settings → Agents, then try uninstalling again. Until then, the hooks are inert.",
+                howToRemove,
                 "no result"
             )
         }
         guard result.succeeded else {
             return failure(
                 step,
-                "To remove Snoozy's \(agentName) hooks, restore Snoozy from the Trash if needed, open it, disconnect \(agentName) in Settings → Agents, then try uninstalling again. Until then, the hooks are inert.",
+                howToRemove,
                 result.timedOut ? "timed out" : "status \(result.status): \(result.output)"
             )
         }

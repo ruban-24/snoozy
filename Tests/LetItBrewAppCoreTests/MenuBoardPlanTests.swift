@@ -78,7 +78,7 @@ private let realCase = [
 private let mixedCase = [
     input("a-2db1", tool: "claude", folder: "/work/snoozy", state: .waitingForApproval),
     input("a-c462", folder: "/work/snoozy", minutes: 41),
-    input("a-7d20", tool: "gemini", folder: "/work/snoozy", minutes: 12),
+    input("a-7d20", tool: "antigravity", folder: "/work/snoozy", minutes: 12),
     input("a-3e5a", tool: "claude", folder: "/work/snoozy", state: .monitoring, minutes: 63),
     input("a-0001", folder: "/work/website", minutes: 35),
     input("a-0002", tool: "cursor", folder: "/work/website", minutes: 27),

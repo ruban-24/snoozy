@@ -136,9 +136,9 @@ public enum AgentDiskInspection {
         case .cursor:
             _ = try CursorHooks.install(into: data, cliPath: helperPath)
             return CursorHooks.report(for: data, cliPath: helperPath)
-        case .gemini:
-            _ = try GeminiHooks.adapter.install(into: data, cliPath: helperPath)
-            return GeminiHooks.adapter.report(for: data, cliPath: helperPath)
+        case .antigravity:
+            _ = try AntigravityHooks.install(into: data, cliPath: helperPath)
+            return AntigravityHooks.report(for: data, cliPath: helperPath)
         case .qwen:
             _ = try QwenHooks.adapter.install(into: data, cliPath: helperPath)
             return QwenHooks.adapter.report(for: data, cliPath: helperPath)

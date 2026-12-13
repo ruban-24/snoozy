@@ -1584,7 +1584,7 @@ final class LetItBrewAppModel: ObservableObject {
         case .pi: PiExtension.extensionURL(home: home, environment: environment)
         case .copilot: CopilotHooks.hooksURL(home: home, environment: environment)
         case .cursor: CursorHooks.hooksURL(home: home)
-        case .gemini: GeminiHooks.settingsURL(home: home, environment: environment)
+        case .antigravity: AntigravityHooks.hooksURL(home: home)
         case .qwen: QwenHooks.settingsURL(home: home, environment: environment)
         case .kimi: KimiHooks.configURL(home: home, environment: environment)
         }
@@ -1600,8 +1600,16 @@ final class LetItBrewAppModel: ObservableObject {
         let executable = helperURL.path
         let codexExecutable = CodexExecutableLocator.locate()
         let home = FileManager.default.homeDirectoryForCurrentUser
+        let environment = ProcessInfo.processInfo.environment
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
         let work = Task.detached {
+            let registryURL = home.appendingPathComponent("Library/Application Support/Snoozy/agent-hook-targets.json")
+            if LegacyGeminiCleanup.isNeeded(
+                registry: AgentLiveDiskReader.readRegistry(at: registryURL),
+                settings: try? Data(contentsOf: GeminiHooks.settingsURL(home: home, environment: environment))
+            ) {
+                _ = Self.runHelper(at: executable, arguments: ["uninstall", GeminiHooks.retiredAgentKey])
+            }
             let outcomes = AgentLaunchOutcomeCoordinator.execute(
                 preparations,
                 runRecorded: { agentID in
@@ -1679,7 +1687,7 @@ final class LetItBrewAppModel: ObservableObject {
         case .pi: configured = PiExtension.extensionURL(home: home, environment: environment)
         case .copilot: configured = CopilotHooks.hooksURL(home: home, environment: environment)
         case .cursor: configured = CursorHooks.hooksURL(home: home)
-        case .gemini: configured = GeminiHooks.settingsURL(home: home, environment: environment)
+        case .antigravity: configured = AntigravityHooks.hooksURL(home: home)
         case .qwen: configured = QwenHooks.settingsURL(home: home, environment: environment)
         case .kimi: configured = KimiHooks.configURL(home: home, environment: environment)
         }
@@ -2012,7 +2020,7 @@ final class LetItBrewAppModel: ObservableObject {
             }
         }
 
-        for agent in [AgentID.opencode, .copilot, .pi, .cursor, .gemini, .qwen, .kimi] where agentIDs.contains(agent.rawValue) {
+        for agent in [AgentID.opencode, .copilot, .pi, .cursor, .antigravity, .qwen, .kimi] where agentIDs.contains(agent.rawValue) {
             if disconnected.contains(agent.rawValue) {
                 health.append(AgentHookHealth(id: agent.rawValue, name: agent.displayName, state: .actionNeeded, details: ["Disconnected. Choose Connect to use this agent with Snoozy."], disposition: .intentionallyDisconnected))
                 continue

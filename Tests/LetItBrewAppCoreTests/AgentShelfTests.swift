@@ -10,7 +10,7 @@ import Testing
     @Test func showsEveryAgentInTheUsualOrder() {
         let grid = WelcomeAgentGrid(detected: [.kimi], connected: [.claude])
         #expect(grid.shelf.map(\.agent)
-            == [.claude, .codex, .opencode, .copilot, .pi, .cursor, .gemini, .qwen, .kimi])
+            == [.claude, .codex, .opencode, .copilot, .pi, .cursor, .antigravity, .qwen, .kimi])
     }
 
     @Test func aSelectedAgentIsTickedOutlinedAndCanBeClicked() {
@@ -55,36 +55,36 @@ import Testing
         disposition: AgentConnectionDisposition = .managed,
         details: [String] = []
     ) -> AgentShelfItem {
-        .watching(.gemini, isWatched: isWatched, state: state, disposition: disposition, details: details)
+        .watching(.antigravity, isWatched: isWatched, state: state, disposition: disposition, details: details)
     }
 
     @Test func aConnectedAgentIsLockedOutlinedAndStillDisconnects() {
-        let gemini = item(isWatched: true, .connected)
-        #expect(gemini.status == "Connected")
-        #expect(gemini.mark == .lock)
-        #expect(gemini.isOutlined)
-        #expect(gemini.isEnabled)
-        #expect(gemini.help == "Disconnect Gemini CLI")
-        #expect(gemini.spokenStatus == "Connected")
+        let antigravity = item(isWatched: true, .connected)
+        #expect(antigravity.status == "Connected")
+        #expect(antigravity.mark == .lock)
+        #expect(antigravity.isOutlined)
+        #expect(antigravity.isEnabled)
+        #expect(antigravity.help == "Disconnect Antigravity")
+        #expect(antigravity.spokenStatus == "Connected")
     }
 
     @Test func anUnwatchedAgentOffersToConnectWhateverItsHooksSay() {
         for state in [AgentConnectionState.connected, .actionNeeded, .connecting] {
-            let gemini = item(isWatched: false, state)
-            #expect(gemini.status == "Connect")
-            #expect(gemini.mark == nil)
-            #expect(!gemini.isOutlined)
-            #expect(gemini.isEnabled)
-            #expect(gemini.help == "Connect Gemini CLI")
-            #expect(gemini.spokenStatus == "Not watched")
+            let antigravity = item(isWatched: false, state)
+            #expect(antigravity.status == "Connect")
+            #expect(antigravity.mark == nil)
+            #expect(!antigravity.isOutlined)
+            #expect(antigravity.isEnabled)
+            #expect(antigravity.help == "Connect Antigravity")
+            #expect(antigravity.spokenStatus == "Not watched")
         }
     }
 
     @Test func aConnectingAgentIsChecking() {
-        let gemini = item(isWatched: true, .connecting)
-        #expect(gemini.state == .checking)
-        #expect(gemini.status == "Checking…")
-        #expect(gemini.mark == nil)
+        let antigravity = item(isWatched: true, .connecting)
+        #expect(antigravity.state == .checking)
+        #expect(antigravity.status == "Checking…")
+        #expect(antigravity.mark == nil)
     }
 
     @Test(arguments: [
@@ -92,25 +92,25 @@ import Testing
         (.couldNotConnect, "Couldn’t connect"),
     ])
     func anAgentThatNeedsAttentionSaysSoAndExplainsWhy(state: AgentConnectionState, status: String) {
-        let gemini = item(isWatched: true, state, details: ["Fix the file.", "More."])
-        #expect(gemini.needsAttention)
-        #expect(gemini.status == status)
-        #expect(gemini.help == "Fix the file.")
-        #expect(gemini.spokenStatus == "Fix the file.")
-        #expect(gemini.mark == nil)
-        #expect(gemini.isOutlined)
+        let antigravity = item(isWatched: true, state, details: ["Fix the file.", "More."])
+        #expect(antigravity.needsAttention)
+        #expect(antigravity.status == status)
+        #expect(antigravity.help == "Fix the file.")
+        #expect(antigravity.spokenStatus == "Fix the file.")
+        #expect(antigravity.mark == nil)
+        #expect(antigravity.isOutlined)
     }
 
     @Test func aFailedDisconnectIsReportedOnTheUnwatchedAgent() {
-        let gemini = item(
+        let antigravity = item(
             isWatched: false,
             .couldNotConnect,
             disposition: .disconnectFailed,
             details: ["Permission denied."]
         )
-        #expect(gemini.needsAttention)
-        #expect(gemini.status == "Couldn’t disconnect")
-        #expect(gemini.help == "Permission denied.")
-        #expect(!gemini.isOutlined)
+        #expect(antigravity.needsAttention)
+        #expect(antigravity.status == "Couldn’t disconnect")
+        #expect(antigravity.help == "Permission denied.")
+        #expect(!antigravity.isOutlined)
     }
 }

@@ -41,11 +41,11 @@ mkdir -p "$TEST_HOME/.claude" "$TEST_HOME/.codex" "$TEST_HOME/.copilot/hooks"
 printf '{"foreign":{"claude":{"nested":[1,{"kept":true}]}}}\n' > "$TEST_HOME/.claude/settings.json"
 printf '{"description":"foreign","hooks":{"foreign":[{"nested":["codex",2]}]}}\n' > "$TEST_HOME/.codex/hooks.json"
 printf '{"version":1,"hooks":{"foreign":[{"nested":["copilot",4]}]}}\n' > "$TEST_HOME/.copilot/hooks/snoozy.json"
-for agent in claude codex opencode copilot pi cursor gemini qwen kimi; do "$CLI" install "$agent" >/dev/null; done
+for agent in claude codex opencode copilot pi cursor antigravity qwen kimi; do "$CLI" install "$agent" >/dev/null; done
 REGISTRY="$TEST_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
 test "$(stat -f '%Lp' "$REGISTRY")" = "600"
 
-for agent in claude codex opencode copilot pi cursor gemini qwen kimi; do
+for agent in claude codex opencode copilot pi cursor antigravity qwen kimi; do
   MISSING_HOME="$(mktemp -d /tmp/letitbrew-agent-missing.XXXXXX)"
   env LETITBREW_TEST_HOME="$MISSING_HOME" "$CLI" install "$agent" >/dev/null
   test -f "$MISSING_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
@@ -141,8 +141,8 @@ test "$(node "$SCRIPT_DIR/test-opencode-plugin.mjs" "$CLI" "$TEST_HOME/.config/o
 grep -q '__snoozy_hook' "$TEST_HOME/.claude/settings.json"
 grep -q '__snoozy_codex_hook' "$TEST_HOME/.codex/hooks.json"
 node -e 'const fs=require("fs"); const [claude,codex,copilot]=process.argv.slice(1).map(f=>JSON.parse(fs.readFileSync(f))); const actual=[claude.foreign,codex.hooks.foreign,copilot.hooks.foreign].map(JSON.stringify); const expected=[{"claude":{"nested":[1,{"kept":true}]}},[{"nested":["codex",2]}],[{"nested":["copilot",4]}]].map(JSON.stringify); if(actual.some((value,index)=>value!==expected[index])) process.exit(1)' "$TEST_HOME/.claude/settings.json" "$TEST_HOME/.codex/hooks.json" "$TEST_HOME/.copilot/hooks/snoozy.json"
-for agent in claude codex opencode copilot pi cursor gemini qwen kimi; do "$CLI" install "$agent" >/dev/null; done
-for agent in claude codex opencode copilot pi cursor gemini qwen kimi; do "$CLI" uninstall "$agent" >/dev/null; done
+for agent in claude codex opencode copilot pi cursor antigravity qwen kimi; do "$CLI" install "$agent" >/dev/null; done
+for agent in claude codex opencode copilot pi cursor antigravity qwen kimi; do "$CLI" uninstall "$agent" >/dev/null; done
 "$CLI" install >/dev/null
 "$CLI" uninstall >/dev/null
 ! "$CLI" >/dev/null 2>&1
@@ -209,7 +209,7 @@ target_for_agent() {
     pi) printf '%s/.pi/agent/extensions/snoozy.ts' "$2";;
     opencode) printf '%s/.config/opencode/plugins/snoozy.js' "$2";;
     cursor) printf '%s/.cursor/hooks.json' "$2";;
-    gemini) printf '%s/.gemini/settings.json' "$2";;
+    antigravity) printf '%s/.gemini/config/hooks.json' "$2";;
     qwen) printf '%s/.qwen/settings.json' "$2";;
     kimi) printf '%s/.kimi-code/config.toml' "$2";;
   esac
@@ -222,12 +222,12 @@ seed_agent_target() {
     claude) printf '{"foreign":{"keep":1}}\n' > "$target";;
     codex) printf '{"description":"foreign","hooks":{"keep":[]}}\n' > "$target";;
     copilot|cursor) printf '{"version":1,"hooks":{"keep":[]}}\n' > "$target";;
-    gemini|qwen) printf '{"foreign":{"keep":1}}\n' > "$target";;
+    antigravity|qwen) printf '{"foreign":{"keep":1}}\n' > "$target";;
     kimi) printf 'default_model = "keep"\n' > "$target";;
     opencode|pi) : ;;
   esac
 }
-for agent in claude codex copilot opencode pi cursor gemini qwen kimi; do
+for agent in claude codex copilot opencode pi cursor antigravity qwen kimi; do
   FAULT_HOME="$(mktemp -d /tmp/letitbrew-command-fault.XXXXXX)"
   seed_agent_target "$agent" "$FAULT_HOME"; TARGET="$(target_for_agent "$agent" "$FAULT_HOME")"
   test -e "$TARGET" && cp "$TARGET" "$FAULT_HOME/vendor-before" || : > "$FAULT_HOME/vendor-before"
@@ -257,6 +257,42 @@ for agent in claude codex copilot opencode pi cursor gemini qwen kimi; do
   python3 -c 'import json,sys; assert sys.argv[2] not in json.load(open(sys.argv[1]))["targets"]' "$FAULT_HOME/Library/Application Support/Snoozy/agent-hook-targets.json" "$agent"
   rm -rf "$FAULT_HOME"
 done
+
+LEGACY_HOME="$(mktemp -d /tmp/letitbrew-legacy-gemini.XXXXXX)"
+mkdir -p "$LEGACY_HOME/.claude" "$LEGACY_HOME/.gemini" "$LEGACY_HOME/elsewhere/.gemini" "$LEGACY_HOME/Library/Application Support/Snoozy"
+legacy_gemini_settings() { python3 -c 'import json,sys; ours=lambda e: {"hooks":[{"type":"command","command":"c=x; \"$c\" hook gemini "+e+" >/dev/null 2>&1; : # __snoozy_gemini_hook","timeout":5000,"name":"Snoozy"}]}; json.dump({"theme":"dark","hooks":{"AfterAgent":[{"hooks":[{"type":"command","command":"mine"}]},ours("Stop")],"SessionEnd":[ours("SessionEnd")]}},open(sys.argv[1],"w"))' "$1"; }
+legacy_gemini_settings "$LEGACY_HOME/.gemini/settings.json"
+legacy_gemini_settings "$LEGACY_HOME/elsewhere/.gemini/settings.json"
+python3 -c 'import json,sys; json.dump({"version":1,"targets":{"gemini":sys.argv[1]+"/elsewhere/.gemini/settings.json"}},open(sys.argv[1]+"/Library/Application Support/Snoozy/agent-hook-targets.json","w"))' "$LEGACY_HOME"
+env LETITBREW_TEST_HOME="$LEGACY_HOME" "$CLI" install claude >/dev/null
+python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["targets"]; assert "gemini" in t and "claude" in t' "$LEGACY_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
+grep -q '^Claude Code: healthy$' <<< "$(env LETITBREW_TEST_HOME="$LEGACY_HOME" "$CLI" doctor || true)"
+env LETITBREW_TEST_HOME="$LEGACY_HOME" "$CLI" uninstall gemini >/dev/null
+for settings in "$LEGACY_HOME/.gemini/settings.json" "$LEGACY_HOME/elsewhere/.gemini/settings.json"; do
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"theme":"dark","hooks":{"AfterAgent":[{"hooks":[{"type":"command","command":"mine"}]}]}}, d' "$settings"
+done
+python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["targets"]; assert "gemini" not in t and "claude" in t' "$LEGACY_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
+legacy_gemini_settings "$LEGACY_HOME/.gemini/settings.json"
+env LETITBREW_TEST_HOME="$LEGACY_HOME" "$CLI" uninstall >/dev/null
+! grep -q '__snoozy_gemini_hook' "$LEGACY_HOME/.gemini/settings.json"
+! grep -q '__snoozy_hook' "$LEGACY_HOME/.claude/settings.json"
+! "$CLI" install gemini >/dev/null 2>&1
+rm -rf "$LEGACY_HOME"
+
+ANTIGRAVITY_HOME="$(mktemp -d /tmp/letitbrew-antigravity.XXXXXX)"
+mkdir -p "$ANTIGRAVITY_HOME/.gemini/config"
+printf '{ "snoozy": 1' > "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+! env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" install antigravity >/dev/null 2>&1
+test "$(cat "$ANTIGRAVITY_HOME/.gemini/config/hooks.json")" = '{ "snoozy": 1'
+printf '{"snoozy":{"enabled":true,"Stop":[{"type":"command","command":"someone else"}]}}' > "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+! env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" install antigravity >/dev/null 2>&1
+grep -q 'someone else' "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+rm "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" install antigravity >/dev/null
+grep -q '^Antigravity: healthy$' <<< "$(env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" doctor || true)"
+env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" uninstall antigravity >/dev/null
+! test -e "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+rm -rf "$ANTIGRAVITY_HOME"
 
 REPLACEMENT_HOME="$(mktemp -d /tmp/letitbrew-active-replacement.XXXXXX)"
 env LETITBREW_TEST_HOME="$REPLACEMENT_HOME" "$CLI" install opencode >/dev/null

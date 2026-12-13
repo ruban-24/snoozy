@@ -335,7 +335,7 @@ are attended procedures and are out of scope here. A no-op helper stub
 confirmed the hook-presence and malformed-refusal checks fail when nothing is
 installed.
 
-## `check-approval-hold.py <claude|copilot|gemini|qwen> [cli]`
+## `check-approval-hold.py <claude|copilot|qwen> [cli]`
 
 Runs a real, signed-in agent in a hidden tmux window in a new temporary folder
 and checks the approval hold with `snoozy status --json` (default

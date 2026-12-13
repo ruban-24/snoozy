@@ -40,3 +40,19 @@ func migrationAlwaysWritesV2BeforeRemovingLegacy(persisted: AgentPersistedSelect
     #expect(events[0].hasPrefix("write:"))
     #expect(events[1] == "removeLegacy")
 }
+
+@Test func aSavedGeminiCLIConnectionIsDroppedAndAntigravityIsNotConnectedForIt() {
+    let result = AgentConnectionMigration.migrate(
+        persisted: .values(["claude", "gemini"]), legacyDisconnected: [],
+        inspections: [
+            AgentConnectionInspection(agentID: "claude", state: .healthyOwned, hasRecordedTarget: true, exactTargetSnapshot: migrationSnapshot()),
+            AgentConnectionInspection(agentID: "antigravity", state: .absent, hasRecordedTarget: false, exactTargetSnapshot: migrationSnapshot()),
+        ],
+        legacyMigratableAgentIDs: ["claude", "codex"]
+    )
+    #expect(result.selectedAgentIDs == ["claude"])
+    #expect(result.preparations.isEmpty)
+    var written: [String]?
+    AgentConnectionMigration.persist(result.selectedAgentIDs, writeV2: { written = $0 }, removeLegacy: {})
+    #expect(written == ["claude"])
+}

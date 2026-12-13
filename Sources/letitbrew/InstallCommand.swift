@@ -68,7 +68,7 @@ private final class CommandFilesystem {
         case .pi: url = PiExtension.extensionURL(home: homeURL, environment: adapterEnvironment)
         case .copilot: url = CopilotHooks.hooksURL(home: homeURL, environment: adapterEnvironment)
         case .cursor: url = CursorHooks.hooksURL(home: homeURL)
-        case .gemini: url = GeminiHooks.settingsURL(home: homeURL, environment: adapterEnvironment)
+        case .antigravity: url = AntigravityHooks.hooksURL(home: homeURL)
         case .qwen: url = QwenHooks.settingsURL(home: homeURL, environment: adapterEnvironment)
         case .kimi: url = KimiHooks.configURL(home: homeURL, environment: adapterEnvironment)
         }
@@ -110,7 +110,7 @@ private func replacement(agent: AgentID, data: Data?, cli: String, removing: Boo
     case .pi: return removing ? try PiExtension.remove(from: data) : try PiExtension.install(into: data, cliPath: cli)
     case .opencode: return removing ? try OpenCodePlugin.remove(from: data) : try OpenCodePlugin.install(into: data, cliPath: cli)
     case .cursor: return removing ? try CursorHooks.remove(from: data) : try CursorHooks.install(into: data, cliPath: cli)
-    case .gemini: return removing ? try GeminiHooks.adapter.remove(from: data) : try GeminiHooks.adapter.install(into: data, cliPath: cli)
+    case .antigravity: return removing ? try AntigravityHooks.remove(from: data) : try AntigravityHooks.install(into: data, cliPath: cli)
     case .qwen: return removing ? try QwenHooks.adapter.remove(from: data) : try QwenHooks.adapter.install(into: data, cliPath: cli)
     case .kimi: return removing ? try KimiHooks.remove(from: data) : try KimiHooks.install(into: data, cliPath: cli)
     }
@@ -124,7 +124,7 @@ private func report(agent: AgentID, data: Data?, cli: String) -> HookInstallRepo
     case .pi: PiExtension.report(for: data, cliPath: cli)
     case .opencode: OpenCodePlugin.report(for: data, cliPath: cli)
     case .cursor: CursorHooks.report(for: data, cliPath: cli)
-    case .gemini: GeminiHooks.adapter.report(for: data, cliPath: cli)
+    case .antigravity: AntigravityHooks.report(for: data, cliPath: cli)
     case .qwen: QwenHooks.adapter.report(for: data, cliPath: cli)
     case .kimi: KimiHooks.report(for: data, cliPath: cli)
     }
@@ -196,6 +196,34 @@ func runUninstall(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
         }
     } catch { FileHandle.standardError.write(Data("snoozy: registry refused before configuration mutation (\(error)).\n".utf8)); return 1 }
     return failures == 0 ? 0 : 1
+}
+
+/// Gemini CLI is no longer supported. Removes the hooks an earlier Snoozy left in its
+/// settings, at the recorded target and the configured one, then forgets the record.
+func runLegacyGeminiUninstall() -> Int32 {
+    do {
+        let filesystem = try CommandFilesystem(); var loadedRegistry = try loadRegistry(filesystem); var registry = loadedRegistry.value
+        let key = GeminiHooks.retiredAgentKey
+        var targets: [ExactFileTarget] = []
+        if let recorded = registry.retiredTargets[key] { targets.append(try filesystem.recordedTarget(recorded)) }
+        let configured = try filesystem.target(at: GeminiHooks.settingsURL(home: filesystem.homeURL, environment: filesystem.adapterEnvironment), resolvingParentSymlinks: true)
+        let resolved = try resolveJSONTarget(configured, filesystem: filesystem)
+        if !targets.contains(where: { $0.displayPath == resolved.displayPath }) { targets.append(resolved) }
+        for target in targets {
+            let observed = try target.capture()
+            guard let existing = observed.data, GeminiHooks.holdsOurHooks(existing) else { continue }
+            let bytes = try GeminiHooks.remove(from: existing)
+            _ = try AtomicFile.write(bytes, replacing: observed)
+        }
+        if registry.retiredTargets.removeValue(forKey: key) != nil {
+            loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
+        }
+        print("Gemini CLI: hooks removed")
+        return 0
+    } catch {
+        FileHandle.standardError.write(Data("Gemini CLI: Snoozy's earlier hooks could not be removed; the file was left unchanged (\(error)).\n".utf8))
+        return 1
+    }
 }
 
 private func doctorAgent(_ agent: AgentID, registry: AgentInstallRegistry, cli: String, filesystem: CommandFilesystem) -> Bool {

@@ -35,7 +35,7 @@ import LetItBrewCore
     @Test func theGridShowsAllNineAgentsWithFoundOnesSelected() {
         let grid = WelcomeAgentGrid(detected: [.codex, .claude], connected: [])
         #expect(grid.tiles.map(\.agent) == [
-            .claude, .codex, .opencode, .copilot, .pi, .cursor, .gemini, .qwen, .kimi,
+            .claude, .codex, .opencode, .copilot, .pi, .cursor, .antigravity, .qwen, .kimi,
         ])
         #expect(grid.tiles.filter(\.isFound).map(\.agent) == [.claude, .codex])
         #expect(grid.tiles.filter(\.isSelected).map(\.agent) == [.claude, .codex])
@@ -56,11 +56,11 @@ import LetItBrewCore
     }
 
     @Test func anAlreadyConnectedAgentStaysSelectedBecauseWelcomeNeverDisconnects() {
-        var grid = WelcomeAgentGrid(detected: [], connected: [.gemini])
-        grid.toggle(.gemini)
-        let gemini = grid.tiles.first { $0.agent == .gemini }
-        #expect(gemini?.isSelected == true)
-        #expect(gemini?.isConnected == true)
+        var grid = WelcomeAgentGrid(detected: [], connected: [.antigravity])
+        grid.toggle(.antigravity)
+        let antigravity = grid.tiles.first { $0.agent == .antigravity }
+        #expect(antigravity?.isSelected == true)
+        #expect(antigravity?.isConnected == true)
     }
 
     @Test func connectsOnlySelectedAgentsThatAreNotConnectedYet() {
@@ -100,5 +100,28 @@ import LetItBrewCore
         var grid = WelcomeAgentGrid(detected: [], connected: [.pi])
         grid.update(connected: [])
         #expect(grid.hasNoAgents)
+    }
+}
+
+@Suite struct AntigravityWelcomeDetectionTests {
+    private let home = URL(fileURLWithPath: "/Users/test")
+
+    private func detected(_ paths: Set<String>) -> [AgentID] {
+        WelcomeAgents.detected(
+            targets: [.antigravity: AntigravityHooks.hooksURL(home: home)],
+            otherEvidence: WelcomeAgents.otherEvidence(home: home),
+            directoryExists: { paths.contains($0.path) },
+            pathExists: { paths.contains($0.path) }
+        )
+    }
+
+    @Test func antigravityIsFoundByItsOwnFolderOrCommand() {
+        #expect(detected(["/Users/test/.gemini/antigravity-cli"]) == [.antigravity])
+        #expect(detected(["/opt/homebrew/bin/agy"]) == [.antigravity])
+        #expect(detected(["/Users/test/.local/bin/agy"]) == [.antigravity])
+    }
+
+    @Test func aGeminiCLIFolderAloneIsNotAntigravity() {
+        #expect(detected(["/Users/test/.gemini", "/Users/test/.gemini/config"]).isEmpty)
     }
 }

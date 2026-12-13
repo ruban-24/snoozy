@@ -970,6 +970,58 @@ rename and the v2.0.0 release:
    domain is chosen (#71), update those links or confirm letitbrew.app
    redirects.
 
+### Claude Code: a tool that fails after an approval
+
+`swift test` proves that `PostToolUseFailure` is installed and returns an
+approval wait to Working (Idle with `is_interrupt`), and that Claude settings
+from the previous build report it missing and are reinstalled at launch. It
+cannot run Claude. With the signed app and Claude Code connected:
+
+1. **Upgrade.** Before installing this build, run
+   `grep -o __snoozy_hook ~/.claude/settings.json | wc -l` (13). Install this
+   build and open Snoozy. Within a few seconds the count is 14, other
+   settings are unchanged, and Claude Code shows Connected, not Action needed.
+2. **Failed approved tool.** In Claude Code with default permissions, ask it to
+   run `ls /no/such/folder`. When the approval prompt has shown for about six
+   seconds, the session is Waiting (approval). Approve it: the command fails,
+   and the session returns to Working, then Idle when Claude ends the turn. It
+   never stays Waiting while Claude keeps working.
+
+### Antigravity replaces Gemini CLI
+
+`swift test`, `scripts/test-agent-hook-contracts.sh` and
+`scripts/test-agent-hook-replay.py` prove the `snoozy` bundle's shape and
+output, that other bundles survive, that a malformed file or a foreign
+`snoozy` key is refused, the run from `SessionStart` to `Stop` (from agy 1.5.30,
+recorded on 2026-12-13), and that earlier Gemini CLI hooks are removed. They
+cannot run `agy` or the app. With the signed app and agy installed:
+
+1. **Gemini CLI upgrade.** On a Mac where an earlier Snoozy connected Gemini
+   CLI, check `grep -c __snoozy_gemini_hook ~/.gemini/settings.json` is above
+   0. Install this build and open Snoozy. The count drops to 0 and the rest of
+   the file is unchanged. Settings → Agents lists Antigravity and no Gemini CLI,
+   and Antigravity is not connected. Snoozy shows no Gemini CLI session.
+2. **Found and connected.** The Welcome flow (or Settings → Agents) shows
+   Antigravity as found when `agy` is installed or `~/.gemini/antigravity-cli`
+   exists, and not on a Mac with only Gemini CLI. Connect it. Confirm
+   `~/.gemini/config/hooks.json` has a `snoozy` bundle beside your own bundles,
+   and that `/hooks` in agy lists it without an error.
+3. **A turn.** In a project folder, ask agy to read a file and reply. The menu
+   shows one Antigravity session in that folder, Working during the turn and
+   Idle after it ends. The agy screen shows no hook output or warning.
+4. **Background work.** Ask agy to start a helper agent, or a long background
+   command, and end its turn. The session stays Working (background agent)
+   until agy's last `Stop`, then goes Idle. A helper's own conversation never
+   adds a second row.
+5. **Approval and question waits.** Make agy ask before running a command, and
+   ask it to ask you a question. Each prompt keeps the session Working and the
+   Mac awake: Snoozy does not map Antigravity waits yet. Record which hooks fire
+   while each prompt waits, with a logging hook, for the follow-up that adds
+   Waiting.
+6. **Disconnect and uninstall.** Disconnect Antigravity: only the `snoozy`
+   bundle is removed, and the file is deleted if nothing else was in it. A full
+   uninstall removes the bundle and any Gemini CLI hooks left from step 1.
+
 ## v1.0.1 release scope
 
 This release replaces the input check for Claude, Copilot, Gemini, and Qwen

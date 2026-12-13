@@ -79,8 +79,12 @@ import Testing
 }
 
 @Test func leftoverHooksAreRemovedByDisconnectingTheAgentInSettings() {
-    let gemini = OperationRecoveryCatalog.uninstall(step: .removeGeminiHooks, diagnostic: "detail")
-    #expect(gemini.steps.map(\.text).contains("In Settings → Agents, disconnect Gemini CLI."))
+    let antigravity = OperationRecoveryCatalog.uninstall(step: .removeAntigravityHooks, diagnostic: "detail")
+    #expect(antigravity.steps.map(\.text).contains("In Settings → Agents, disconnect Antigravity."))
+
+    let gemini = OperationRecoveryCatalog.uninstall(step: .removeLegacyGeminiHooks, diagnostic: "detail")
+    #expect(gemini.title == "Could not remove the old Gemini CLI hook")
+    #expect(gemini.steps.map(\.text).contains("Open ~/.gemini/settings.json in a text editor."))
 
     let retained = OperationRecoveryCatalog.uninstall(step: .retainBundleForHookRetry, diagnostic: "detail")
     #expect(retained.steps.map(\.text).contains("Open Settings → Agents and disconnect each affected agent."))

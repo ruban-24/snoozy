@@ -267,11 +267,11 @@ private func run(
 
 @Test func eachWaitingSessionAlertsSeparately() {
     let a = session("a")
-    let b = session("b", agent: "gemini", project: "site", wait: .answer,
+    let b = session("b", agent: "antigravity", project: "site", wait: .answer,
                     stateChangedAt: start.addingTimeInterval(10))
     let alerts = run([(0, [a, b]), (30, [a, b]), (40, [a, b])])
     #expect(alerts.map(\.sessionID) == ["a", "b"])
-    #expect(alerts.map(\.title) == ["Claude Code needs you", "Gemini CLI needs you"])
+    #expect(alerts.map(\.title) == ["Claude Code needs you", "Antigravity needs you"])
     #expect(alerts.map(\.body) == ["letitbrew · Waiting for your approval", "site · Waiting for your answer"])
 }
 

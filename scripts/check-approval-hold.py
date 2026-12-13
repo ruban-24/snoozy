@@ -2,7 +2,7 @@
 """Checks with a real agent that an approved command holds and nothing else does.
 
 usage: scripts/check-approval-hold.py AGENT [LETITBREW_CLI]
-AGENT is claude, copilot, gemini, or qwen. LETITBREW_CLI defaults to
+AGENT is claude, copilot, or qwen. LETITBREW_CLI defaults to
 .build/debug/snoozy, so run `swift build` first.
 
 The agent must be installed, signed in, and connected in Settings → Agents. The
@@ -30,8 +30,6 @@ AGENTS = {
                r"manual mode|for shortcuts", r"Do you want to proceed", ["1"]),
     "copilot": ("copilot", r"Do you trust the files", ["1"],
                 r"Manual Approval", r"Do you want to run", ["1"]),
-    "gemini": ("gemini --approval-mode default", r"Do you trust the files", ["Enter"],
-               r"Type your message", r"Allow execution", ["Enter"]),
     "qwen": ("qwen --approval-mode default", r"Do you trust the files", ["Enter"],
              r"Type your message", r"Allow execution", ["Enter"]),
 }

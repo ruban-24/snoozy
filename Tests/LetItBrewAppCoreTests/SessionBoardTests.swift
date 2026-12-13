@@ -43,7 +43,7 @@ private func folders(_ items: [MenuRepositoryLayoutItem]) -> [MenuRepositoryPres
 @Test func onlyTheWaitingSessionMovesToNeedsYou() throws {
     let items = board([
         input("a-c462", folder: "/work/snoozy", minutes: 41),
-        input("a-7d20", tool: "gemini", folder: "/work/snoozy", minutes: 12, age: 1),
+        input("a-7d20", tool: "antigravity", folder: "/work/snoozy", minutes: 12, age: 1),
         input("a-3e5a", tool: "claude", folder: "/work/snoozy", state: .monitoring, minutes: 63, age: 2),
         input("a-2db1", tool: "claude", folder: "/work/snoozy", state: .waitingForApproval, age: 3),
         input("a-7f3a", folder: "/work/website", minutes: 18, age: 4),

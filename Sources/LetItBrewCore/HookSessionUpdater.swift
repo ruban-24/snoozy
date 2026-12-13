@@ -214,7 +214,7 @@ public enum HookSessionUpdater {
                 return .keep
             }
 
-            if [.copilot, .gemini, .qwen, .kimi].contains(agent),
+            if [.copilot, .antigravity, .qwen, .kimi].contains(agent),
                event == "SessionStart",
                previous?.state.isInTurn == true {
                 return .keep
@@ -222,7 +222,8 @@ public enum HookSessionUpdater {
 
             if previous?.state == .idle,
                (agent == .kimi && event == "UserInputResolved")
-                || (agent == .cursor && event == "PostToolUse") {
+                || (agent == .cursor && event == "PostToolUse")
+                || (agent == .antigravity && ["PostToolUse", "PostInvocation"].contains(event)) {
                 return .keep
             }
 

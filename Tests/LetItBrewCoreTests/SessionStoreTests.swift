@@ -152,3 +152,12 @@ private func exitedAgentRecord(_ state: SessionState, pid: Int32?) -> SessionRec
     #expect(asked == [7])
     #expect(kept.count == 2)
 }
+
+@Test func geminiCLIRecordsFromAnEarlierVersionAreNotShown() {
+    let now = Date(timeIntervalSince1970: 1_000)
+    let records = [
+        record("v1|6:gemini|4:live|0:", tool: "gemini", ageSeconds: 10, now: now),
+        record("v1|11:antigravity|4:live|0:", tool: "antigravity", ageSeconds: 10, now: now),
+    ]
+    #expect(SessionStore.recent(records: records, now: now, ttl: 43_200).map(\.tool) == ["antigravity"])
+}

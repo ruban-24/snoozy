@@ -20,8 +20,11 @@ still present**. Deleting the app first strands a registered service with
 no owner, and your Mac may keep a modified sleep setting.
 
 1. In **Settings → Agents**, turn off each watched-agent switch. Do this for
-   Claude Code, Codex, OpenCode, GitHub Copilot CLI, Pi, Cursor, Gemini CLI,
-   Qwen Code, and Kimi Code when watched.
+   Claude Code, Codex, OpenCode, GitHub Copilot CLI, Pi, Cursor, Antigravity,
+   Qwen Code, and Kimi Code when watched. Snoozy removes any Gemini CLI hooks
+   an earlier version added the next time it opens; to remove them by hand,
+   delete the entries ending in `__snoozy_gemini_hook` from
+   `~/.gemini/settings.json`.
    Turning a switch off removes only the entries, plugin, or extension that
    Snoozy owns. It preserves all other agent configuration.
 2. Turn off Launch at Login.

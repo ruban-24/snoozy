@@ -79,7 +79,7 @@ from the agent about its work and keeps the Mac awake while that work continues.
 | **Lets the Mac sleep when agent work stops** | Yes, automatically | No, manual switch or timer | No, ends with its session or trigger |
 | **Closed lid — with charger** | Yes | No | Yes |
 | **Closed lid — without charger** | Yes | No | No |
-| **Agent-specific integration** | Claude Code, Codex, OpenCode, GitHub Copilot CLI, Pi, Cursor, Gemini CLI, Qwen Code, and Kimi Code | None | None |
+| **Agent-specific integration** | Claude Code, Codex, OpenCode, GitHub Copilot CLI, Pi, Cursor, Antigravity, Qwen Code, and Kimi Code | None | None |
 
 See the [full comparison and guidance](https://letitbrew.app/compare/let-it-brew-vs-caffeine-vs-amphetamine).
 If you want a general-purpose keep-awake utility, Caffeine and Amphetamine are
@@ -95,7 +95,7 @@ good at that. Snoozy follows coding-agent sessions.
 | GitHub Copilot CLI | Local CLI | Copilot user hooks |
 | Pi 0.87.1+ | Local CLI | Global Pi extension |
 | Cursor | Editor agent and CLI | Cursor user hooks |
-| Gemini CLI | Local CLI | Gemini user settings hooks |
+| Antigravity | CLI (`agy`), app, and IDE | Antigravity user hooks |
 | Qwen Code | Local CLI | Qwen user settings hooks |
 | Kimi Code | Local CLI | Hooks in Kimi's configuration file |
 
@@ -215,7 +215,7 @@ Snoozy lets the Mac sleep when no tracked session is Working.
 Supported questions, approval waits, pause, battery limits, and serious or
 critical heat also let it sleep.
 Codex and Cursor approval waits keep the Mac awake.
-Approving a Claude, Copilot, Gemini, or Qwen command sends no
+Approving a Claude, Copilot, or Qwen command sends no
 signal of its own, so Snoozy keeps the Mac awake only while the approved
 command runs. A prompt that you deny, ignore, or leave on screen lets the Mac
 sleep. An approved MCP tool or web fetch starts no process, so with the lid
@@ -294,5 +294,5 @@ Snoozy project. See
 
 Snoozy is an independent project. It is not affiliated with or endorsed by
 the owners of the supported agents or Apple. Claude, Claude Code, Codex,
-OpenCode, GitHub Copilot CLI, Cursor, Gemini CLI, Qwen Code, Kimi Code, and macOS
+OpenCode, GitHub Copilot CLI, Cursor, Antigravity, Qwen Code, Kimi Code, and macOS
 are trademarks of their respective owners.

@@ -15,7 +15,7 @@ private func generatedBytes(_ agent: AgentID) -> Data {
     case .pi: return try! PiExtension.install(into: nil, cliPath: "/letitbrew")
     case .copilot: return try! CopilotHooks.install(into: nil, cliPath: "/letitbrew")
     case .cursor: return try! CursorHooks.install(into: nil, cliPath: "/letitbrew")
-    case .gemini: return try! GeminiHooks.adapter.install(into: nil, cliPath: "/letitbrew")
+    case .antigravity: return try! AntigravityHooks.install(into: nil, cliPath: "/letitbrew")
     case .qwen: return try! QwenHooks.adapter.install(into: nil, cliPath: "/letitbrew")
     case .kimi: return try! KimiHooks.install(into: nil, cliPath: "/letitbrew")
     }

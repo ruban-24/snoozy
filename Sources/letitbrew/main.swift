@@ -14,16 +14,21 @@ case "install":
         exit(runInstall())
     }
     guard arguments.count == 2, let agent = AgentID(rawValue: arguments[1]) else {
-        FileHandle.standardError.write(Data("Usage: snoozy install [claude|codex|opencode|copilot|pi|cursor|gemini|qwen|kimi]\n".utf8))
+        FileHandle.standardError.write(Data("Usage: snoozy install [claude|codex|opencode|copilot|pi|cursor|antigravity|qwen|kimi]\n".utf8))
         exit(1)
     }
     exit(runInstall(agents: [agent]))
 case "uninstall":
     if arguments.count == 1 {
-        exit(runUninstall())
+        let agents = runUninstall()
+        let legacy = runLegacyGeminiUninstall()
+        exit(agents == 0 && legacy == 0 ? 0 : 1)
+    }
+    if arguments.count == 2, arguments[1] == GeminiHooks.retiredAgentKey {
+        exit(runLegacyGeminiUninstall())
     }
     guard arguments.count == 2, let agent = AgentID(rawValue: arguments[1]) else {
-        FileHandle.standardError.write(Data("Usage: snoozy uninstall [claude|codex|opencode|copilot|pi|cursor|gemini|qwen|kimi]\n".utf8))
+        FileHandle.standardError.write(Data("Usage: snoozy uninstall [claude|codex|opencode|copilot|pi|cursor|antigravity|qwen|kimi]\n".utf8))
         exit(1)
     }
     exit(runUninstall(agents: [agent]))
@@ -48,9 +53,9 @@ default:
     snoozy - keep your Mac awake while AI agents work
 
     Usage:
-      snoozy install [claude|codex|opencode|copilot|pi|cursor|gemini|qwen|kimi]
+      snoozy install [claude|codex|opencode|copilot|pi|cursor|antigravity|qwen|kimi]
                               install hooks for all agents, or one agent
-      snoozy uninstall [claude|codex|opencode|copilot|pi|cursor|gemini|qwen|kimi]
+      snoozy uninstall [claude|codex|opencode|copilot|pi|cursor|antigravity|qwen|kimi]
                               remove hooks for all agents, or one agent
       snoozy doctor           report install health per event
       snoozy watch            hold the Mac awake while agents work

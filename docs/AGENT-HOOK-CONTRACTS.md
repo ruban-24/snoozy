@@ -3,8 +3,10 @@
 ## Product boundary
 
 Snoozy observes local lifecycle hooks only. It does not enumerate agent
-processes, inspect CPU use, search for installed executables, parse conversations,
-or read any supported agent's prompt and response content. Each hook
+processes, inspect CPU use, search the `PATH` for executables, parse conversations,
+or read any supported agent's prompt and response content. To suggest agents, the
+Welcome flow checks only whether fixed folders exist and, for Antigravity, whether
+`agy` exists at its usual install paths. Each hook
 command reads only its own parent chain to record the agent's process ID, which
 the menu uses to bring the agent's app forward; it affects the hold only by
 naming the app whose input can answer an approval that sends no hook. The one
@@ -13,7 +15,7 @@ see [GitHub Copilot CLI](#github-copilot-cli).
 
 Every adapter reduces to Working, Waiting, and Idle. A Waiting session releases
 the hold. Waits whose answer sends a hook resume through that hook; Claude,
-Copilot, Gemini, and Qwen approvals, which send none, hold while the approved
+Copilot, and Qwen approvals, which send none, hold while the approved
 command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
 
 ## Claude Code
@@ -288,31 +290,56 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   Observed on `cursor-agent` with real settings: connected shows only a Cursor row,
   and not connected shows only a Claude Code row.
 
-## Gemini CLI
+## Antigravity
 
-- Config: `~/.gemini/settings.json`, or under `$GEMINI_CLI_HOME`. Settings with
-  comments are refused, because rewriting them would lose the comments.
-- Observed on 0.66.0 against a local fake model. `BeforeAgent` is
-  UserPromptSubmit, `BeforeTool` PreToolUse, `AfterTool` PostToolUse, and
-  `AfterAgent` Stop. `SessionStart`, `SessionEnd`, and `Notification` keep their
-  names. Timeouts are in milliseconds. Each entry is named, because Gemini shows
-  that name while a hook runs.
-- `BeforeTool` fires before the prompt. A `ToolPermission` notification then sets
-  Waiting (approval), and approving sends no hook until `AfterTool`. As with
-  Claude, the wait holds only while the approved command runs: observed on
-  Gemini CLI 0.68.0, `bash -c` starts as a direct child of Gemini's inner `node`
-  process, detached into its own process group (its code also uses a
-  pseudo-terminal, which leads its own session). Esc at the prompt starts
-  nothing and keeps the wait. `ask_user` is Waiting (question) from
-  `BeforeTool`; its code was read, not run.
-- Esc while text streams fires `AfterAgent`, which is Idle. Esc during a tool fires
-  only `AfterTool`. As with Claude, that turn stays Working until the next prompt's
-  end, `/clear`, exit, Stop Tracking, or the 12-hour expiry.
+- Config: `~/.gemini/config/hooks.json`, which the Antigravity CLI (`agy`), app,
+  and IDE all read. Its top-level keys are named hook bundles. Snoozy writes and
+  owns only the `snoozy` bundle and keeps every other key. Antigravity rejects a
+  malformed file whole, so Snoozy writes it atomically and refuses a file that
+  does not parse, or a `snoozy` key it did not write. Removing the bundle deletes
+  the file if nothing else is left. Source: https://antigravity.google/docs/hooks.
+- Installed: `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`,
+  `PostToolUse`, and `Stop`, which is every event Antigravity has. Tool events are
+  `{"matcher":"*","hooks":[…]}` and the others list their handlers directly.
+  Timeouts are in seconds. There is no `SessionEnd`, `UserPromptSubmit`, or
+  `Notification`.
+- Each command starts with `/bin/sh -c`, because hosts that split it into arguments
+  need an executable first. `PreToolUse` prints nothing, because any JSON, even
+  `{}`, is a decision that overrides Antigravity's own reviewer. `Stop` prints
+  `{"decision":""}` and the others print `{}`. Every command exits 0.
+- The session is `conversationId`. An event whose `rootConversationId` names
+  another conversation comes from a child conversation and is ignored; the parent
+  stays Working while it runs. The project is `cwd`, or the first `workspacePaths`
+  when `cwd` is empty.
+- `SessionStart` is Idle outside a turn and keeps a turn in progress.
+  `PreInvocation`, `PostInvocation`, `PreToolUse`, and `PostToolUse` are Working.
+  `Stop` is Idle, unless `fullyIdle` is false or `continuationActive` is true, which
+  stay Working (background agent) until a later `Stop`. A `PostToolUse` or
+  `PostInvocation` that lands after `Stop` cannot reopen the turn.
+- Waiting is not mapped yet: no Antigravity event reports a prompt on screen, so an
+  approval or a question keeps the session Working and the Mac awake.
+- Observed on agy 1.5.30 on 2026-12-13: a one-tool turn sent `SessionStart`,
+  `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, a second
+  `PreInvocation` and `PostInvocation`, then `Stop` with `fullyIdle: true`.
+
+## Gemini CLI (retired)
+
+Snoozy no longer supports Gemini CLI, which Google replaced with Antigravity for
+most people. Earlier versions installed hooks marked `__snoozy_gemini_hook` in
+`~/.gemini/settings.json` (or under `$GEMINI_CLI_HOME`). Each launch removes them,
+whatever you chose for Antigravity, while the target registry still records a
+Gemini CLI target or that file still holds one; `snoozy uninstall gemini` and a
+full uninstall remove them too. Only those entries are removed, and the registry's
+`gemini` record is kept until they are gone. A saved Gemini CLI connection is
+dropped, and Antigravity is not connected in its place: like every newly supported
+agent, it waits for you to connect it. Gemini CLI sessions recorded by an earlier
+version are never shown.
 
 ## Qwen Code
 
 - Config: `~/.qwen/settings.json`, or `$QWEN_HOME/settings.json`. Settings with
-  comments are refused, as for Gemini. Timeouts are in seconds.
+  comments are refused, because rewriting them would lose the comments. Timeouts
+  are in seconds.
 - Observed on 0.26.7 against a local fake model. Hooks are shaped like Claude's,
   and `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
   `PostToolUseFailure`, `Notification`, `Stop`, `StopFailure`, and `SessionEnd` are

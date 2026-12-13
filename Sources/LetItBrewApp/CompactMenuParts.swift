@@ -99,7 +99,7 @@ struct PillLogo: View {
     }
 
     private static func standsAlone(_ toolID: String) -> Bool {
-        ["claude", "codex", "gemini"].contains(toolID.lowercased())
+        ["claude", "codex", "antigravity"].contains(toolID.lowercased())
     }
 }
 

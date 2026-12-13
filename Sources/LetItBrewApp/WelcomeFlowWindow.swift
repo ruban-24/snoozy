@@ -541,11 +541,16 @@ struct WelcomeFlowView: View {
         let targets = Dictionary(uniqueKeysWithValues: AgentID.allCases.map {
             ($0, LetItBrewAppModel.configuredTarget(agent: $0, home: home, environment: environment))
         })
-        let detected = WelcomeAgents.detected(targets: targets) { url in
-            var isDirectory: ObjCBool = false
-            return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
-                && isDirectory.boolValue
-        }
+        let detected = WelcomeAgents.detected(
+            targets: targets,
+            otherEvidence: WelcomeAgents.otherEvidence(home: home),
+            directoryExists: { url in
+                var isDirectory: ObjCBool = false
+                return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+                    && isDirectory.boolValue
+            },
+            pathExists: { FileManager.default.fileExists(atPath: $0.path) }
+        )
         agentGrid = WelcomeAgentGrid(
             detected: detected,
             connected: Set(AgentID.allCases.filter { model.isAgentWatched($0.rawValue) })

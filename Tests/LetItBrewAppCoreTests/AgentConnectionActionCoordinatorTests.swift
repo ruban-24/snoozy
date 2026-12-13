@@ -51,9 +51,9 @@ import Testing
 @Test func aSilentConnectFailurePointsAtRefreshConnections() {
     let completion = AgentConnectionActionCoordinator.complete(
         .connect,
-        id: "gemini",
-        selectedAgentIDs: ["gemini"],
-        result: AgentHelperOperationResult(agentID: "gemini", status: 1, output: "", timedOut: false)
+        id: "antigravity",
+        selectedAgentIDs: ["antigravity"],
+        result: AgentHelperOperationResult(agentID: "antigravity", status: 1, output: "", timedOut: false)
     )
-    #expect(completion.details == ["Couldn’t connect Gemini CLI. Choose Refresh Connections."])
+    #expect(completion.details == ["Couldn’t connect Antigravity. Choose Refresh Connections."])
 }

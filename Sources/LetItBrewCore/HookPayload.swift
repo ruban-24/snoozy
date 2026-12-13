@@ -31,14 +31,28 @@ public struct HookPayload: Decodable, Equatable, Sendable {
     public var errorRecoverable: Bool?
     public var isInterrupt: Bool
     public var sessionCronCount: Int?
+    /// Antigravity: the conversation a child conversation belongs to.
+    public var rootConversationId: String?
+    /// Antigravity: false on a `Stop` while background work still runs.
+    public var fullyIdle: Bool?
+    /// Antigravity: true on a `Stop` that the run continues after.
+    public var continuationActive: Bool?
 
     private enum CodingKeys: String, CodingKey {
         case sessionID = "session_id"
         case camelSessionID = "sessionId"
         case conversationID = "conversation_id"
+        case camelConversationID = "conversationId"
+        case rootConversationID = "rootConversationId"
         case agentID = "agent_id"
         case cwd
         case workspaceRoots = "workspace_roots"
+        case workspacePaths
+        case toolCall
+        case fullyIdle
+        case snakeFullyIdle = "fully_idle"
+        case continuationActive
+        case snakeContinuationActive = "continuation_active"
         case source
         case trigger
         case backgroundTasks = "background_tasks"
@@ -62,7 +76,10 @@ public struct HookPayload: Decodable, Equatable, Sendable {
         notificationType: String? = nil,
         errorRecoverable: Bool? = nil,
         sessionCronCount: Int? = nil,
-        isInterrupt: Bool = false
+        isInterrupt: Bool = false,
+        rootConversationId: String? = nil,
+        fullyIdle: Bool? = nil,
+        continuationActive: Bool? = nil
     ) {
         self.sessionId = sessionId
         self.agentId = agentId
@@ -76,6 +93,9 @@ public struct HookPayload: Decodable, Equatable, Sendable {
         self.errorRecoverable = errorRecoverable
         self.sessionCronCount = sessionCronCount
         self.isInterrupt = isInterrupt
+        self.rootConversationId = rootConversationId
+        self.fullyIdle = fullyIdle
+        self.continuationActive = continuationActive
     }
 
     public init(from decoder: Decoder) throws {
@@ -83,9 +103,14 @@ public struct HookPayload: Decodable, Equatable, Sendable {
         sessionId = try values.decodeIfPresent(String.self, forKey: .sessionID)
             ?? values.decodeIfPresent(String.self, forKey: .camelSessionID)
             ?? values.decodeIfPresent(String.self, forKey: .conversationID)
+            ?? values.decodeIfPresent(String.self, forKey: .camelConversationID)
         agentId = try values.decodeIfPresent(String.self, forKey: .agentID)
         cwd = try (try? values.decodeIfPresent([String].self, forKey: .workspaceRoots))?.first
             ?? values.decodeIfPresent(String.self, forKey: .cwd)
+        if cwd?.isEmpty ?? true,
+           let workspace = (try? values.decodeIfPresent([String].self, forKey: .workspacePaths))?.first {
+            cwd = workspace
+        }
         source = try values.decodeIfPresent(String.self, forKey: .source)
         trigger = try values.decodeIfPresent(String.self, forKey: .trigger)
         backgroundTasks = try values.decodeIfPresent(
@@ -93,12 +118,18 @@ public struct HookPayload: Decodable, Equatable, Sendable {
         )?.map(\.summary)
         hookEventName = try values.decodeIfPresent(String.self, forKey: .hookEventName)
         toolName = try values.decodeIfPresent(String.self, forKey: .toolName)
+            ?? (try? values.decodeIfPresent(WireToolCall.self, forKey: .toolCall))?.name
         notificationType = try values.decodeIfPresent(String.self, forKey: .notificationType)
         errorRecoverable = try values.decodeIfPresent(Bool.self, forKey: .errorRecoverable)
         isInterrupt = (try? values.decodeIfPresent(Bool.self, forKey: .isInterrupt)) ?? false
         sessionCronCount = (try? values.decodeIfPresent(
             [OpaqueJSONValue].self, forKey: .sessionCrons
         ))?.map(\.count)
+        rootConversationId = try? values.decodeIfPresent(String.self, forKey: .rootConversationID)
+        fullyIdle = (try? values.decodeIfPresent(Bool.self, forKey: .fullyIdle))
+            ?? (try? values.decodeIfPresent(Bool.self, forKey: .snakeFullyIdle))
+        continuationActive = (try? values.decodeIfPresent(Bool.self, forKey: .continuationActive))
+            ?? (try? values.decodeIfPresent(Bool.self, forKey: .snakeContinuationActive))
     }
 
     public var hasSessionCrons: Bool { (sessionCronCount ?? 0) > 0 }
@@ -110,6 +141,7 @@ public struct HookPayload: Decodable, Equatable, Sendable {
     public var backgroundWork: BackgroundWork { backgroundWork(excludingTaskID: nil) }
 
     public func backgroundWork(excludingTaskID excluded: String?) -> BackgroundWork {
+        if fullyIdle == false || continuationActive == true { return .agent }
         var work = BackgroundWork.none
         for task in backgroundTasks ?? [] where task.mayBeWorking {
             if let excluded, task.id == excluded { continue }
@@ -137,6 +169,9 @@ public struct HookPayload: Decodable, Equatable, Sendable {
         let isSubagentEdge = event == "SubagentStart" || event == "SubagentStop"
         let parent = nonempty(sessionId)
         guard let parent else { return nil }
+        if agent == .antigravity, let root = nonempty(rootConversationId), root != parent {
+            return nil
+        }
         let child = agent == .qwen || agent == .kimi ? nil : nonempty(agentId)
         guard !isSubagentEdge || child != nil else { return nil }
         return HookRecordID(agent: agent, parentID: parent, childID: child)?.encoded
@@ -176,6 +211,10 @@ private struct WireBackgroundTask: Decodable {
             mayBeWorking: !Self.terminalStatuses.contains(normalizedStatus)
         )
     }
+}
+
+private struct WireToolCall: Decodable {
+    let name: String?
 }
 
 private struct OpaqueJSONValue: Decodable {

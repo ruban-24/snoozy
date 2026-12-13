@@ -106,8 +106,9 @@ The common lifecycle mapping is:
   for Claude and Codex returns no effect: both run it before another hook, auto
   mode, or Codex's auto-reviewer decides, so it does not prove a person is
   being asked. Cursor sends no signal for a prompt on screen, so like Codex its
-  approvals stay Working. Gemini's `ToolPermission` and Qwen's `permission_prompt`
-  set Waiting, and hold while the approved command runs, as with Claude. Kimi's
+  approvals stay Working, as do Antigravity's, which no event reports. Qwen's
+  `permission_prompt` sets Waiting, and holds while the approved command runs, as
+  with Claude. Kimi's
   `PermissionRequest` sets Waiting and its `PermissionResult` reports the answer.
 - `SubagentStop` and `SessionEnd` remove the addressed active record. For Claude
   and Codex, a parent `SessionEnd` also removes its children. Codex can omit a
@@ -194,12 +195,12 @@ the old hold until those sends are sent or dropped, for at most 15 seconds
 
 A Waiting session releases the hold, with no grace period. Every question,
 and every OpenCode and Pi wait, reports its answer with a hook. Approving a
-Claude, Copilot, Gemini, or Qwen prompt fires no hook before the approved tool
+Claude, Copilot, or Qwen prompt fires no hook before the approved tool
 finishes, so for those approvals `RunningApprovals` looks for the approved
 command itself. Each of these agents runs a tool command as a direct child that
 leads its own process group, so cancelling can stop the command's whole tree:
-Claude's command shell, Copilot's and Qwen's `bash -c` (or the program it
-becomes), and Gemini's detached or pseudo-terminal shell. The agent's own
+Claude's command shell, and Copilot's and Qwen's `bash -c` (or the program it
+becomes). The agent's own
 helpers, such as `caffeinate`, MCP servers, and update checks, stay in the
 agent's group. While a wait lasts, the app reads the children of that session's
 agent process from the kernel's process table, with no command lines, and the
@@ -421,11 +422,14 @@ The adapters are deliberately narrow and user-scoped: Claude Code uses
 `~/.copilot/hooks/snoozy.json` or `$COPILOT_HOME/hooks/snoozy.json`;
 Pi uses `~/.pi/agent/extensions/snoozy.ts` or
 `$PI_CODING_AGENT_DIR/extensions/snoozy.ts`; Cursor uses
-`~/.cursor/hooks.json`; Gemini CLI uses `~/.gemini/settings.json`; Qwen Code uses
+`~/.cursor/hooks.json`; Antigravity owns the `snoozy` bundle in
+`~/.gemini/config/hooks.json`; Qwen Code uses
 `~/.qwen/settings.json`; and Kimi Code uses `~/.kimi-code/config.toml`.
 The markers are adapter-specific and fixed for Snoozy: Claude uses
 `__snoozy_hook`, and the others `__snoozy_<agent>_hook` (Codex, Copilot, Cursor,
-Gemini, Qwen, and Kimi). Snoozy never reads or removes Let It Brew's
+Antigravity, Qwen, and Kimi). Earlier versions also connected Gemini CLI with
+`__snoozy_gemini_hook` in `~/.gemini/settings.json`; Snoozy now only removes those
+entries, at launch and on uninstall. Snoozy never reads or removes Let It Brew's
 `__letitbrew_*` entries, so the two apps can be connected side by side. OpenCode and Pi own
 only their named plugin/extension files. The versioned registry at
 `~/Library/Application Support/Snoozy/agent-hook-targets.json` records the

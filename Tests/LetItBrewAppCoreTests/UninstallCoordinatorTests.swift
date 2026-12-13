@@ -38,9 +38,10 @@ final class RecordingUninstallEnvironment: UninstallEnvironment, @unchecked Send
     func removeCopilotHooks() async -> Result<Void, UninstallFailure> { await perform(.removeCopilotHooks) }
     func removePiHooks() async -> Result<Void, UninstallFailure> { await perform(.removePiHooks) }
     func removeCursorHooks() async -> Result<Void, UninstallFailure> { await perform(.removeCursorHooks) }
-    func removeGeminiHooks() async -> Result<Void, UninstallFailure> { await perform(.removeGeminiHooks) }
+    func removeAntigravityHooks() async -> Result<Void, UninstallFailure> { await perform(.removeAntigravityHooks) }
     func removeQwenHooks() async -> Result<Void, UninstallFailure> { await perform(.removeQwenHooks) }
     func removeKimiHooks() async -> Result<Void, UninstallFailure> { await perform(.removeKimiHooks) }
+    func removeLegacyGeminiHooks() async -> Result<Void, UninstallFailure> { await perform(.removeLegacyGeminiHooks) }
     func disableLaunchAtLogin() async -> Result<Void, UninstallFailure> { await perform(.disableLaunchAtLogin) }
     func deleteUserData() async -> Result<Void, UninstallFailure> { await perform(.deleteUserData) }
     func clearPreferences() async -> Result<Void, UninstallFailure> { await perform(.clearPreferences) }
@@ -103,7 +104,8 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
     let removalSteps: Set<UninstallStep> = [
         .reconcileDaemon, .unregisterDaemon, .removeClaudeHooks, .removeCodexHooks,
         .removeOpenCodeHooks, .removeCopilotHooks, .removePiHooks,
-        .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeLegacyGeminiHooks,
         .disableLaunchAtLogin, .deleteUserData, .clearPreferences, .trashBundle,
     ]
     #expect(environment.calls.allSatisfy { !removalSteps.contains($0) })
@@ -150,7 +152,8 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
         .removeCodexHooks,
         .removeOpenCodeHooks,
         .removeCopilotHooks, .removePiHooks,
-        .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeLegacyGeminiHooks,
         .disableLaunchAtLogin,
         .deleteUserData,
         .clearPreferences,
@@ -175,7 +178,8 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
         .removeCodexHooks,
         .removeOpenCodeHooks,
         .removeCopilotHooks, .removePiHooks,
-        .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeLegacyGeminiHooks,
         .disableLaunchAtLogin,
         .deleteUserData,
         .clearPreferences,
@@ -245,7 +249,8 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
         .removeCodexHooks,
         .removeOpenCodeHooks,
         .removeCopilotHooks, .removePiHooks,
-        .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeLegacyGeminiHooks,
         .disableLaunchAtLogin,
         .deleteUserData,
         .clearPreferences,

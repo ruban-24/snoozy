@@ -32,7 +32,7 @@ outputs, other tool details, or final assistant text. Only `tool_name` is reduce
 to the semantic activity token. Question text and approval details are never
 read; a Waiting record says only whether it waits for an answer or an approval.
 
-To tell whether a Claude, Copilot, Gemini, or Qwen prompt you approved is
+To tell whether a Claude, Copilot, or Qwen prompt you approved is
 running, the app reads which processes that agent started, with each one's
 process group and start time, from the macOS process table. It reads no
 command lines, keys, clicks, or positions, needs no permission, and stores
@@ -124,7 +124,8 @@ alerts are working."
 | `~/.config/opencode/plugins/snoozy.js` | Default OpenCode plugin. When `OPENCODE_CONFIG_DIR` is set, Snoozy uses `<OPENCODE_CONFIG_DIR>/plugins/snoozy.js`. |
 | `~/.copilot/hooks/snoozy.json` | Default GitHub Copilot CLI hook file. When `COPILOT_HOME` is set, Snoozy uses `<COPILOT_HOME>/hooks/snoozy.json`. |
 | `~/.cursor/hooks.json` | Cursor user hooks. Only Snoozy-owned entries are changed. |
-| `~/.gemini/settings.json` | Gemini CLI user settings. Only Snoozy-owned hook entries are changed. When `GEMINI_CLI_HOME` is set, Snoozy uses `<GEMINI_CLI_HOME>/.gemini/settings.json`. |
+| `~/.gemini/config/hooks.json` | Antigravity hooks. Only the `snoozy` bundle is changed. |
+| `~/.gemini/settings.json` | Gemini CLI user settings, from earlier versions that connected Gemini CLI. Snoozy only removes the hook entries it added there, at launch and on uninstall. When `GEMINI_CLI_HOME` is set, Snoozy uses `<GEMINI_CLI_HOME>/.gemini/settings.json`. |
 | `~/.qwen/settings.json` | Qwen Code user settings. Only Snoozy-owned hook entries are changed. When `QWEN_HOME` is set, Snoozy uses `<QWEN_HOME>/settings.json`. |
 | `~/.kimi-code/config.toml` | Kimi Code configuration. Only Snoozy-owned `[[hooks]]` tables are changed. When `KIMI_CODE_HOME` is set, Snoozy uses `<KIMI_CODE_HOME>/config.toml`. |
 

@@ -60,6 +60,8 @@ public enum HookReducer {
             return .set(.working, detail: nil)
         case "UserPromptSubmit", "PostToolUse":
             return .set(.working, detail: nil)
+        case "PreInvocation", "PostInvocation":
+            return agent == .antigravity ? .set(.working, detail: nil) : nil
         case "PostToolUseFailure":
             if agent == .qwen || agent == .claude {
                 return isInterrupt ? .set(.idle, detail: nil) : .set(.working, detail: nil)
@@ -84,8 +86,7 @@ public enum HookReducer {
             if agent == .claude, notificationType == "permission_prompt" {
                 return .set(.waiting, detail: SessionWaitDetail.approval)
             }
-            if (agent == .qwen && notificationType == "permission_prompt")
-                || (agent == .gemini && notificationType == "ToolPermission") {
+            if agent == .qwen && notificationType == "permission_prompt" {
                 return .set(.waiting, detail: SessionWaitDetail.approval)
             }
             if agent == .copilot,
@@ -131,13 +132,14 @@ public enum HookReducer {
         }
     }
 
+    /// Antigravity's question and approval tools are not listed: no recording of
+    /// them yet, so those waits stay Working.
     private static func isUserQuestionTool(agent: AgentID, toolName: String?) -> Bool {
         switch (agent, toolName) {
         case (.copilot, "ask_user"), (.copilot, "ask_user_question"),
              (.copilot, "AskUserQuestion"),
              (.claude, "AskUserQuestion"),
              (.codex, "request_user_input"),
-             (.gemini, "ask_user"),
              (.qwen, "ask_user_question"), (.qwen, "AskUserQuestion"),
              (.kimi, "AskUserQuestion"):
             true

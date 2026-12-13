@@ -4,21 +4,42 @@ import LetItBrewCore
 public enum WelcomeAgents {
     public static func detected(
         targets: [AgentID: URL],
-        directoryExists: (URL) -> Bool
+        otherEvidence: [AgentID: [URL]] = [:],
+        directoryExists: (URL) -> Bool,
+        pathExists: (URL) -> Bool = { _ in false }
     ) -> [AgentID] {
         AgentID.allCases.filter { agent in
-            guard let target = targets[agent] else { return false }
-            return directoryExists(ownFolder(of: agent, target: target))
+            if let folder = targets[agent].flatMap({ ownFolder(of: agent, target: $0) }),
+               directoryExists(folder) {
+                return true
+            }
+            return (otherEvidence[agent] ?? []).contains(where: pathExists)
         }
     }
 
-    private static func ownFolder(of agent: AgentID, target: URL) -> URL {
+    /// Places that prove an agent is installed when its hook folder cannot. Antigravity
+    /// keeps its hooks in a folder it shares with Gemini CLI, so only its own data folder
+    /// or its command counts.
+    public static func otherEvidence(home: URL) -> [AgentID: [URL]] {
+        [
+            .antigravity: [
+                home.appendingPathComponent(".gemini/antigravity-cli", isDirectory: true),
+                home.appendingPathComponent(".local/bin/agy"),
+                URL(fileURLWithPath: "/opt/homebrew/bin/agy"),
+                URL(fileURLWithPath: "/usr/local/bin/agy"),
+            ],
+        ]
+    }
+
+    private static func ownFolder(of agent: AgentID, target: URL) -> URL? {
         let folder = target.deletingLastPathComponent()
         switch agent {
         case .copilot, .opencode, .pi:
             return folder.deletingLastPathComponent()
-        case .claude, .codex, .cursor, .gemini, .qwen, .kimi:
+        case .claude, .codex, .cursor, .qwen, .kimi:
             return folder
+        case .antigravity:
+            return nil
         }
     }
 }
