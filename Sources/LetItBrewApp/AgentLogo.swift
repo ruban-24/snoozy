@@ -42,17 +42,3 @@ struct AgentLogo: View {
         toolID.lowercased() == "pi" ? SnoozyColors.piWell : light
     }
 }
-
-struct AgentLogoWell: View {
-    let toolID: String
-    let side: CGFloat
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: side * 0.27, style: .continuous)
-        AgentLogo(toolID: toolID)
-            .frame(width: (side * 0.69).rounded(), height: (side * 0.69).rounded())
-            .frame(width: side, height: side)
-            .background(shape.fill(AgentLogo.wellFill(toolID: toolID, light: SnoozyColors.logoWell)))
-            .overlay(shape.strokeBorder(SnoozyColors.logoWellEdge, lineWidth: 0.5))
-    }
-}

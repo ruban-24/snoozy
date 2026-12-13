@@ -46,10 +46,6 @@ public struct RuntimeSigningIdentity: Equatable, Sendable {
         self.teamIdentifier = teamIdentifier
     }
 
-    public static func current() -> RuntimeSigningIdentity? {
-        try? validatedCurrent()
-    }
-
     public static func validatedCurrent() throws -> RuntimeSigningIdentity {
         try validatedCurrentCode().signingIdentity
     }

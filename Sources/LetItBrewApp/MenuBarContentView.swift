@@ -944,6 +944,7 @@ private struct HoldRowView: View {
     }
 }
 
+#if DEBUG
 private func previewSession(
     id: String,
     tool: String,
@@ -1052,3 +1053,4 @@ private func previewSession(
             ),
         ], now: now))
 }
+#endif

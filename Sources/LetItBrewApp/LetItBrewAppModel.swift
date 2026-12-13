@@ -304,10 +304,7 @@ final class LetItBrewAppModel: ObservableObject {
     }
     @Published private var queuedAgentChoices: [(id: String, watched: Bool)] = []
     @Published private(set) var hookMessage: String?
-    private var uninstallCycle = AgentUninstallCycle()
     @Published private(set) var launchAtLogin = false
-    @Published private(set) var launchAtLoginChoiceWasSaved = false
-    @Published private(set) var showLaunchAtLoginOnboarding = false
     @Published private(set) var loginItemUpdateInProgress = false
     @Published private(set) var loginItemMessage: String?
     @Published private(set) var lidCloseDisplaySleepInProgress = false
@@ -352,7 +349,6 @@ final class LetItBrewAppModel: ObservableObject {
     private enum Keys {
         static let batteryFloor = "batteryFloor"
         static let launchAtLogin = "launchAtLogin"
-        static let launchAtLoginOnboardingDismissed = "launchAtLoginOnboardingDismissed"
         static let disconnectedAgents = "disconnectedAgents"
         static let connectedAgentIDsV2 = "connectedAgentIDsV2"
         static let sessionTrackingSuppressions = "sessionTrackingSuppressionsV1"
@@ -547,10 +543,7 @@ final class LetItBrewAppModel: ObservableObject {
         phoneAlertsChanges = phoneAlerts.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
         }
-        launchAtLoginChoiceWasSaved = defaults.object(forKey: Keys.launchAtLogin) != nil
         launchAtLogin = defaults.bool(forKey: Keys.launchAtLogin)
-        showLaunchAtLoginOnboarding = !launchAtLoginChoiceWasSaved
-            && !defaults.bool(forKey: Keys.launchAtLoginOnboardingDismissed)
         let initialLaunch = Self.initialLaunchDecision(
             defaults: defaults,
             helperPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/snoozy").path,
@@ -653,10 +646,6 @@ final class LetItBrewAppModel: ObservableObject {
 
     var menuBarAccessibilityLabel: String {
         "Snoozy, \(menuBarToolTip)"
-    }
-
-    var isHolding: Bool {
-        ownsHold
     }
 
     var isEnabled: Bool {
@@ -1050,10 +1039,6 @@ final class LetItBrewAppModel: ObservableObject {
         refreshNow()
     }
 
-    func releaseLetItBrewHolds() {
-        allowMacToSleep()
-    }
-
     func retryDaemonConnection() {
         runDaemonRecovery(trigger: .userRequestedRetry)
     }
@@ -1066,10 +1051,6 @@ final class LetItBrewAppModel: ObservableObject {
         keepWorkingWithLidClosed = true
         runDaemonRecovery(trigger: .userRequestedSetup)
         refreshNow()
-    }
-
-    func revealSessionFolder() {
-        NSWorkspace.shared.open(SessionStorage.sessionsDirectory)
     }
 
     func bringSessionForward(agentPID: Int32) {
@@ -1211,31 +1192,6 @@ final class LetItBrewAppModel: ObservableObject {
         }
     }
 
-    func uninstallHooks() {
-        beginUninstallHooks(removalIDs: uninstallCycle.beginFresh())
-    }
-
-    func retryUninstallHooks() {
-        let retryIDs = uninstallCycle.beginRetry()
-        guard !retryIDs.isEmpty else { return }
-        beginUninstallHooks(removalIDs: retryIDs)
-    }
-
-    private func beginUninstallHooks(removalIDs: Set<String>) {
-        queuedAgentChoices = []
-        AgentUninstallHooksCoordinator.performAsync(
-            selected: connectedAgentIDs,
-            persist: { next in persistConnectedAgentIDs(next) },
-            refreshVisibility: { next in reapplyLatestSnapshot(connectedAgentIDs: next) },
-            launchRemoval: { _, completion in
-                disconnectAgents(removalIDs, uninstallingAll: true, completion: completion)
-            },
-            handleCompletion: { [weak self] completion in
-                self?.uninstallCycle.record(completion)
-            }
-        )
-    }
-
     func disconnectAgent(_ id: String) {
         AgentConnectionActionCoordinator.perform(
             .disconnect,
@@ -1312,9 +1268,6 @@ final class LetItBrewAppModel: ObservableObject {
                 self.loginItemMessage = failure.message
             case .succeeded(let enabled):
                 self.launchAtLogin = enabled
-                self.launchAtLoginChoiceWasSaved = true
-                self.showLaunchAtLoginOnboarding = false
-                self.defaults.set(true, forKey: Keys.launchAtLoginOnboardingDismissed)
             }
         }
     }
@@ -1349,11 +1302,6 @@ final class LetItBrewAppModel: ObservableObject {
         defaults.set(true, forKey: Keys.alertsTipDismissed)
     }
 
-    func dismissLaunchAtLoginOnboarding() {
-        showLaunchAtLoginOnboarding = false
-        defaults.set(true, forKey: Keys.launchAtLoginOnboardingDismissed)
-    }
-
     func openLoginItemSettings() {
         guard !isDesignPreview else { return }
         loginItemRegistration.openSystemSettings()
@@ -1386,7 +1334,6 @@ final class LetItBrewAppModel: ObservableObject {
         let supported = Set(AgentID.allCases.map(\.rawValue))
         let next = ids.intersection(supported)
         connectedAgentIDs = next
-        if !next.isEmpty { uninstallCycle.beginPositiveIntent() }
         defaults.set(next.sorted(), forKey: Keys.connectedAgentIDsV2)
     }
 
@@ -1405,7 +1352,6 @@ final class LetItBrewAppModel: ObservableObject {
 
     private func disconnectAgents(
         _ ids: Set<String>,
-        uninstallingAll: Bool = false,
         completion: (([AgentHelperOperationResult]) -> Void)? = nil
     ) {
         guard !hookActionInProgress, !uninstallInProgress, !updateBlocksOtherActions else { return }
@@ -1442,12 +1388,6 @@ final class LetItBrewAppModel: ObservableObject {
             }.value
             guard let self else { return }
             self.hookActionInProgress = false
-            let uninstallCompletion = uninstallingAll
-                ? AgentUninstallHooksCoordinator.complete(results)
-                : nil
-            let uninstallRows = uninstallCompletion.map {
-                Dictionary(uniqueKeysWithValues: $0.rows.map { ($0.agentID, $0) })
-            } ?? [:]
             let followUps = AgentDisconnectCompletionPolicy.followUps(for: results)
             let actionCompletions = Dictionary(uniqueKeysWithValues: results.map {
                 ($0.agentID, AgentConnectionActionCoordinator.complete(
@@ -1463,15 +1403,6 @@ final class LetItBrewAppModel: ObservableObject {
                 }
             })
             self.agentHooks = self.agentHooks.map { health in
-                if let row = uninstallRows[health.id] {
-                    return AgentHookHealth(
-                        id: health.id,
-                        name: health.name,
-                        state: row.state,
-                        details: row.details,
-                        disposition: row.disposition
-                    )
-                }
                 guard let followUp = followUpByAgent[health.id] else { return health }
                 switch followUp {
                 case .markDisconnected:
@@ -2962,6 +2893,7 @@ final class LetItBrewAppModel: ObservableObject {
     }
 }
 
+#if DEBUG
 extension LetItBrewAppModel {
     static func preview(
         sessions: [SessionRecord],
@@ -2992,7 +2924,6 @@ extension LetItBrewAppModel {
     }
 }
 
-#if DEBUG
 extension LetItBrewAppModel {
     func configureDesignPreview(
         awakeSince: Date?,
@@ -3021,9 +2952,9 @@ extension LetItBrewAppModel {
         uninstallState = .awaitingConfirmation
     }
 }
-#endif
 
 private final class PreviewPowerAssertion: PowerAsserting, @unchecked Sendable {
     func setSystemHold(_ on: Bool, reason: String) -> Bool { true }
     func setDisplayHold(_ on: Bool, reason: String) -> Bool { true }
 }
+#endif

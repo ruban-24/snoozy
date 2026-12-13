@@ -14,7 +14,7 @@ private func throwTestFault(_ name: String, filesystem: CommandFilesystem) throw
     if hasTestFault(name, filesystem: filesystem) { throw TestFault(name: name) }
 }
 
-private enum Operation { case install, uninstall, doctor }
+private enum Operation { case install, uninstall }
 
 func resolvedCLIPath() -> String {
     var size: UInt32 = 0; _NSGetExecutablePath(nil, &size)
@@ -174,7 +174,7 @@ private func removeGrokHooks(filesystem: CommandFilesystem) throws {
 }
 
 private func failure(_ agent: AgentID, _ target: ExactFileTarget, _ error: Error, _ operation: Operation) {
-    let verb = operation == .install ? "installed" : operation == .uninstall ? "removed" : "inspected"
+    let verb = operation == .install ? "installed" : "removed"
     FileHandle.standardError.write(Data("\(agent.displayName): could not be \(verb) at \(target.displayPath); file was left unchanged (\(error)).\n".utf8))
 }
 

@@ -2,7 +2,6 @@ import Foundation
 import LetItBrewCore
 
 public enum AgentLaunchHelperOutcome: Equatable, Sendable {
-    case notRun
     case succeeded(changedVendorBytes: Bool)
     case failed(String)
 }
@@ -108,9 +107,6 @@ public enum AgentLaunchOutcomeCoordinator {
                 case .failed(let message):
                     return .init(agentID: id, state: .actionNeeded,
                                  details: [message], disposition: .managed)
-                case .notRun:
-                    return .init(agentID: id, state: .actionNeeded,
-                                 details: ["Snoozy did not prepare this selected connection."], disposition: .managed)
                 }
             }
         }

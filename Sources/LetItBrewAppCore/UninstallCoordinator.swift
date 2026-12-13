@@ -21,21 +21,6 @@ public enum UninstallStep: String, CaseIterable, Equatable, Sendable {
     case clearPreferences
     case trashBundle
 
-    public var isGate: Bool {
-        switch self {
-        case .releaseHolds, .checkDaemon, .reconcileDaemon, .unregisterDaemon:
-            true
-        case .removeClaudeHooks, .removeCodexHooks,
-             .removeOpenCodeHooks, .removeCopilotHooks, .removePiHooks,
-             .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
-             .removeLegacyGeminiHooks,
-             .retainBundleForHookRetry,
-             .disableLaunchAtLogin,
-             .deleteUserData, .clearPreferences, .trashBundle:
-            false
-        }
-    }
-
     public var retainsBundleWhenReported: Bool {
         self == .retainBundleForHookRetry || self == .trashBundle
     }
