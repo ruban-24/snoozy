@@ -17,6 +17,7 @@ public enum LetItBrewLaunchMode: String, CaseIterable, Equatable, Sendable {
     public init(
         arguments: [String],
         allowsDesignPreview: Bool,
+        allowsHoldDaemon: Bool = false,
         runsFromApplications: Bool = true,
         requiresApplications: Bool = false
     ) {
@@ -30,7 +31,7 @@ public enum LetItBrewLaunchMode: String, CaseIterable, Equatable, Sendable {
             self = .prepareUpdate
         } else if arguments.contains("--prepare-daemon-upgrade") {
             self = .prepareDaemonUpgrade
-        } else if arguments.contains("--hold-daemon") {
+        } else if allowsHoldDaemon, arguments.contains("--hold-daemon") {
             self = .holdDaemon
         } else if arguments.contains("--probe-lid-display") {
             self = .probeLidDisplay

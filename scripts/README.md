@@ -290,11 +290,10 @@ scripts/upgrade-installed-app.sh '/path/to/verified/Snoozy.app' --relaunch
 Runs only against `/Applications/Snoozy.app` and requires exactly one ordinary
 app plus one current daemon. It verifies artifact identity, strict JSON handshake
 against the installed native CDHash/version/build, diagnostic process isolation,
-bounded command completion, hold acquire/release, and exact final baseline.
+bounded command completion, and exact final baseline.
 
-The hold client has EXIT/INT/TERM/HUP cleanup. If entry `SleepDisabled` is `1`,
-the transition is unobservable: non-mutating gates still run, but the script
-prints `INCOMPLETE` and exits `2`, never `0`.
+It takes no sleep hold: the `--hold-daemon` probe exists only in Debug builds.
+Check closed-lid hold and release on the installed app by hand.
 
 ```bash
 scripts/verify-installed-app.sh

@@ -13,6 +13,7 @@ enum LetItBrewRuntimeLaunchMode {
         return LetItBrewLaunchMode(
             arguments: CommandLine.arguments,
             allowsDesignPreview: true,
+            allowsHoldDaemon: true,
             runsFromApplications: runsFromApplications,
             requiresApplications: false
         )
@@ -20,6 +21,7 @@ enum LetItBrewRuntimeLaunchMode {
         return LetItBrewLaunchMode(
             arguments: CommandLine.arguments,
             allowsDesignPreview: false,
+            allowsHoldDaemon: false,
             runsFromApplications: runsFromApplications,
             requiresApplications: true
         )

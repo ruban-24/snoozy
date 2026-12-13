@@ -30,7 +30,7 @@ grep -Fq 'AtomicFile.remove(observed, expectedData: existing, hooks: hooks)' <<<
 DOCTOR_BLOCK="$(sed -n '/private func doctorAgent/,/func runPrepareExact/p' "$INSTALL_SOURCE")"
 grep -Fq 'let data = try target.capture().data' <<<"$DOCTOR_BLOCK"
 ! grep -Eq 'Data\(contentsOf:|ExactFileCapture\.capture\(at:' <<<"$DOCTOR_BLOCK"
-PREPARE_BLOCK="$(sed -n '/func runPrepareExact/,/private func doctorLease/p' "$INSTALL_SOURCE")"
+PREPARE_BLOCK="$(sed -n '/func runPrepareExact/,$p' "$INSTALL_SOURCE")"
 grep -Fq 'let capture = try target.capture()' <<<"$PREPARE_BLOCK"
 grep -Fq 'AtomicFile.write(bytes, replacing: capture)' <<<"$PREPARE_BLOCK"
 ! grep -Eq 'Data\(contentsOf:|ExactFileCapture\.capture\(at:|AtomicFile\.write\([^)]*to:' <<<"$PREPARE_BLOCK"
@@ -339,14 +339,22 @@ grep -q '^Claude Code: configuration invalid$' <<< "$DOCTOR_OUTPUT"
 grep -q '^Codex: healthy$' <<< "$DOCTOR_OUTPUT"
 grep -q '^OpenCode: not installed$' <<< "$DOCTOR_OUTPUT"
 grep -q '^GitHub Copilot CLI: needs repair$' <<< "$DOCTOR_OUTPUT"
-grep -q '^Lid-closed watchdog:' <<< "$DOCTOR_OUTPUT"
+if grep -q '^Lid-closed watchdog:' <<< "$DOCTOR_OUTPUT"; then echo "FATAL: doctor still reports the removed lid-closed watchdog" >&2; exit 1; fi
 python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["extra"]=1; json.dump(d,open(p,"w"))' "$DOCTOR_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
 STRICT_REGISTRY_OUTPUT="$(env LETITBREW_TEST_HOME="$DOCTOR_HOME" "$CLI" doctor || true)"
 grep -q '^Claude Code: configuration invalid$' <<< "$STRICT_REGISTRY_OUTPUT"
 grep -q '^Codex: configuration invalid$' <<< "$STRICT_REGISTRY_OUTPUT"
 grep -q '^OpenCode: configuration invalid$' <<< "$STRICT_REGISTRY_OUTPUT"
 grep -q '^GitHub Copilot CLI: configuration invalid$' <<< "$STRICT_REGISTRY_OUTPUT"
-grep -q '^Lid-closed watchdog:' <<< "$STRICT_REGISTRY_OUTPUT"
+removed_command_result() {
+  python3 -c 'import subprocess,sys; r=subprocess.run(sys.argv[1:],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True,timeout=10); print(r.returncode); print(r.stderr,end="")' "$CLI" "$@"
+}
+REPAIR_RESULT="$(removed_command_result repair)"
+test "$(head -n 1 <<< "$REPAIR_RESULT")" = 1
+grep -q '^snoozy: repair is no longer supported' <<< "$REPAIR_RESULT"
+LID_CLOSED_RESULT="$(removed_command_result watch --lid-closed)"
+test "$(head -n 1 <<< "$LID_CLOSED_RESULT")" = 1
+grep -q '^snoozy: watch --lid-closed is no longer supported' <<< "$LID_CLOSED_RESULT"
 SYMLINK_HOME="$(mktemp -d /tmp/letitbrew-registry-link.XXXXXX)"
 OUTSIDE_HOME="$(mktemp -d /tmp/letitbrew-registry-outside.XXXXXX)"
 trap 'rm -rf "$TEST_HOME" "$SYMLINK_HOME" "$OUTSIDE_HOME" "$PREP_HOME" "$PREP_OUTSIDE_DIR" "$AB_HOME" "$DOCTOR_HOME"' EXIT

@@ -115,7 +115,7 @@ alerts are working."
 | `~/Library/Application Support/Snoozy/holds/` | One record per running `snoozy hold`: the process ID, the command line (shortened) or the PID it waits for, and its start time. Removed when that `snoozy hold` ends. |
 | `~/Library/Application Support/Snoozy/hold-results/` | One record per finished `snoozy hold -- <command>`: its hold record, when it ended, and its exit status, used for the finished alert. Removed once the app has read it, or at the next launch if the app was not running. |
 | `~/Library/Application Support/Snoozy/manual-session.json` | The running manual keep-awake session: when it started, its deadline, and the boot it belongs to. Removed when it ends. |
-| `~/Library/Application Support/Snoozy/` | Connection registry, lease, and recovery state. |
+| `~/Library/Application Support/Snoozy/` | Connection registry. |
 | `/Library/Application Support/Snoozy/` | Closed-lid service recovery state for the system-wide sleep setting, and the per-source energy mode recorded before closed-lid Low Power Mode. |
 | macOS user defaults | Pause, battery threshold, connected-power-only, Low Power Mode, closed-lid Low Power Mode, display-sleep, closed-lid, Launch at Login, and menu-bar icon preferences. |
 | macOS user defaults (alerts) | Alert switches (`desktopAlerts`, `needsYouAlerts`, `finishedAlerts`, `stoppedForPowerAlerts`, `wifiDroppedAlerts`, `hideProjectNamesInAlerts`), the dismissed menu tip (`alertsTipDismissed`), and the phone alert setup: on or off (`phoneAlertsOn`), `alwaysSendToPhone`, the ntfy topic (`ntfyTopic`) and server (`ntfyServer`), and when a test was last sent (`ntfyTestSentAt`, `ntfyTestSent`). |
