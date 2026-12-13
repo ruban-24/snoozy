@@ -352,8 +352,10 @@ struct PhoneAlertsSettingsSection: View {
 
     private var sendTestButton: some View {
         Button(phone.sendTestTitle) {
-            commitServer()
-            commitToken()
+            if !phone.setFields(server: serverText, token: tokenText) {
+                serverText = phone.server.absoluteString
+            }
+            tokenText = phone.token ?? ""
             phone.sendTest()
         }
         .buttonStyle(.borderedProminent)

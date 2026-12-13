@@ -84,12 +84,12 @@ public enum AgentUninstallHooksCoordinator {
             }
             let output = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
             let detail = output.isEmpty
-                ? "Couldn’t disconnect \(agent.displayName). Choose Disconnect again to retry removal."
+                ? "Couldn’t disconnect \(agent.displayName). Choose Refresh Connections to try again."
                 : output
             return .init(
                 agentID: agent.rawValue,
                 state: .couldNotConnect,
-                details: [detail, "The connection is deselected. Choose Disconnect again to retry removal."],
+                details: [detail, "The connection is deselected. Choose Refresh Connections to try again."],
                 disposition: .disconnectFailed
             )
         }

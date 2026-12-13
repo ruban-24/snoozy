@@ -79,6 +79,18 @@ public struct NtfyServerAccess: Equatable, Sendable {
         token = nil
         return true
     }
+
+    public mutating func setToken(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        token = trimmed.isEmpty ? nil : trimmed
+    }
+
+    public mutating func setFields(server serverText: String, token tokenText: String) -> Bool {
+        let previous = server
+        let accepted = setServer(serverText)
+        if server == previous { setToken(tokenText) }
+        return accepted
+    }
 }
 
 public typealias NtfyTransport = @Sendable (URLRequest) async throws -> Int

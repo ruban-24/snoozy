@@ -243,6 +243,7 @@ final class LetItBrewAppModel: ObservableObject {
     @Published private(set) var daemonRecoveryState: DaemonRecoveryState = .checking
     @Published private(set) var daemonReconnectGrace = ClosedLidReconnectGrace()
     @Published private(set) var ownsHold = false
+    @Published private(set) var ownsLidClosedHold = false
     @Published private(set) var awakeSince: Date?
     @Published private(set) var lastStretch: DateInterval?
     @Published private(set) var isPaused: Bool
@@ -774,7 +775,7 @@ final class LetItBrewAppModel: ObservableObject {
     }
 
     var updateBlocksOtherActions: Bool {
-        if updateInProgress || updateCompletionReport != nil { return true }
+        if updateInProgress { return true }
         return switch updateState {
         case .available, .readyToQuit:
             true
@@ -1476,7 +1477,7 @@ final class LetItBrewAppModel: ObservableObject {
                         state: completion?.state ?? .couldNotConnect,
                         details: [
                             completion?.details.first ?? Self.disconnectFailureMessage([result]),
-                            "The connection is deselected. Choose Disconnect again to retry removal.",
+                            "The connection is deselected. Choose Refresh Connections to try again.",
                         ],
                         disposition: completion?.disposition ?? .disconnectFailed
                     )
@@ -1826,7 +1827,7 @@ final class LetItBrewAppModel: ObservableObject {
                 state: .couldNotConnect,
                 details: [
                     "Snoozy’s hooks are still present, so disconnect did not finish.",
-                    "Snoozy will not repair or reinstall them. Choose Disconnect again to retry, or Connect to keep using this agent.",
+                    "Snoozy will not repair or reinstall them. Choose Refresh Connections to try again, or Connect to keep using this agent.",
                 ] + (mutationGuidance ?? []),
                 disposition: .disconnectFailed
             )
@@ -1836,7 +1837,7 @@ final class LetItBrewAppModel: ObservableObject {
                 name: name,
                 state: .actionNeeded,
                 details: details + [
-                    "Snoozy will not repair or reinstall this connection. Fix the file, then choose Disconnect again, or choose Connect to keep using this agent."
+                    "Snoozy will not repair or reinstall this connection. Fix the file, then choose Refresh Connections, or choose Connect to keep using this agent."
                 ] + (mutationGuidance ?? []),
                 disposition: .disconnectFailed
             )
@@ -2062,7 +2063,7 @@ final class LetItBrewAppModel: ObservableObject {
         let firstDetail = results.lazy.map {
             $0.output.trimmingCharacters(in: .whitespacesAndNewlines)
         }.first { !$0.isEmpty }
-        return firstDetail ?? "Couldn’t disconnect \(names). Choose Disconnect again."
+        return firstDetail ?? "Couldn’t disconnect \(names). Choose Refresh Connections to try again."
     }
 
     private nonisolated static func connectionFailureDetails(
@@ -2801,8 +2802,8 @@ final class LetItBrewAppModel: ObservableObject {
     }
 
     private func updateHoldOwnership(now: Date = Date()) {
-        publishIfChanged(\.ownsHold, requestedSystemHold
-            || (requestedLidHold && daemonHoldRequestState.confirmedHold == true))
+        publishIfChanged(\.ownsLidClosedHold, requestedLidHold && daemonHoldRequestState.confirmedHold == true)
+        publishIfChanged(\.ownsHold, requestedSystemHold || ownsLidClosedHold)
         awakeStretch.record(holding: requestedSystemHold, at: now)
         if awakeSince != awakeStretch.currentStart { awakeSince = awakeStretch.currentStart }
         if lastStretch != awakeStretch.lastStretch { lastStretch = awakeStretch.lastStretch }

@@ -224,6 +224,45 @@ private extension Array {
     #expect(access == original)
 }
 
+@Test func aNewServerIgnoresTheTokenTypedForTheOldOne() {
+    var access = NtfyServerAccess(
+        server: URL(string: "https://ntfy.example.com")!,
+        token: "tk_private"
+    )
+    let accepted = access.setFields(server: "https://ntfy.sh", token: "tk_private")
+    #expect(accepted)
+    #expect(access == NtfyServerAccess(server: URL(string: "https://ntfy.sh")!, token: nil))
+}
+
+@Test func theSameServerSavesTheTokenTypedForIt() {
+    var access = NtfyServerAccess(
+        server: URL(string: "https://ntfy.example.com")!,
+        token: "tk_private"
+    )
+    let accepted = access.setFields(server: " https://ntfy.example.com/ ", token: " tk_new ")
+    #expect(accepted)
+    #expect(access == NtfyServerAccess(server: URL(string: "https://ntfy.example.com")!, token: "tk_new"))
+}
+
+@Test func anInvalidServerStillSavesTheTokenForTheCurrentOne() {
+    var access = NtfyServerAccess(
+        server: URL(string: "https://ntfy.example.com")!,
+        token: "tk_private"
+    )
+    let accepted = access.setFields(server: "http://ntfy.sh", token: "tk_new")
+    #expect(!accepted)
+    #expect(access == NtfyServerAccess(server: URL(string: "https://ntfy.example.com")!, token: "tk_new"))
+}
+
+@Test func aBlankTokenRemovesIt() {
+    var access = NtfyServerAccess(
+        server: URL(string: "https://ntfy.example.com")!,
+        token: "tk_private"
+    )
+    access.setToken("  ")
+    #expect(access.token == nil)
+}
+
 @Test func theTestAlertSaysSnoozy() {
     #expect(NtfyPublisher.testTitle == "Snoozy test")
     #expect(NtfyPublisher.testBody == "Phone alerts are working.")
