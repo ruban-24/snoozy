@@ -28,8 +28,6 @@ Works with Claude Code, Codex, Grok Build and 6 more.
 
 </div>
 
-> Let It Brew is now Snoozy, a new app. Uninstall Let It Brew from its Settings → About first, then download Snoozy. Running both is not supported, and settings, agent connections and phone alert topics do not carry over.
-
 ## What it does
 
 Snoozy is a little robot pet that lives in your menu bar. You give an agent a
@@ -156,6 +154,8 @@ Trust the Snoozy entries.
 Return to Settings → Agents. The connection refreshes automatically.
 If it does not refresh, choose Refresh Connections.
 If a session was open when its hooks changed, restart it.
+
+Used Let It Brew, Snoozy's earlier name? Uninstall it from its Settings → About first, then install Snoozy. Settings don't carry over.
 
 ## The `snoozy` command
 

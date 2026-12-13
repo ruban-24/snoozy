@@ -950,8 +950,8 @@ configurations or a phone.
 ### Snoozy README and docs (#104)
 
 `scripts/tests/public-source-tests.sh` pins the README badges, the
-`Snoozy.dmg` link and the rename note, and rejects other Let It Brew mentions
-in the README. It cannot see GitHub render the page. After the repository
+`Snoozy.dmg` link and the Let It Brew line, and rejects other Let It Brew
+mentions in the README. It cannot see GitHub render the page. After the repository
 rename and the v2.0.0 release:
 
 1. **Downloads badge.** On https://github.com/ruban-24/snoozy, the badge row
@@ -962,9 +962,10 @@ rename and the v2.0.0 release:
    `Snoozy.dmg`, and it opens to the Snoozy install window. The old
    `https://github.com/ruban-24/letitbrew/releases/latest/download/LetItBrew.dmg`
    also downloads the Snoozy disk image.
-3. **Rename note.** The README shows the rename note that starts "Let It Brew
-   is now Snoozy, a new app." once, under the download button, and the 2.0.0
-   release notes start with the same note.
+3. **Let It Brew line.** The README shows the line that starts "Used Let It
+   Brew, Snoozy's earlier name?" once, at the end of the install section, and
+   names Let It Brew nowhere near the top. The 2.0.0 release notes end with the
+   same line.
 4. **Repository description.** Set it by hand (`gh repo edit` or the About
    cog). Proposed text: "Close your MacBook. Your agents keep working. Snoozy
    is a free, open-source macOS menu-bar robot pet that keeps your Mac awake

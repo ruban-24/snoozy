@@ -96,7 +96,7 @@ if ! awk '
     fail "README badges (license, macOS, CI, downloads linking to the releases page) must stay grouped above the Snoozy.dmg download button"
 fi
 
-rename_note='Let It Brew is now Snoozy, a new app. Uninstall Let It Brew from its Settings → About first, then download Snoozy. Running both is not supported, and settings, agent connections and phone alert topics do not carry over.'
+rename_note="Used Let It Brew, Snoozy's earlier name? Uninstall it from its Settings → About first, then install Snoozy. Settings don't carry over."
 if [ "$(grep -cF "$rename_note" README.md)" -ne 1 ]; then
     fail "README must carry the rename note exactly once: $rename_note"
 fi

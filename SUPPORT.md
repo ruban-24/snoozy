@@ -50,20 +50,6 @@ supported local sessions running on the same Mac.
 
 ## Installation, updates, and removal
 
-**I use Let It Brew. How do I switch?** Let It Brew is now Snoozy, a new app.
-It does not update Let It Brew.
-
-1. Uninstall Let It Brew from its Settings → About. This removes its agent
-   hooks and its closed-lid service. If you already moved it to the Trash, put
-   it back in Applications first.
-2. Download Snoozy and set it up in the Welcome flow.
-
-Settings, agent connections, the closed-lid service approval and phone alert
-topics do not carry over, so connect your agents and set up phone alerts again.
-Running both apps is not supported: their closed-lid services both manage the
-Mac's sleep setting. If you don't switch, Let It Brew 1.0.x keeps working, but
-it gets no more updates.
-
 **Why must the app be in `/Applications`?** The privileged closed-lid service
 works only with the signed Snoozy app directly inside `/Applications`. Running
 from a subfolder, mounted DMG, or Downloads disables closed-lid management.
@@ -75,28 +61,19 @@ not attempted an automatic check in the previous 24 hours. To check now, use
 **Settings → General → Check for Updates…**. Downloads always require
 confirmation.
 
-**Updating an old Let It Brew (history).** This applies only to Let It Brew,
-not Snoozy. To update Let It Brew v0.6.5 or earlier to 1.0.1, replace the app
-manually. The old updater rejects the layout of the DMG. The withdrawn v0.7.0
-also needs manual replacement. Do not uninstall first. Your preferences, agent
-connections, and session data stay in place.
-
-1. Quit Let It Brew.
-2. Download the Let It Brew 1.0.1 DMG from its GitHub release.
-3. Open the DMG.
-4. Drag Let It Brew.app to Applications.
-5. When Finder asks, choose **Replace**.
-6. Launch Let It Brew.
-
 **Is Snoozy available through Homebrew or the App Store?** Homebrew, yes:
 `brew install --cask ruban-24/tap/snoozy` installs the same signed, notarized
 DMG from [GitHub Releases](https://github.com/ruban-24/snoozy/releases/latest).
-It is not on the App Store. The old `letitbrew` cask is deprecated and points
-to `snoozy`.
+It is not on the App Store.
 
 **What if the app will not launch when I need to uninstall it?** Follow the
 [manual uninstall procedure](docs/UNINSTALL.md). The order matters because the
 background service must be unregistered while its owning app is still present.
+
+**I used Let It Brew, Snoozy's earlier name. How do I switch?** Uninstall it
+from its Settings → About first, then install Snoozy. Running both is not
+supported. Settings, agent connections and phone alert topics don't carry
+over, so set them up again.
 
 ## Safety and privacy
 

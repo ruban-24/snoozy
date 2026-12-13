@@ -13,26 +13,8 @@ signed DMG, with Apple notarization attached, from
 
 ## 2.0.0
 
-Let It Brew is now Snoozy, a new app. Uninstall Let It Brew from its Settings → About first, then download Snoozy. Running both is not supported, and settings, agent connections and phone alert topics do not carry over.
-
 Snoozy is a little robot pet that keeps your Mac awake while your coding agents
-work and naps when they're done. The changes from Let It Brew 1.0.1 are below.
-
-Let It Brew users:
-
-- Snoozy is a new app with its own name and identity. It does not update Let It
-  Brew, and it does not carry over Let It Brew's settings, agent connections,
-  closed-lid service approval, or phone alert topic. Set them up again in the
-  Welcome flow and Settings.
-- Uninstall Let It Brew from its Settings → About before you open Snoozy, so it
-  removes its agent hooks and its closed-lid service. Running both apps is not
-  supported: their closed-lid services both manage the Mac's sleep setting. If
-  you don't switch, Let It Brew 1.0.x keeps working, but it gets no more
-  updates.
-- The old `LetItBrew.dmg` download link now downloads Snoozy.
-- The command is now `snoozy`. There is no `letitbrew` alias.
-- Homebrew: `brew install --cask ruban-24/tap/snoozy`. The `letitbrew` cask is
-  deprecated and points to `snoozy`.
+work and naps when they're done.
 
 Added:
 
@@ -100,11 +82,10 @@ Changed:
 
 Removed:
 
-- Gemini CLI support. Google moved most Gemini CLI users to Antigravity. Let It
-  Brew's uninstaller removes the Gemini CLI hooks that Let It Brew added.
-- The `snoozy watch --lid-closed` and `snoozy repair` commands, which were
-  `letitbrew watch --lid-closed` and `letitbrew repair`. For closed-lid work,
-  use Settings → Closed Lid. `snoozy watch` without `--lid-closed` still works.
+- Gemini CLI support. Google moved most Gemini CLI users to Antigravity.
+- The `snoozy watch --lid-closed` and `snoozy repair` commands. For closed-lid
+  work, use Settings → Closed Lid. `snoozy watch` without `--lid-closed` still
+  works.
 
 Fixed:
 
@@ -134,6 +115,9 @@ Known limits:
 - While Wi-Fi is down, the Wi-Fi phone alert usually fails and is dropped. It
   still shows on the Mac.
 - The QR code is for Android only. On iPhone, type the topic into ntfy.
+
+Used Let It Brew, Snoozy's earlier name? Uninstall it from its Settings → About
+first, then install Snoozy. Settings don't carry over.
 
 ---
 

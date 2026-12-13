@@ -10,10 +10,6 @@ open, skip them; step 5 does their work from Terminal.
 Some files stay behind after either way of uninstalling. See
 [What uninstall leaves behind](#what-uninstall-leaves-behind).
 
-If you are removing Let It Brew rather than Snoozy, use its own
-**Settings → About → Uninstall Let It Brew…** instead. Let It Brew's names
-differ from Snoozy's throughout.
-
 ## Order matters
 
 The closed-lid service must be unregistered **while the app that owns it is
