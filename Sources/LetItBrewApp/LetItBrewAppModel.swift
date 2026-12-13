@@ -386,6 +386,7 @@ final class LetItBrewAppModel: ObservableObject {
     private var pauseController: LetItBrewPauseController
     private var lidCloseDisplaySleepCoordinator = LidCloseDisplaySleepCoordinator()
     private var pollTask: Task<Void, Never>?
+    private var pruneTask: Task<Void, Never>?
     private var updateResultTask: Task<Void, Never>?
     private var automaticUpdateTask: Task<Void, Never>?
     private var latestSnapshot: LetItBrewSnapshot?
@@ -563,6 +564,7 @@ final class LetItBrewAppModel: ObservableObject {
             watchBuiltInDisplay()
             networkReachability.start()
             startPolling()
+            startPruning()
             startPendingUpdateResultPolling()
             runDaemonRecovery(trigger: .automaticLaunch)
             runLaunchPreparations()
@@ -587,6 +589,7 @@ final class LetItBrewAppModel: ObservableObject {
 
     deinit {
         pollTask?.cancel()
+        pruneTask?.cancel()
         updateResultTask?.cancel()
         automaticUpdateTask?.cancel()
         daemonRecoveryTask?.cancel()
@@ -1359,6 +1362,16 @@ final class LetItBrewAppModel: ObservableObject {
             while !Task.isCancelled {
                 await self?.pollOnce()
                 try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private func startPruning() {
+        let storage = storage
+        pruneTask = Task.detached(priority: .utility) {
+            while !Task.isCancelled {
+                storage.pruneExpired(now: Date())
+                try? await Task.sleep(for: .seconds(3_600))
             }
         }
     }
