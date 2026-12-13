@@ -33,8 +33,9 @@ Three invariants that come up in almost every review:
 - **Never read `SMAppService.status`.** Status reads are not passive. Use
   authenticated daemon health instead.
 - **Never overwrite a running signed executable.** Stage, verify, stop, rename.
-- **Preserve the exact readable `SleepDisabled` baseline.** An unreadable value
-  is an error, not `0`.
+- **Undo only what Snoozy set.** It changes `SleepDisabled` only from `0` to
+  `1`, so a restore writes `0` only when the recorded value is `0`. An
+  unreadable value is an error, not `0`.
 
 ## Building
 
@@ -44,8 +45,14 @@ source of truth and `LetItBrew.xcodeproj` is gitignored.
 ```sh
 brew install xcodegen
 xcodegen generate
-xcodebuild -project LetItBrew.xcodeproj -scheme LetItBrew -configuration Debug build
+xcodebuild -project LetItBrew.xcodeproj -scheme LetItBrew -configuration Debug \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
 ```
+
+`project.yml` signs with the maintainer's Apple Developer Team, so a plain
+`xcodebuild ... build` fails with "No signing certificate" unless you have that
+team's certificate. The three settings above sign the build ad hoc instead,
+without a team, so closed-lid support refuses to register; see below.
 
 Keep DerivedData outside this repository — see [SIGNING.md](SIGNING.md) for why.
 
@@ -76,6 +83,8 @@ swift build
 scripts/tests/agent-hook-baseline-tests.sh
 LETITBREW_TEST_AGENT_HOOK_SLEEP_DISABLED_BASELINE=0 \
   scripts/test-agent-hook-contracts.sh .build/debug/snoozy
+sh scripts/tests/login-settings-layout-tests.sh
+sh scripts/tests/notch-panel-hosting-tests.sh
 scripts/tests/upgrade-transaction-tests.sh
 scripts/tests/update-runner-tests.sh
 scripts/tests/direct-distribution-tests.sh
