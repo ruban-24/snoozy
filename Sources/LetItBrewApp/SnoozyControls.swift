@@ -4,27 +4,15 @@ import SwiftUI
 struct SnoozySwitchStyle: ToggleStyle {
     var surface: MenuSurface?
     var accent: Color?
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         Button {
             configuration.isOn.toggle()
         } label: {
-            Capsule()
-                .fill(track(isOn: configuration.isOn))
-                .overlay(Capsule().strokeBorder(.black.opacity(0.13), lineWidth: 0.5))
-                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                    Circle()
-                        .fill(knob(isOn: configuration.isOn))
-                        .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
-                        .padding(2)
-                }
-                .frame(width: 44, height: 20)
+            SnoozySwitchVisual(isOn: configuration.isOn, surface: surface, accent: accent)
                 .modifier(SnoozyFocusRing(shape: Capsule(), color: focusColor))
                 .frame(width: 44, height: surface == .menu ? 24 : 28)
                 .contentShape(Rectangle())
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: configuration.isOn)
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
@@ -35,19 +23,41 @@ struct SnoozySwitchStyle: ToggleStyle {
         }
     }
 
-    private func track(isOn: Bool) -> Color {
+    private var focusColor: Color {
+        surface == .notch ? SnoozyColors.moon : accent ?? SnoozyColors.accent
+    }
+}
+
+struct SnoozySwitchVisual: View {
+    let isOn: Bool
+    var surface: MenuSurface?
+    var accent: Color?
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Capsule()
+            .fill(track)
+            .overlay(Capsule().strokeBorder(.black.opacity(0.13), lineWidth: 0.5))
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Circle()
+                    .fill(knob)
+                    .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
+                    .padding(2)
+            }
+            .frame(width: 44, height: 20)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: isOn)
+    }
+
+    private var track: Color {
         guard isEnabled else { return SnoozyColors.switchDisabled }
         guard isOn else { return SnoozyColors.switchOff }
         return surface == .notch ? SnoozyColors.moon : accent ?? SnoozyColors.accent
     }
 
-    private func knob(isOn: Bool) -> Color {
+    private var knob: Color {
         guard isEnabled else { return SnoozyColors.switchDisabledKnob }
         return surface == .notch && isOn ? SnoozyColors.notchKnob : .white
-    }
-
-    private var focusColor: Color {
-        surface == .notch ? SnoozyColors.moon : accent ?? SnoozyColors.accent
     }
 }
 
