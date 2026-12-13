@@ -249,6 +249,17 @@ func buttonWidthsComeInThreeSizes(minutes: Double, width: CGFloat) {
         == [.section(.working), .folder("/work/b"), .folder("/work/c"), .hold(7)])
 }
 
+@Test func anOpenBoardNoticesWhenASessionOrHoldGoesButNotWhenOneArrives() {
+    let make = HoldRecord(pid: 7, label: "make", startedAt: now)
+    let sessions = [input("one", folder: "/work/b"), input("two", folder: "/work/b")]
+    let opened = plan(sessions, holds: [make])
+
+    #expect(!opened.hasRemovedItems(in: contents(sessions, holds: [make])))
+    #expect(!opened.hasRemovedItems(in: contents(sessions + [input("new", folder: "/work/d")], holds: [make])))
+    #expect(opened.hasRemovedItems(in: contents([input("two", folder: "/work/b")], holds: [make])))
+    #expect(opened.hasRemovedItems(in: contents(sessions)))
+}
+
 @Test func anEmptyWorkingHeadingDoesNotCountTheQuietRowsBelowIt() {
     let opened = plan([input("busy", folder: "/work/a"), input("ended", folder: "/work/b", state: .leaseEnded)])
     let remaining = contents([input("ended", folder: "/work/b", state: .leaseEnded)])

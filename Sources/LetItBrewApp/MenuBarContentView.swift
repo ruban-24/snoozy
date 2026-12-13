@@ -716,8 +716,11 @@ struct MenuBarContentView: View {
     private func boardContentsChanged() {
         let contents = boardContents
         card.update { $0.sessionsChanged { contents.session($0) != nil } }
-        if let target = focusTarget(afterRemoving: focus?.sessionID) { focus = target }
-        if let target = focusTarget(afterRemoving: accessibilityFocus?.sessionID) { accessibilityFocus = target }
+        let keyboardTarget = focusTarget(afterRemoving: focus?.sessionID)
+        let accessibilityTarget = focusTarget(afterRemoving: accessibilityFocus?.sessionID)
+        if openPlan?.hasRemovedItems(in: contents) == true { openPlan = makeBoardPlan() }
+        if let keyboardTarget { focus = keyboardTarget }
+        if let accessibilityTarget { accessibilityFocus = accessibilityTarget }
     }
 
     private func open(_ session: MenuSessionPresentation) {
