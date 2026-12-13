@@ -535,17 +535,11 @@ struct MenuBarContentView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(plan.rows) { row in
-                        Group {
-                            if plan.isVacant(row, in: contents) {
-                                Color.clear.accessibilityHidden(true)
-                            } else {
-                                boardRow(
-                                    row.content,
-                                    contents: contents,
-                                    repeatedNames: repeatedNames
-                                )
-                            }
-                        }
+                        boardRow(
+                            row.content,
+                            contents: contents,
+                            repeatedNames: repeatedNames
+                        )
                         .frame(height: row.height)
                         .overlay(alignment: .top) {
                             if row.divider == .quiet {
@@ -718,7 +712,7 @@ struct MenuBarContentView: View {
         card.update { $0.sessionsChanged { contents.session($0) != nil } }
         let keyboardTarget = focusTarget(afterRemoving: focus?.sessionID)
         let accessibilityTarget = focusTarget(afterRemoving: accessibilityFocus?.sessionID)
-        if openPlan?.hasRemovedItems(in: contents) == true { openPlan = makeBoardPlan() }
+        if let plan = openPlan, plan.hasRemovedItems(in: contents) { openPlan = plan.remaining(in: contents) }
         if let keyboardTarget { focus = keyboardTarget }
         if let accessibilityTarget { accessibilityFocus = accessibilityTarget }
     }

@@ -81,9 +81,11 @@ public enum SessionTimeText: Equatable, Sendable {
 public struct SessionFolderPlan: Identifiable, Equatable, Sendable {
     public let id: String
     public let project: String
-    public let slots: [SessionButtonSlot]
-    public let lines: [Range<Int>]
+    public private(set) var slots: [SessionButtonSlot]
+    public private(set) var lines: [Range<Int>]
     public let sharedCue: SessionQuietCue?
+    let isQuiet: Bool
+    private let lineWidth: CGFloat
 
     public var height: CGFloat {
         let count = CGFloat(lines.count)
@@ -99,6 +101,13 @@ public struct SessionFolderPlan: Identifiable, Equatable, Sendable {
         sharedCue.flatMap { SessionQuietCue.shared(by: sessions(in: contents)) == $0 ? $0 : nil }
     }
 
+    func remaining(in contents: MenuBoardContents) -> SessionFolderPlan? {
+        var folder = self
+        folder.slots = slots.filter { contents.session($0.id) != nil }
+        folder.lines = SessionButtonMetrics.lines(widths: folder.slots.map(\.width), available: lineWidth)
+        return folder.slots.isEmpty ? nil : folder
+    }
+
     init(
         _ folder: MenuRepositoryPresentation,
         surface: MenuSurface,
@@ -109,6 +118,7 @@ public struct SessionFolderPlan: Identifiable, Equatable, Sendable {
         id = folder.id
         project = folder.project
         sharedCue = cue
+        isQuiet = folder.isQuiet
         slots = folder.sessions.map { item in
             let capacity = SessionButtonMetrics.textCapacity(for: measure(item.session.activeTimeText))
             let ownCue = cue == nil ? SessionQuietCue(item.session.state) : nil
@@ -126,12 +136,10 @@ public struct SessionFolderPlan: Identifiable, Equatable, Sendable {
             )
         }
         let cueRoom = cue.map { measure($0.rawValue).rounded(.up) + SessionButtonMetrics.sharedCueChrome } ?? 0
-        lines = SessionButtonMetrics.lines(
-            widths: slots.map(\.width),
-            available: MenuBoardMetrics.contentWidth(on: surface)
-                - SessionButtonMetrics.folderWidth(nameWidth: measureName(folder.project), on: surface)
-                - SessionButtonMetrics.spacing - cueRoom
-        )
+        lineWidth = MenuBoardMetrics.contentWidth(on: surface)
+            - SessionButtonMetrics.folderWidth(nameWidth: measureName(folder.project), on: surface)
+            - SessionButtonMetrics.spacing - cueRoom
+        lines = SessionButtonMetrics.lines(widths: slots.map(\.width), available: lineWidth)
     }
 }
 
@@ -157,6 +165,23 @@ public struct MenuBoardPlan: Equatable, Sendable {
         case waiting(MenuRepositorySessionPresentation)
         case folder(SessionFolderPlan)
         case hold(Int32)
+
+        var id: MenuRepositoryLayoutItem.ID {
+            switch self {
+            case .section(let section): .section(section)
+            case .waiting(let session): .waiting(session.id)
+            case .folder(let folder): .folder(folder.id)
+            case .hold(let id): .hold(id)
+            }
+        }
+
+        var height: CGFloat {
+            switch self {
+            case .section: MenuBoardMetrics.sectionHeaderHeight
+            case .waiting, .hold: MenuBoardMetrics.rowHeight
+            case .folder(let folder): folder.height
+            }
+        }
     }
 
     public struct Row: Identifiable, Equatable, Sendable {
@@ -165,7 +190,6 @@ public struct MenuBoardPlan: Equatable, Sendable {
         public let gap: CGFloat
         public let divider: Divider?
         public let height: CGFloat
-        let startsQuietRows: Bool
     }
 
     public let rows: [Row]
@@ -176,33 +200,26 @@ public struct MenuBoardPlan: Equatable, Sendable {
         measure: (String) -> CGFloat,
         measureName: (String) -> CGFloat
     ) {
-        rows = items.indices.map { index in
-            let item = items[index]
-            let content: Content
-            let height: CGFloat
+        self.init(items.map { item in
             switch item {
-            case .section(let section):
-                content = .section(section)
-                height = MenuBoardMetrics.sectionHeaderHeight
-            case .waiting(let session):
-                content = .waiting(session)
-                height = MenuBoardMetrics.rowHeight
+            case .section(let section): .section(section)
+            case .waiting(let session): .waiting(session)
             case .folder(let folder):
-                let plan = SessionFolderPlan(folder, surface: surface, measure: measure, measureName: measureName)
-                content = .folder(plan)
-                height = plan.height
-            case .hold(let hold):
-                content = .hold(hold.id)
-                height = MenuBoardMetrics.rowHeight
+                .folder(SessionFolderPlan(folder, surface: surface, measure: measure, measureName: measureName))
+            case .hold(let hold): .hold(hold.id)
             }
-            let previous = index > 0 ? items[index - 1] : nil
+        })
+    }
+
+    private init(_ content: [Content]) {
+        rows = content.indices.map { index in
+            let previous = index > 0 ? content[index - 1] : nil
             return Row(
-                id: item.id,
-                content: content,
-                gap: Self.gap(after: previous, before: item),
-                divider: previous.map { Self.startsQuiet(item, after: $0) } == true ? .quiet : nil,
-                height: height,
-                startsQuietRows: previous.map { Self.startsQuiet(item, after: $0) } ?? false
+                id: content[index].id,
+                content: content[index],
+                gap: Self.gap(after: previous, before: content[index]),
+                divider: previous.map { Self.startsQuiet(content[index], after: $0) } == true ? .quiet : nil,
+                height: content[index].height
             )
         }
     }
@@ -250,17 +267,16 @@ public struct MenuBoardPlan: Equatable, Sendable {
             || rows.contains { if case .hold(let id) = $0.content { contents.hold(id) == nil } else { false } }
     }
 
-    public func isVacant(_ row: Row, in contents: MenuBoardContents) -> Bool {
-        switch row.content {
-        case .section(let section):
-            return rows(under: section).allSatisfy { isVacant($0, in: contents) }
-        case .waiting(let session):
-            return contents.session(session.id) == nil
-        case .folder(let folder):
-            return folder.sessions(in: contents).isEmpty
-        case .hold(let id):
-            return contents.hold(id) == nil
+    public func remaining(in contents: MenuBoardContents) -> MenuBoardPlan {
+        let kept = rows.compactMap { row -> Content? in
+            switch row.content {
+            case .section: row.content
+            case .waiting(let session): contents.session(session.id).map { _ in row.content }
+            case .folder(let folder): folder.remaining(in: contents).map(Content.folder)
+            case .hold(let id): contents.hold(id).map { _ in row.content }
+            }
         }
+        return MenuBoardPlan(kept.indices.filter { !Self.isEmptySection(at: $0, in: kept) }.map { kept[$0] })
     }
 
     public func focusTarget(afterRemoving id: String, in contents: MenuBoardContents) -> MenuFocus? {
@@ -270,29 +286,28 @@ public struct MenuBoardPlan: Equatable, Sendable {
         return next.agentPID == nil && slot(next.id) == nil ? .stopTracking(next.id) : .open(next.id)
     }
 
-    private func rows(under section: MenuBoardSection) -> ArraySlice<Row> {
-        guard let start = rows.firstIndex(where: { $0.content == .section(section) }) else { return [] }
-        return rows[(start + 1)...].prefix {
-            if case .section = $0.content { return false }
-            return !$0.startsQuietRows
-        }
+    private static func isEmptySection(at index: Int, in content: [Content]) -> Bool {
+        guard case .section = content[index] else { return false }
+        guard let next = content.dropFirst(index + 1).first else { return true }
+        if case .section = next { return true }
+        return startsQuiet(next, after: content[index])
     }
 
     private static func gap(
-        after previous: MenuRepositoryLayoutItem?,
-        before item: MenuRepositoryLayoutItem
+        after previous: Content?,
+        before content: Content
     ) -> CGFloat {
         guard let previous else { return 0 }
         if case .section = previous { return 0 }
-        if case .section = item { return 4 }
-        return startsQuiet(item, after: previous) ? 8 : 0
+        if case .section = content { return 4 }
+        return startsQuiet(content, after: previous) ? 8 : 0
     }
 
     private static func startsQuiet(
-        _ item: MenuRepositoryLayoutItem,
-        after previous: MenuRepositoryLayoutItem
+        _ content: Content,
+        after previous: Content
     ) -> Bool {
-        guard case .folder(let folder) = item, folder.isQuiet else { return false }
+        guard case .folder(let folder) = content, folder.isQuiet else { return false }
         if case .folder(let previous) = previous { return !previous.isQuiet }
         return true
     }

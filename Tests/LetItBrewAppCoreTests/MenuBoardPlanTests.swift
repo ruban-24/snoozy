@@ -194,12 +194,13 @@ func buttonWidthsComeInThreeSizes(minutes: Double, width: CGFloat) {
     #expect(folder.slots.map(\.width) == [55, 117])
 }
 
-@Test func aSessionThatGoesIdleWhileTheBoardIsOpenLeavesAnEmptyPlace() {
+@Test func aSessionThatGoesIdleWhileTheBoardIsOpenLeavesTheBoard() {
     let opened = plan([input("one"), input("two")])
     let live = contents([input("one"), input("two", state: .idle)])
 
     #expect(live.session("two") == nil)
     #expect(folder(opened).sessions(in: live).map(\.id) == ["one"])
+    #expect(opened.remaining(in: live).sessionIDs == ["one"])
     #expect(opened.focusTarget(afterRemoving: "two", in: live) == .open("one"))
 }
 
@@ -232,40 +233,87 @@ func buttonWidthsComeInThreeSizes(minutes: Double, width: CGFloat) {
     #expect(slot.time(for: waiting, measure: measure) == .regular("3m"))
 }
 
-@Test func anOpenBoardLeavesEmptyPlacesAndAddsNothing() {
+@Test func anOpenBoardDropsWhatLeftAndAddsNothing() {
+    let make = HoldRecord(pid: 7, label: "make", startedAt: now)
     let opened = plan([
         input("wait", folder: "/work/a", state: .waitingForApproval),
         input("one", folder: "/work/b"), input("two", folder: "/work/b"),
         input("three", folder: "/work/c"),
-    ], holds: [HoldRecord(pid: 7, label: "make", startedAt: now)])
-    func vacant(_ contents: MenuBoardContents) -> [MenuRepositoryLayoutItem.ID] {
-        opened.rows.filter { opened.isVacant($0, in: contents) }.map(\.id)
-    }
+    ], holds: [make])
+    let working = opened.remaining(in: contents([input("two", folder: "/work/b"), input("new", folder: "/work/d")]))
+    let waiting = opened.remaining(in: contents([input("wait", folder: "/work/a", state: .waitingForApproval)], holds: [make]))
 
     #expect(opened.sessionIDs == ["wait", "one", "two", "three"])
-    #expect(vacant(contents([input("two", folder: "/work/b"), input("new", folder: "/work/d")]))
-        == [.section(.needsYou), .waiting("wait"), .folder("/work/c"), .hold(7)])
-    #expect(vacant(contents([input("wait", folder: "/work/a", state: .waitingForApproval)]))
-        == [.section(.working), .folder("/work/b"), .folder("/work/c"), .hold(7)])
+    #expect(working.rows.map(\.id) == [.section(.working), .folder("/work/b")])
+    #expect(working.rows.map(\.gap) == [0, 0])
+    #expect(working.sessionIDs == ["two"])
+    #expect(working.height == 50)
+    #expect(waiting.rows.map(\.id) == [.section(.needsYou), .waiting("wait"), .section(.working), .hold(7)])
+    #expect(waiting.rows.map(\.gap) == [0, 0, 4, 0])
 }
 
 @Test func anOpenBoardNoticesWhenASessionOrHoldGoesButNotWhenOneArrives() {
     let make = HoldRecord(pid: 7, label: "make", startedAt: now)
     let sessions = [input("one", folder: "/work/b"), input("two", folder: "/work/b")]
     let opened = plan(sessions, holds: [make])
+    let arrived = contents(sessions + [input("new", folder: "/work/d")], holds: [make])
 
     #expect(!opened.hasRemovedItems(in: contents(sessions, holds: [make])))
-    #expect(!opened.hasRemovedItems(in: contents(sessions + [input("new", folder: "/work/d")], holds: [make])))
+    #expect(!opened.hasRemovedItems(in: arrived))
+    #expect(opened.remaining(in: arrived) == opened)
     #expect(opened.hasRemovedItems(in: contents([input("two", folder: "/work/b")], holds: [make])))
     #expect(opened.hasRemovedItems(in: contents(sessions)))
+    #expect(opened.remaining(in: contents(sessions)).rows.map(\.id) == [.section(.working), .folder("/work/b")])
 }
 
-@Test func anEmptyWorkingHeadingDoesNotCountTheQuietRowsBelowIt() {
-    let opened = plan([input("busy", folder: "/work/a"), input("ended", folder: "/work/b", state: .leaseEnded)])
-    let remaining = contents([input("ended", folder: "/work/b", state: .leaseEnded)])
+@Test func sessionsLeftOnAnOpenBoardKeepTheirPlaceWhenTheyChange() {
+    let opened = plan([input("one", folder: "/work/b"), input("two", folder: "/work/b"), input("three", folder: "/work/c", minutes: 63)])
+    let left = opened.remaining(in: contents([
+        input("one", folder: "/work/b", state: .waitingForApproval),
+        input("three", folder: "/work/c", minutes: 620),
+        input("new", folder: "/work/d", state: .waitingForAnswer),
+    ]))
 
-    #expect(opened.rows.filter { opened.isVacant($0, in: remaining) }.map(\.id)
-        == [.section(.working), .folder("/work/a")])
+    #expect(left.rows.map(\.id) == [.section(.working), .folder("/work/b"), .folder("/work/c")])
+    #expect(left.sessionIDs == ["one", "three"])
+    #expect(!left.hasWaiting)
+    #expect(left.slot("one") == opened.slot("one"))
+    #expect(left.slot("three")?.width == 72)
+}
+
+@Test func aFolderThatLosesAButtonClosesUpItsLines() {
+    let four = (1...4).map { input("s-\($0)") }
+    let opened = plan(four)
+    let left = opened.remaining(in: contents(Array(four.dropFirst())))
+
+    #expect(folder(opened).lines == [0..<3, 3..<4])
+    #expect(folder(left).slots.map(\.id) == ["s-2", "s-3", "s-4"])
+    #expect(folder(left).lines == [0..<3])
+    #expect(left.height == 50)
+}
+
+@Test func aFolderThatLosesItsWorkingSessionStaysUnderWorking() {
+    let opened = plan([
+        input("busy", folder: "/work/a"), input("ended", folder: "/work/a", state: .leaseEnded),
+        input("quiet", folder: "/work/b", state: .leaseEnded),
+    ])
+    let left = opened.remaining(in: contents([
+        input("ended", folder: "/work/a", state: .leaseEnded), input("quiet", folder: "/work/b", state: .leaseEnded),
+    ]))
+
+    #expect(left.rows.map(\.id) == [.section(.working), .folder("/work/a"), .folder("/work/b")])
+    #expect(left.rows.map(\.divider) == [nil, nil, .quiet])
+    #expect(folder(left).sharedCue == nil)
+    #expect(folder(left).slots.map(\.cue) == [.noUpdate])
+}
+
+@Test func theWorkingHeadingGoesWithItsLastRowButTheQuietRowsStay() {
+    let opened = plan([input("busy", folder: "/work/a"), input("ended", folder: "/work/b", state: .leaseEnded)])
+    let left = opened.remaining(in: contents([input("ended", folder: "/work/b", state: .leaseEnded)]))
+
+    #expect(left.rows.map(\.id) == [.folder("/work/b")])
+    #expect(left.rows.map(\.gap) == [0])
+    #expect(left.rows.map(\.divider) == [nil])
 }
 
 @Test func aSharedCueGoesOnceOneOfItsSessionsWorksAgain() {

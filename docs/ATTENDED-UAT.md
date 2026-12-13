@@ -1652,10 +1652,12 @@ expected transition must appear within two one-second polls. For every numbered
 step below, record the actual visible Working count and whether the Dev app's
 open-lid `PreventUserIdleSystemSleep` assertion is present or absent.
 
-The menu does not add rows or buttons while it is open, so close and reopen
-it after each step before checking for added rows or buttons. When a session
-or hold leaves an open menu or notch (Stop tracking, or the session ends), the
-board shrinks at once and leaves no empty row.
+The menu does not add rows or buttons, or move a session to another section,
+while it is open, so close and reopen it after each step before checking for
+added or moved rows or buttons. When a session or hold leaves an open menu or
+notch (Stop tracking, the session ends, or it goes idle), its button or row
+goes at once and the board closes up with no empty space; every other row keeps
+its section and order.
 
 1. Make one session Working. Expect one folder row with one button and the
    open-lid assertion.

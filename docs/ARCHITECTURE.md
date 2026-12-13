@@ -297,11 +297,14 @@ only beside Working ones, and a folder whose sessions are all idle or past their
 monitoring limit sits below a divider. `MenuBoardLayoutPolicy` makes these
 decisions for both the menu and the open notch.
 
-`MenuBoardPlan` fixes the rows, button widths, and line breaks when the surface
-opens. Until it closes, polls update times, states, and IDs in place. A session
-that ends leaves its slot empty, and new sessions wait for the next opening, so
-no target moves under the pointer. Surviving sessions and folders keep their
-order across polls; recency decides the initial and newcomer order.
+`MenuBoardPlan` fixes the rows, sections, button widths, and line breaks when
+the surface opens. Until it closes, polls update times, states, and IDs in
+place. Nothing is added and nothing moves to another section, so new sessions
+wait for the next opening. When a session or hold leaves (it ends, goes idle,
+or is no longer tracked), the open board drops its button or row, re-wraps that
+folder's buttons, drops a heading with nothing left under it, and closes the
+gap. Surviving sessions and folders keep their order across polls; recency
+decides the initial and newcomer order.
 
 Clicking a button brings the session's app forward. Pointing at it or focusing
 it opens a card with its state, its short ID, and **Stop tracking**. Short IDs
