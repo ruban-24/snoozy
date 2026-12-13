@@ -14,7 +14,7 @@ body:
     attributes:
       label: Snoozy version and build
       description: Settings → About.
-      placeholder: "0.6.1 (22)"
+      placeholder: "2.0.0 (47)"
     validations:
       required: true
 
@@ -59,6 +59,12 @@ body:
         - Codex app
         - OpenCode stable 1.x
         - GitHub Copilot CLI
+        - Pi
+        - Grok Build app
+        - Grok Build CLI (grok)
+        - Antigravity
+        - Qwen Code
+        - Kimi Code
         - Snoozy only
         - Not sure
     validations:
