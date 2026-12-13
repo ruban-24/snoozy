@@ -243,6 +243,7 @@ final class LetItBrewAppModel: ObservableObject {
     @Published private(set) var daemonRecoveryState: DaemonRecoveryState = .checking
     @Published private(set) var daemonReconnectGrace = ClosedLidReconnectGrace()
     @Published private(set) var ownsHold = false
+    @Published private(set) var ownsLidClosedHold = false
     @Published private(set) var awakeSince: Date?
     @Published private(set) var lastStretch: DateInterval?
     @Published private(set) var isPaused: Bool
@@ -2794,8 +2795,8 @@ final class LetItBrewAppModel: ObservableObject {
     }
 
     private func updateHoldOwnership(now: Date = Date()) {
-        publishIfChanged(\.ownsHold, requestedSystemHold
-            || (requestedLidHold && daemonHoldRequestState.confirmedHold == true))
+        publishIfChanged(\.ownsLidClosedHold, requestedLidHold && daemonHoldRequestState.confirmedHold == true)
+        publishIfChanged(\.ownsHold, requestedSystemHold || ownsLidClosedHold)
         awakeStretch.record(holding: requestedSystemHold, at: now)
         if awakeSince != awakeStretch.currentStart { awakeSince = awakeStretch.currentStart }
         if lastStretch != awakeStretch.lastStretch { lastStretch = awakeStretch.lastStretch }

@@ -4,28 +4,40 @@ import LetItBrewAppCore
 import LetItBrewCore
 
 @Test(arguments: [
-    (true, DaemonRecoveryState.ready, false, "Safe to close the lid", NotchClosedLidStatus.Tone.ready),
-    (true, .approvalRequired(message: "Allow"), false, "Closed lid not set up", .setup),
-    (true, .retryableFailure(.explicitSetupRequired(message: "Choose Set Up.")), false, "Closed lid not set up", .setup),
-    (true, .retryableFailure(.serviceStartFailed(message: "Launch failed")), false, "Closed lid needs attention", .attention),
-    (true, .checking, false, "Checking closed lid…", .off),
-    (true, .approvalRequired(message: "Allow"), true, "Checking closed lid…", .off),
-    (false, .deferredUntilEnabled, false, "Closed lid off", .off),
+    (true, DaemonRecoveryState.ready, false, true, "Safe to close the lid", NotchClosedLidStatus.Tone.ready),
+    (true, .approvalRequired(message: "Allow"), false, false, "Closed lid not set up", .setup),
+    (true, .retryableFailure(.explicitSetupRequired(message: "Choose Set Up.")), false, false, "Closed lid not set up", .setup),
+    (true, .retryableFailure(.serviceStartFailed(message: "Launch failed")), false, false, "Closed lid needs attention", .attention),
+    (true, .checking, false, false, "Checking closed lid…", .off),
+    (true, .approvalRequired(message: "Allow"), true, false, "Checking closed lid…", .off),
+    (false, .deferredUntilEnabled, false, false, "Closed lid off", .off),
+    (false, .ready, false, true, "Closed lid off", .off),
 ])
 func notchFooterSaysWhetherClosedLidIsReady(
     enabled: Bool,
     state: DaemonRecoveryState,
     reconnectPending: Bool,
+    holdsLidClosed: Bool,
     text: String,
     tone: NotchClosedLidStatus.Tone
 ) {
     let status = NotchClosedLidStatus.resolve(
         closedLidEnabled: enabled,
         recoveryState: state,
-        reconnectPending: reconnectPending
+        reconnectPending: reconnectPending,
+        holdsLidClosed: holdsLidClosed
     )
-    #expect(status.text == text)
-    #expect(status.tone == tone)
+    #expect(status?.text == text)
+    #expect(status?.tone == tone)
+}
+
+@Test func notchFooterSaysNothingWhileClosedLidIsSetUpButNothingIsHeld() {
+    #expect(NotchClosedLidStatus.resolve(
+        closedLidEnabled: true,
+        recoveryState: .ready,
+        reconnectPending: false,
+        holdsLidClosed: false
+    ) == nil)
 }
 
 private let now = Date(timeIntervalSince1970: 1_700_000_000)

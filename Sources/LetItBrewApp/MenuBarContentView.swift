@@ -767,25 +767,26 @@ struct MenuBarContentView: View {
     }
 
     private var notchFooter: some View {
-        let status = closedLidStatus
-        return HStack(spacing: 16) {
-            HStack(spacing: 7) {
-                closedLidMark(status.tone)
-                Text(status.text)
-                    .font(.system(size: 12))
-                    .foregroundStyle(SnoozyColors.notchMuted)
-                    .lineLimit(1)
-                if let actionTitle = closedLidActionTitle(status.tone) {
-                    Button(actionTitle) {
-                        model.requestedSettingsPane = .closedLid
-                        showSettings()
+        HStack(spacing: 16) {
+            if let status = closedLidStatus {
+                HStack(spacing: 7) {
+                    closedLidMark(status.tone)
+                    Text(status.text)
+                        .font(.system(size: 12))
+                        .foregroundStyle(SnoozyColors.notchMuted)
+                        .lineLimit(1)
+                    if let actionTitle = closedLidActionTitle(status.tone) {
+                        Button(actionTitle) {
+                            model.requestedSettingsPane = .closedLid
+                            showSettings()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(SnoozyColors.moon)
                     }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(SnoozyColors.moon)
                 }
+                .accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             notchCommand("Settings", systemImage: "gearshape") { showSettings() }
                 .keyboardShortcut(",")
@@ -827,11 +828,12 @@ struct MenuBarContentView: View {
         .buttonStyle(.plain)
     }
 
-    private var closedLidStatus: NotchClosedLidStatus {
+    private var closedLidStatus: NotchClosedLidStatus? {
         NotchClosedLidStatus.resolve(
             closedLidEnabled: model.keepWorkingWithLidClosed,
             recoveryState: model.daemonRecoveryState,
-            reconnectPending: model.daemonReconnectGrace.isPending
+            reconnectPending: model.daemonReconnectGrace.isPending,
+            holdsLidClosed: model.ownsLidClosedHold
         )
     }
 
@@ -864,7 +866,7 @@ struct MenuBarContentView: View {
     /// so the notch drops a closed-lid notice that would only repeat it.
     private var visibleSetupAttention: MenuSetupAttentionPresentation? {
         guard let attention = setupAttention else { return nil }
-        if isNotch, attention.opensClosedLid, closedLidActionTitle(closedLidStatus.tone) != nil { return nil }
+        if isNotch, attention.opensClosedLid, closedLidStatus.flatMap({ closedLidActionTitle($0.tone) }) != nil { return nil }
         return attention
     }
 

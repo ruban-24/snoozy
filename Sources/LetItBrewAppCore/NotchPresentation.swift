@@ -14,8 +14,9 @@ public struct NotchClosedLidStatus: Equatable, Sendable {
     public static func resolve(
         closedLidEnabled: Bool,
         recoveryState: DaemonRecoveryState,
-        reconnectPending: Bool
-    ) -> NotchClosedLidStatus {
+        reconnectPending: Bool,
+        holdsLidClosed: Bool
+    ) -> NotchClosedLidStatus? {
         guard closedLidEnabled else { return NotchClosedLidStatus(text: "Closed lid off", tone: .off) }
         if ClosedLidSetupAttentionPolicy.needsAttention(
             closedLidEnabled: closedLidEnabled,
@@ -26,9 +27,8 @@ public struct NotchClosedLidStatus: Equatable, Sendable {
                 ? NotchClosedLidStatus(text: "Closed lid needs attention", tone: .attention)
                 : NotchClosedLidStatus(text: "Closed lid not set up", tone: .setup)
         }
-        return recoveryState == .ready
-            ? NotchClosedLidStatus(text: "Safe to close the lid", tone: .ready)
-            : NotchClosedLidStatus(text: "Checking closed lid…", tone: .off)
+        guard recoveryState == .ready else { return NotchClosedLidStatus(text: "Checking closed lid…", tone: .off) }
+        return holdsLidClosed ? NotchClosedLidStatus(text: "Safe to close the lid", tone: .ready) : nil
     }
 }
 
