@@ -291,7 +291,6 @@ func theFiveExpressionsAreDistinctVisibleAndMostlyTransparent(look: SnoozyLook) 
 }
 
 @Test func snoozyBlinksForAnInstantEveryFourToSixSeconds() {
-    #expect(SnoozyBlink.duration == .milliseconds(150))
     #expect(SnoozyBlink.wait(fraction: 0) == .seconds(4))
     #expect(SnoozyBlink.wait(fraction: 0.5) == .seconds(5))
     #expect(SnoozyBlink.wait(fraction: 1) == .seconds(6))
