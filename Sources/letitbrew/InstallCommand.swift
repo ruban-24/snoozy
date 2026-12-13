@@ -238,34 +238,6 @@ func runUninstall(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
     return failures == 0 ? 0 : 1
 }
 
-/// Gemini CLI is no longer supported. Removes the hooks an earlier Snoozy left in its
-/// settings, at the recorded target and the configured one, then forgets the record.
-func runLegacyGeminiUninstall() -> Int32 {
-    do {
-        let filesystem = try CommandFilesystem(); var loadedRegistry = try loadRegistry(filesystem); var registry = loadedRegistry.value
-        let key = GeminiHooks.retiredAgentKey
-        var targets: [ExactFileTarget] = []
-        if let recorded = registry.retiredTargets[key] { targets.append(try filesystem.recordedTarget(recorded)) }
-        let configured = try filesystem.target(at: GeminiHooks.settingsURL(home: filesystem.homeURL, environment: filesystem.adapterEnvironment), resolvingParentSymlinks: true)
-        let resolved = try resolveJSONTarget(configured, filesystem: filesystem)
-        if !targets.contains(where: { $0.displayPath == resolved.displayPath }) { targets.append(resolved) }
-        for target in targets {
-            let observed = try target.capture()
-            guard let existing = observed.data, GeminiHooks.holdsOurHooks(existing) else { continue }
-            let bytes = try GeminiHooks.remove(from: existing)
-            _ = try AtomicFile.write(bytes, replacing: observed)
-        }
-        if registry.retiredTargets.removeValue(forKey: key) != nil {
-            loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
-        }
-        print("Gemini CLI: hooks removed")
-        return 0
-    } catch {
-        FileHandle.standardError.write(Data("Gemini CLI: Snoozy's earlier hooks could not be removed; the file was left unchanged (\(error)).\n".utf8))
-        return 1
-    }
-}
-
 private func doctorAgent(_ agent: AgentID, registry: AgentInstallRegistry, cli: String, filesystem: CommandFilesystem) -> Bool {
     do {
         let target = try selectedTarget(agent, registry: registry, connect: false, filesystem: filesystem)

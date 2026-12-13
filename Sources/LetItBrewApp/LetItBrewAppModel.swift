@@ -349,7 +349,6 @@ final class LetItBrewAppModel: ObservableObject {
     private enum Keys {
         static let batteryFloor = "batteryFloor"
         static let launchAtLogin = "launchAtLogin"
-        static let disconnectedAgents = "disconnectedAgents"
         static let connectedAgentIDsV2 = "connectedAgentIDsV2"
         static let sessionTrackingSuppressions = "sessionTrackingSuppressionsV1"
         static let onlyWhileConnectedToPower = "onlyWhileConnectedToPower"
@@ -1479,14 +1478,6 @@ final class LetItBrewAppModel: ObservableObject {
         home: URL,
         environment: [String: String]
     ) -> InitialAgentLaunch {
-        let persisted: AgentPersistedSelection
-        if defaults.object(forKey: Keys.connectedAgentIDsV2) == nil {
-            persisted = .missing
-        } else if let values = defaults.stringArray(forKey: Keys.connectedAgentIDsV2) {
-            persisted = .values(values)
-        } else {
-            persisted = .malformed
-        }
         let registryURL = home.appendingPathComponent("Library/Application Support/Snoozy/agent-hook-targets.json")
         let registry = AgentLiveDiskReader.readRegistry(at: registryURL)
         let grok = AgentLiveDiskReader.grokCompanion(home: home, environment: environment)
@@ -1506,17 +1497,11 @@ final class LetItBrewAppModel: ObservableObject {
                 selectedTarget: inspected.target
             )
         }
-        let decision = AgentConnectionMigration.migrate(
-            persisted: persisted,
-            legacyDisconnected: Set(defaults.stringArray(forKey: Keys.disconnectedAgents) ?? []),
-            inspections: inspections,
-            legacyMigratableAgentIDs: [AgentID.claude.rawValue, AgentID.codex.rawValue]
+        let decision = AgentLaunchConnectionPolicy.decision(
+            persistedSelection: defaults.stringArray(forKey: Keys.connectedAgentIDsV2) ?? [],
+            inspections: inspections
         )
-        AgentConnectionMigration.persist(
-            decision.selectedAgentIDs,
-            writeV2: { defaults.set($0, forKey: Keys.connectedAgentIDsV2) },
-            removeLegacy: { defaults.removeObject(forKey: Keys.disconnectedAgents) }
-        )
+        defaults.set(decision.selectedAgentIDs.sorted(), forKey: Keys.connectedAgentIDsV2)
         return InitialAgentLaunch(decision: decision, inspections: inspections)
     }
 
@@ -1548,16 +1533,8 @@ final class LetItBrewAppModel: ObservableObject {
         let executable = helperURL.path
         let codexExecutable = CodexExecutableLocator.locate()
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let environment = ProcessInfo.processInfo.environment
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
         let work = Task.detached {
-            let registryURL = home.appendingPathComponent("Library/Application Support/Snoozy/agent-hook-targets.json")
-            if LegacyGeminiCleanup.isNeeded(
-                registry: AgentLiveDiskReader.readRegistry(at: registryURL),
-                settings: try? Data(contentsOf: GeminiHooks.settingsURL(home: home, environment: environment))
-            ) {
-                _ = Self.runHelper(at: executable, arguments: ["uninstall", GeminiHooks.retiredAgentKey])
-            }
             let outcomes = AgentLaunchOutcomeCoordinator.execute(
                 preparations,
                 runRecorded: { agentID in

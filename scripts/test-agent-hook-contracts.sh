@@ -258,27 +258,6 @@ for agent in claude codex copilot opencode pi cursor antigravity qwen kimi; do
   rm -rf "$FAULT_HOME"
 done
 
-LEGACY_HOME="$(mktemp -d /tmp/letitbrew-legacy-gemini.XXXXXX)"
-mkdir -p "$LEGACY_HOME/.claude" "$LEGACY_HOME/.gemini" "$LEGACY_HOME/elsewhere/.gemini" "$LEGACY_HOME/Library/Application Support/Snoozy"
-legacy_gemini_settings() { python3 -c 'import json,sys; ours=lambda e: {"hooks":[{"type":"command","command":"c=x; \"$c\" hook gemini "+e+" >/dev/null 2>&1; : # __snoozy_gemini_hook","timeout":5000,"name":"Snoozy"}]}; json.dump({"theme":"dark","hooks":{"AfterAgent":[{"hooks":[{"type":"command","command":"mine"}]},ours("Stop")],"SessionEnd":[ours("SessionEnd")]}},open(sys.argv[1],"w"))' "$1"; }
-legacy_gemini_settings "$LEGACY_HOME/.gemini/settings.json"
-legacy_gemini_settings "$LEGACY_HOME/elsewhere/.gemini/settings.json"
-python3 -c 'import json,sys; json.dump({"version":1,"targets":{"gemini":sys.argv[1]+"/elsewhere/.gemini/settings.json"}},open(sys.argv[1]+"/Library/Application Support/Snoozy/agent-hook-targets.json","w"))' "$LEGACY_HOME"
-env LETITBREW_TEST_HOME="$LEGACY_HOME" "$CLI" install claude >/dev/null
-python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["targets"]; assert "gemini" in t and "claude" in t' "$LEGACY_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
-grep -q '^Claude Code: healthy$' <<< "$(env LETITBREW_TEST_HOME="$LEGACY_HOME" "$CLI" doctor || true)"
-env LETITBREW_TEST_HOME="$LEGACY_HOME" "$CLI" uninstall gemini >/dev/null
-for settings in "$LEGACY_HOME/.gemini/settings.json" "$LEGACY_HOME/elsewhere/.gemini/settings.json"; do
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"theme":"dark","hooks":{"AfterAgent":[{"hooks":[{"type":"command","command":"mine"}]}]}}, d' "$settings"
-done
-python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["targets"]; assert "gemini" not in t and "claude" in t' "$LEGACY_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
-legacy_gemini_settings "$LEGACY_HOME/.gemini/settings.json"
-env LETITBREW_TEST_HOME="$LEGACY_HOME" "$CLI" uninstall >/dev/null
-! grep -q '__snoozy_gemini_hook' "$LEGACY_HOME/.gemini/settings.json"
-! grep -q '__snoozy_hook' "$LEGACY_HOME/.claude/settings.json"
-! "$CLI" install gemini >/dev/null 2>&1
-rm -rf "$LEGACY_HOME"
-
 ANTIGRAVITY_HOME="$(mktemp -d /tmp/letitbrew-antigravity.XXXXXX)"
 mkdir -p "$ANTIGRAVITY_HOME/.gemini/config"
 printf '{ "snoozy": 1' > "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"

@@ -453,9 +453,7 @@ Pi uses `~/.pi/agent/extensions/snoozy.ts` or
 The markers are adapter-specific and fixed for Snoozy: Claude uses
 `__snoozy_hook`, and the others `__snoozy_<agent>_hook` (Codex, Copilot, Cursor
 for Grok Build's desktop file, Grok for grok's file, Antigravity, Qwen, and
-Kimi). Earlier versions also connected Gemini CLI with
-`__snoozy_gemini_hook` in `~/.gemini/settings.json`; Snoozy now only removes those
-entries, at launch and on uninstall. Snoozy never reads or removes Let It Brew's
+Kimi). Snoozy never reads or removes Let It Brew's
 `__letitbrew_*` entries, so the two apps can be connected side by side. OpenCode and Pi own
 only their named plugin/extension files. The versioned registry at
 `~/Library/Application Support/Snoozy/agent-hook-targets.json` records the

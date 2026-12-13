@@ -20,12 +20,7 @@ case "install":
     exit(runInstall(agents: [agent]))
 case "uninstall":
     if arguments.count == 1 {
-        let agents = runUninstall()
-        let legacy = runLegacyGeminiUninstall()
-        exit(agents == 0 && legacy == 0 ? 0 : 1)
-    }
-    if arguments.count == 2, arguments[1] == GeminiHooks.retiredAgentKey {
-        exit(runLegacyGeminiUninstall())
+        exit(runUninstall())
     }
     guard arguments.count == 2, let agent = AgentID(rawValue: arguments[1]) else {
         FileHandle.standardError.write(Data("Usage: snoozy uninstall [claude|codex|opencode|copilot|pi|cursor|antigravity|qwen|kimi]\n".utf8))

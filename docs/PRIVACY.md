@@ -128,7 +128,6 @@ alerts are working."
 | `~/.cursor/hooks.json` | Grok Build desktop app user hooks. Only Snoozy-owned entries are changed. |
 | `~/.grok/hooks/snoozy.json` | Grok Build's grok hook file, owned whole by Snoozy. Written when you connect Grok Build, and kept current while grok's folder exists. When `GROK_HOME` is set, Snoozy uses `<GROK_HOME>/hooks/snoozy.json`. |
 | `~/.gemini/config/hooks.json` | Antigravity hooks. Only the `snoozy` bundle is changed. |
-| `~/.gemini/settings.json` | Gemini CLI user settings, from earlier versions that connected Gemini CLI. Snoozy only removes the hook entries it added there, at launch and on uninstall. When `GEMINI_CLI_HOME` is set, Snoozy uses `<GEMINI_CLI_HOME>/.gemini/settings.json`. |
 | `~/.qwen/settings.json` | Qwen Code user settings. Only Snoozy-owned hook entries are changed. When `QWEN_HOME` is set, Snoozy uses `<QWEN_HOME>/settings.json`. |
 | `~/.kimi-code/config.toml` | Kimi Code configuration. Only Snoozy-owned `[[hooks]]` tables are changed. When `KIMI_CODE_HOME` is set, Snoozy uses `<KIMI_CODE_HOME>/config.toml`. |
 
