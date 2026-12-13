@@ -1,7 +1,6 @@
 import LetItBrewAppCore
 import SwiftUI
 
-/// The night sky behind the open island's header: a soft glow, the moon and two stars beside the notch.
 struct NotchNightSky: View {
     static let size = CGSize(width: 560, height: 112)
 

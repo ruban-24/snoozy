@@ -23,9 +23,6 @@ public enum CodexHooks {
 
     public static let fallbackCLIPath = ClaudeHooks.fallbackCLIPath
 
-    public static let needsUserApprovalNote =
-        "Codex installs new hooks untrusted. Approve Snoozy's hooks in Codex to activate them."
-
     private static let defaultDescription = "Snoozy keep-awake hooks"
 
     public static func hooksURL(
@@ -37,9 +34,6 @@ public enum CodexHooks {
         return base.appendingPathComponent("hooks.json")
     }
 
-    /// Codex runs its memory agent in `$CODEX_HOME/memories`. It sends that agent
-    /// the user's tool hooks but never its Stop, so a session made from them
-    /// would stay Working for as long as the Codex process that hosts it runs.
     public static func isMemoryWork(
         cwd: String?,
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -67,7 +61,6 @@ public enum CodexHooks {
     public struct HooksUnreadable: Error, Equatable {
         public enum Reason: Equatable, Sendable {
             case unparseable
-            case ioFailure(description: String)
             case invalidTopLevelKey
             case malformedEventValue
         }
@@ -77,16 +70,6 @@ public enum CodexHooks {
         public init(key: String? = nil, reason: Reason) {
             self.key = key
             self.reason = reason
-        }
-    }
-
-    public static func read(at url: URL) throws -> Data? {
-        do {
-            return try Data(contentsOf: url)
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return nil
-        } catch {
-            throw HooksUnreadable(reason: .ioFailure(description: "\(error)"))
         }
     }
 

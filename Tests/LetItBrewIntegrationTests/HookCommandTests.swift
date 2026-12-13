@@ -1,7 +1,7 @@
 import Darwin
 import Dispatch
 import Foundation
-import LetItBrewCore
+@testable import LetItBrewCore
 import Testing
 
 @Suite struct HookCommandTests {
@@ -89,7 +89,7 @@ private final class HeldSessionLock: @unchecked Sendable {
         done.enter()
         DispatchQueue.global().async { [done] in
             defer { done.leave() }
-            try? storage.mutate(id: id) { _ in
+            try? storage.mutate(id: id, observedAt: .greatestFiniteMagnitude) { _ in
                 held.signal()
                 releaseSignal.wait()
                 return .keep

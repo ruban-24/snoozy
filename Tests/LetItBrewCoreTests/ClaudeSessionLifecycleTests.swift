@@ -250,7 +250,7 @@ private let claudeChildID = "v1|6:claude|6:parent|5:child"
     try withClaudeLifecycleStorage { storage in
         try claudeEdge(storage, "UserPromptSubmit", 10)
         try claudeEdge(storage, "SubagentStart", 20, #""session_id":"parent","agent_id":"child""#)
-        try storage.mutate(id: claudeChildID) { _ in
+        try storage.mutate(id: claudeChildID, observedAt: .greatestFiniteMagnitude) { _ in
             #expect(throws: SessionStorageMutationError.lockTimedOut) {
                 try claudeEdge(storage, "SessionEnd", 30)
             }

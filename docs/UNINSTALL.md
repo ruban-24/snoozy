@@ -19,10 +19,7 @@ no owner, and your Mac may keep a modified sleep setting.
 1. In **Settings → Agents**, turn off each watched-agent switch. Do this for
    Claude Code, Codex, OpenCode, GitHub Copilot CLI, Pi, Grok Build, Antigravity,
    Qwen Code, and Kimi Code when watched. Turning off Grok Build removes its
-   entries from `~/.cursor/hooks.json` and deletes `~/.grok/hooks/snoozy.json`. Snoozy removes any Gemini CLI hooks
-   an earlier version added the next time it opens; to remove them by hand,
-   delete the entries ending in `__snoozy_gemini_hook` from
-   `~/.gemini/settings.json`.
+   entries from `~/.cursor/hooks.json` and deletes `~/.grok/hooks/snoozy.json`.
    Turning a switch off removes only the entries, plugin, or extension that
    Snoozy owns. It preserves all other agent configuration.
 2. In **Settings → General**, turn off **Launch Snoozy at login**.

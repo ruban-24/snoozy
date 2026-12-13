@@ -144,7 +144,6 @@ public enum HookSessionUpdater {
                 }
             }
         } else {
-            // Grok sends a last `Stop` after `SessionEnd`; only a new turn reopens.
             if agent == .cursor,
                !["SessionStart", "UserPromptSubmit", "SessionEnd"].contains(event),
                try storage.terminalObservation(id: sessionID) != nil {

@@ -14,27 +14,11 @@ public enum UninstallStep: String, CaseIterable, Equatable, Sendable {
     case removeAntigravityHooks
     case removeQwenHooks
     case removeKimiHooks
-    case removeLegacyGeminiHooks
     case retainBundleForHookRetry
     case disableLaunchAtLogin
     case deleteUserData
     case clearPreferences
     case trashBundle
-
-    public var isGate: Bool {
-        switch self {
-        case .releaseHolds, .checkDaemon, .reconcileDaemon, .unregisterDaemon:
-            true
-        case .removeClaudeHooks, .removeCodexHooks,
-             .removeOpenCodeHooks, .removeCopilotHooks, .removePiHooks,
-             .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
-             .removeLegacyGeminiHooks,
-             .retainBundleForHookRetry,
-             .disableLaunchAtLogin,
-             .deleteUserData, .clearPreferences, .trashBundle:
-            false
-        }
-    }
 
     public var retainsBundleWhenReported: Bool {
         self == .retainBundleForHookRetry || self == .trashBundle
@@ -80,8 +64,6 @@ public protocol UninstallEnvironment: AnyObject, Sendable {
     func removeAntigravityHooks() async -> Result<Void, UninstallFailure>
     func removeQwenHooks() async -> Result<Void, UninstallFailure>
     func removeKimiHooks() async -> Result<Void, UninstallFailure>
-    /// Removes the Gemini CLI hooks an earlier Snoozy installed before Gemini CLI was retired.
-    func removeLegacyGeminiHooks() async -> Result<Void, UninstallFailure>
     func disableLaunchAtLogin() async -> Result<Void, UninstallFailure>
     func deleteUserData() async -> Result<Void, UninstallFailure>
     func clearPreferences() async -> Result<Void, UninstallFailure>
@@ -151,7 +133,6 @@ public final class UninstallCoordinator {
             environment.removeAntigravityHooks,
             environment.removeQwenHooks,
             environment.removeKimiHooks,
-            environment.removeLegacyGeminiHooks,
         ]
 
         var leftovers: [UninstallFailure] = []

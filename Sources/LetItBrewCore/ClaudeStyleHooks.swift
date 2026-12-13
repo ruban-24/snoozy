@@ -57,38 +57,6 @@ public struct ClaudeStyleHooks: Sendable {
     }
 }
 
-/// Gemini CLI was replaced by Antigravity. Earlier versions of Snoozy installed
-/// hooks in Gemini CLI's settings; Snoozy now only finds and removes those.
-public enum GeminiHooks {
-    public static let marker = "__snoozy_gemini_hook"
-    public static let retiredAgentKey = "gemini"
-
-    public static func settingsURL(
-        home: URL = FileManager.default.homeDirectoryForCurrentUser,
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> URL {
-        let root = environment["GEMINI_CLI_HOME"].map(URL.init(fileURLWithPath:)) ?? home
-        return root.appendingPathComponent(".gemini", isDirectory: true)
-            .appendingPathComponent("settings.json")
-    }
-
-    public static func holdsOurHooks(_ data: Data?) -> Bool {
-        guard let hooks = try? ClaudeHooks.hooksDictionary(ClaudeHooks.parseRoot(data)) else {
-            return false
-        }
-        return hooks.values.contains { !HookFile.ourCommands(in: ($0 as? [Any]) ?? [], marker: marker).isEmpty }
-    }
-
-    public static func remove(from data: Data?) throws -> Data {
-        var root = try ClaudeHooks.parseRoot(data)
-        let existing = try ClaudeHooks.hooksDictionary(root)
-        try ClaudeHooks.requireEventArrays(existing)
-        let hooks = HookFile.sweep(existing, marker: marker)
-        if hooks.isEmpty { root.removeValue(forKey: "hooks") } else { root["hooks"] = hooks }
-        return try ClaudeHooks.serialize(root)
-    }
-}
-
 public enum QwenHooks {
     public static let marker = "__snoozy_qwen_hook"
 

@@ -105,7 +105,6 @@ private func shell(_ command: String) throws -> (status: Int32, stdout: String) 
     #expect(!AntigravityHooks.report(for: disabled, cliPath: cli).isHealthy)
     #expect(!AntigravityHooks.report(for: disabled, cliPath: cli).isAbsent)
 
-    // A bundle from an earlier build: one event, no reply, no shell wrapper.
     let older = Data(#"""
     {"other":{"enabled":true},"snoozy":{"enabled":true,"Stop":[{"type":"command","timeout":5,
     "command":"'/opt/snoozy' hook antigravity Stop # __snoozy_antigravity_hook"}]}}
@@ -142,7 +141,6 @@ private func shell(_ command: String) throws -> (status: Int32, stdout: String) 
         == AntigravityHooks.events.map { "hook antigravity \($0)\n" }.joined())
 }
 
-// Payloads as agy 1.5.30 sent them on 2026-12-13, with paths shortened.
 private let agyPreToolUse = #"""
 {"conversationId":"cd84","rootConversationId":"cd84","cwd":"/work/app","hookEventName":"PreToolUse",
 "stepIdx":2,"toolCall":{"args":{"Path":"/work/app/a.txt"},"id":"call_1","name":"read_file"},
@@ -219,8 +217,6 @@ private func payload(_ json: String) throws -> HookPayload {
     #expect(try send("PreInvocation")?.state == .working)
 }
 
-// agy 1.5.30, 2026-12-13, run by hand: a shell command the person approved, then a
-// question. Only `PreToolUse` and `PostToolUse` frame each wait.
 @Test func antigravityQuestionWaitsUntilAnsweredButAnApprovalLooksLikeWork() throws {
     let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("letitbrew-agy-\(UUID().uuidString)", isDirectory: true)
@@ -251,47 +247,4 @@ private func payload(_ json: String) throws -> HookPayload {
     #expect(try send("PostToolUse", question, after: 5)?.state == .working)
     #expect(try send("PostInvocation")?.state == .working)
     #expect(try send("Stop", #","fullyIdle":true,"continuationActive":false,"terminationReason":"NO_TOOL_CALL""#)?.state == .idle)
-}
-
-@Test func legacyGeminiHooksAreFoundAndRemovedWithoutTouchingTheRest() throws {
-    #expect(GeminiHooks.settingsURL(home: URL(fileURLWithPath: "/Users/me"), environment: [:]).path
-        == "/Users/me/.gemini/settings.json")
-    #expect(GeminiHooks.settingsURL(home: URL(fileURLWithPath: "/Users/me"), environment: ["GEMINI_CLI_HOME": "/alt"]).path
-        == "/alt/.gemini/settings.json")
-    // Settings as Snoozy 2.0's Gemini CLI adapter wrote them.
-    let legacy = Data(#"""
-    {"theme":"dark","hooks":{
-    "AfterAgent":[{"hooks":[{"type":"command","command":"mine"}]},
-    {"hooks":[{"type":"command","name":"Snoozy","timeout":5000,"command":"c='/Applications/Snoozy.app/Contents/Helpers/snoozy'; [ -x \"$c\" ] || c='/Applications/Snoozy.app/Contents/Helpers/snoozy'; \"$c\" hook gemini Stop >/dev/null 2>&1; : # __snoozy_gemini_hook"}]}],
-    "SessionEnd":[{"hooks":[{"type":"command","name":"Snoozy","timeout":5000,"command":"c='/x'; \"$c\" hook gemini SessionEnd >/dev/null 2>&1; : # __snoozy_gemini_hook"}]}]}}
-    """#.utf8)
-    #expect(GeminiHooks.holdsOurHooks(legacy))
-    let cleaned = try GeminiHooks.remove(from: legacy)
-    #expect(!GeminiHooks.holdsOurHooks(cleaned))
-    #expect(try object(cleaned) as NSDictionary == [
-        "theme": "dark",
-        "hooks": ["AfterAgent": [["hooks": [["type": "command", "command": "mine"]]]]],
-    ] as NSDictionary)
-    #expect(!GeminiHooks.holdsOurHooks(nil))
-    #expect(!GeminiHooks.holdsOurHooks(Data("{ broken".utf8)))
-    #expect(!GeminiHooks.holdsOurHooks(Data(#"{"hooks":{"Stop":[{"hooks":[{"command":"mine"}]}]}}"#.utf8)))
-}
-
-@Test func aRegistryFromBeforeGeminiWasRetiredStillLoadsAndKeepsItsRecord() throws {
-    let old = Data(#"{"version":1,"targets":{"claude":"/Users/me/.claude/settings.json","gemini":"/alt/.gemini/settings.json"}}"#.utf8)
-    var registry = try JSONDecoder().decode(AgentInstallRegistry.self, from: old)
-    #expect(registry.targets == [.claude: "/Users/me/.claude/settings.json"])
-    #expect(registry.retiredTargets == ["gemini": "/alt/.gemini/settings.json"])
-    let saved = try JSONDecoder().decode(AgentInstallRegistry.self, from: JSONEncoder().encode(registry))
-    #expect(saved == registry)
-    registry.retiredTargets.removeValue(forKey: "gemini")
-    let cleared = try object(JSONEncoder().encode(registry))
-    #expect((cleared["targets"] as? [String: String]) == ["claude": "/Users/me/.claude/settings.json"])
-
-    #expect(throws: AgentInstallRegistryError.invalidAgent("nope")) {
-        try JSONDecoder().decode(AgentInstallRegistry.self, from: Data(#"{"version":1,"targets":{"nope":"/x"}}"#.utf8))
-    }
-    #expect(throws: AgentInstallRegistryError.invalidPath("relative")) {
-        try JSONDecoder().decode(AgentInstallRegistry.self, from: Data(#"{"version":1,"targets":{"gemini":"relative"}}"#.utf8))
-    }
 }

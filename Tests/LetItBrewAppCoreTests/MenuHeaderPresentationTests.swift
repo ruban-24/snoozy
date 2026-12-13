@@ -167,10 +167,6 @@ func releasedHoldHeaderNamesWhatLetTheMacSleep(
     #expect(presentation.detail == "1 agent working")
 }
 
-@Test func theMenuAndTheNotchShareOneSectionOrder() {
-    #expect(MenuSectionOrderPolicy.sections == [.header, .keepAwake, .notices, .board, .alertsTip, .footer])
-}
-
 @Test func awakeHeaderAddsTheBatteryLevelWhenRunningOnBattery() {
     let presentation = header(.awake, rows: rows([.working, .working]), batteryPercentOnBattery: 89)
 

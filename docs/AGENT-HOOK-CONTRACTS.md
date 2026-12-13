@@ -269,9 +269,8 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
 
 ## Grok Build
 
-Grok Build was called Cursor in earlier versions of Snoozy. Its agent ID, hook
-command (`snoozy hook cursor`), and marker stay `cursor`, so existing connections
-and sessions carry over. A connection covers two files: the desktop app's
+Grok Build's agent ID, hook command (`snoozy hook cursor`), and marker are
+`cursor`. A connection covers two files: the desktop app's
 `~/.cursor/hooks.json`, and grok's `$GROK_HOME/hooks/snoozy.json` (default
 `~/.grok/hooks/snoozy.json`). Both reach the same Grok Build row.
 
@@ -313,7 +312,8 @@ and sessions carry over. A connection covers two files: the desktop app's
   owns the whole of `snoozy.json` there, in Claude's shape:
   `{"hooks":{Event:[{"matcher":".*","hooks":[{"type":"command","command":…,"timeout":5}]}]}}`,
   with the matcher only on tool events and timeouts in seconds. It refuses to
-  replace or delete a `snoozy.json` it did not write.
+  replace or delete a `snoozy.json` it did not write. A file that holds Snoozy's
+  marker counts as Snoozy's even when it was cut short, so it is rewritten.
 - Installed: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
   `PostToolUseFailure`, `Notification`, `Stop`, `StopFailure`, and `SessionEnd`,
   each as `snoozy hook cursor <Event>`. Commands print nothing and exit 0.
@@ -321,8 +321,8 @@ and sessions carry over. A connection covers two files: the desktop app's
   treats an install as a connect when the desktop file holds none of Snoozy's
   entries yet. Launch and refresh write it only while grok's home folder exists,
   and keep an existing file current, so they never create `~/.grok` for a person
-  without grok; an upgraded Cursor connection gets the grok file once grok is
-  installed. Health, Action needed, and `snoozy doctor` count the grok file only
+  without grok; a connection made before grok was installed gets the grok file
+  once it is. Health, Action needed, and `snoozy doctor` count the grok file only
   while grok's home or the file exists. Disconnecting and uninstalling delete
   both files.
 - Payloads carry camelCase keys, most with snake_case copies. `toolName`,
@@ -360,9 +360,9 @@ and sessions carry over. A connection covers two files: the desktop app's
   `${GROK_HOME:-$HOME/.grok}/hooks/snoozy.json` holds the `__snoozy_grok_hook`
   marker. Until that file exists the replay is left alone, because it is the only
   hold grok sessions have.
-- Upgrading: commands an earlier Snoozy wrote, in either file or in Claude's
-  settings, report as outdated rather than missing, and launch or refresh
-  rewrites them without showing Action needed.
+- Commands that carry Snoozy's marker but differ from the current ones, in either
+  file or in Claude's settings, report as outdated rather than missing, and launch
+  or refresh rewrites them without showing Action needed.
 
 ## Antigravity
 
@@ -372,6 +372,8 @@ and sessions carry over. A connection covers two files: the desktop app's
   malformed file whole, so Snoozy writes it atomically and refuses a file that
   does not parse, or a `snoozy` key it did not write. Removing the bundle deletes
   the file if nothing else is left. Source: https://antigravity.google/docs/hooks.
+- Gemini CLI also uses `~/.gemini`, so the Welcome flow suggests Antigravity only
+  when `~/.gemini/antigravity-cli` or `agy` exists.
 - Installed: `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`,
   `PostToolUse`, and `Stop`, which is every event Antigravity has. Tool events are
   `{"matcher":"*","hooks":[…]}` and the others list their handlers directly.
@@ -399,19 +401,6 @@ and sessions carry over. A connection covers two files: the desktop app's
 - Observed on agy 1.5.30 on 2026-12-13: a one-tool turn sent `SessionStart`,
   `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, a second
   `PreInvocation` and `PostInvocation`, then `Stop` with `fullyIdle: true`.
-
-## Gemini CLI (retired)
-
-Snoozy no longer supports Gemini CLI, which Google replaced with Antigravity for
-most people. Earlier versions installed hooks marked `__snoozy_gemini_hook` in
-`~/.gemini/settings.json` (or under `$GEMINI_CLI_HOME`). Each launch removes them,
-whatever you chose for Antigravity, while the target registry still records a
-Gemini CLI target or that file still holds one; `snoozy uninstall gemini` and a
-full uninstall remove them too. Only those entries are removed, and the registry's
-`gemini` record is kept until they are gone. A saved Gemini CLI connection is
-dropped, and Antigravity is not connected in its place: like every newly supported
-agent, it waits for you to connect it. Gemini CLI sessions recorded by an earlier
-version are never shown.
 
 ## Qwen Code
 

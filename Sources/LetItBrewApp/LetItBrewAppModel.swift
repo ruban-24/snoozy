@@ -103,10 +103,6 @@ private struct UserDefaultsLaunchAtLoginChoicePersistence: LaunchAtLoginChoicePe
 
 private enum HoldSettingsPreferenceKey {
     static let pause = "snoozyPaused"
-    static let closedLidEnabled = "keepWorkingWithLidClosed"
-    static let migrationCompleted = "holdSettingsMigrationV1Completed"
-    static let legacySystemMode = "keepAwakeMode"
-    static let legacyClosedLidMode = "lidClosedMode"
 }
 
 private struct FileManualSessionPersistence: ManualSessionPersisting {
@@ -155,55 +151,6 @@ private final class UserDefaultsAutomaticUpdatePersistence:
     func save(_ snapshot: AutomaticUpdateSnapshot) {
         guard let data = try? PropertyListEncoder().encode(snapshot) else { return }
         defaults.set(data, forKey: key)
-    }
-}
-
-private struct UserDefaultsLetItBrewSettingsMigrationPersistence:
-    LetItBrewSettingsMigrationPersisting,
-    @unchecked Sendable
-{
-    let defaults: UserDefaults
-
-    func loadMigrationCompleted() -> Bool {
-        defaults.bool(forKey: HoldSettingsPreferenceKey.migrationCompleted)
-    }
-
-    func loadExplicitPause() -> Bool? {
-        optionalBool(forKey: HoldSettingsPreferenceKey.pause)
-    }
-
-    func loadExplicitClosedLidEnabled() -> Bool? {
-        optionalBool(forKey: HoldSettingsPreferenceKey.closedLidEnabled)
-    }
-
-    func loadLegacySystemMode() -> String? {
-        defaults.string(forKey: HoldSettingsPreferenceKey.legacySystemMode)
-    }
-
-    func loadLegacyClosedLidMode() -> String? {
-        defaults.string(forKey: HoldSettingsPreferenceKey.legacyClosedLidMode)
-    }
-
-    func savePause(_ isPaused: Bool) {
-        defaults.set(isPaused, forKey: HoldSettingsPreferenceKey.pause)
-    }
-
-    func saveClosedLidEnabled(_ isEnabled: Bool) {
-        defaults.set(isEnabled, forKey: HoldSettingsPreferenceKey.closedLidEnabled)
-    }
-
-    func discardLegacyHoldModes() {
-        defaults.removeObject(forKey: HoldSettingsPreferenceKey.legacySystemMode)
-        defaults.removeObject(forKey: HoldSettingsPreferenceKey.legacyClosedLidMode)
-    }
-
-    func markMigrationCompleted() {
-        defaults.set(true, forKey: HoldSettingsPreferenceKey.migrationCompleted)
-    }
-
-    private func optionalBool(forKey key: String) -> Bool? {
-        guard defaults.object(forKey: key) != nil else { return nil }
-        return defaults.bool(forKey: key)
     }
 }
 
@@ -304,10 +251,7 @@ final class LetItBrewAppModel: ObservableObject {
     }
     @Published private var queuedAgentChoices: [(id: String, watched: Bool)] = []
     @Published private(set) var hookMessage: String?
-    private var uninstallCycle = AgentUninstallCycle()
     @Published private(set) var launchAtLogin = false
-    @Published private(set) var launchAtLoginChoiceWasSaved = false
-    @Published private(set) var showLaunchAtLoginOnboarding = false
     @Published private(set) var loginItemUpdateInProgress = false
     @Published private(set) var loginItemMessage: String?
     @Published private(set) var lidCloseDisplaySleepInProgress = false
@@ -323,7 +267,7 @@ final class LetItBrewAppModel: ObservableObject {
         didSet {
             defaults.set(
                 keepWorkingWithLidClosed,
-                forKey: HoldSettingsPreferenceKey.closedLidEnabled
+                forKey: ClosedLidPreference.key
             )
         }
     }
@@ -352,8 +296,6 @@ final class LetItBrewAppModel: ObservableObject {
     private enum Keys {
         static let batteryFloor = "batteryFloor"
         static let launchAtLogin = "launchAtLogin"
-        static let launchAtLoginOnboardingDismissed = "launchAtLoginOnboardingDismissed"
-        static let disconnectedAgents = "disconnectedAgents"
         static let connectedAgentIDsV2 = "connectedAgentIDsV2"
         static let sessionTrackingSuppressions = "sessionTrackingSuppressionsV1"
         static let onlyWhileConnectedToPower = "onlyWhileConnectedToPower"
@@ -507,9 +449,6 @@ final class LetItBrewAppModel: ObservableObject {
                 defaults: defaults
             )
         )
-        let migratedSettings = LetItBrewSettingsMigrator.migrateIfNeeded(
-            using: UserDefaultsLetItBrewSettingsMigrationPersistence(defaults: defaults)
-        )
         let loadedPauseController = LetItBrewPauseController(
             persistence: UserDefaultsLetItBrewPausePersistence(defaults: defaults),
             manualSessions: startsPolling
@@ -520,7 +459,7 @@ final class LetItBrewAppModel: ObservableObject {
         pauseController = loadedPauseController
         isPaused = loadedPauseController.isPaused
         readsLiveState = startsPolling
-        keepWorkingWithLidClosed = migratedSettings.isClosedLidEnabled
+        keepWorkingWithLidClosed = ClosedLidPreference.isEnabled(in: defaults)
         batteryFloor = (Self.persistedDouble(
             defaults, key: Keys.batteryFloor, allowed: 5...50, fallback: 20
         ) / 5).rounded() * 5
@@ -547,10 +486,7 @@ final class LetItBrewAppModel: ObservableObject {
         phoneAlertsChanges = phoneAlerts.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
         }
-        launchAtLoginChoiceWasSaved = defaults.object(forKey: Keys.launchAtLogin) != nil
         launchAtLogin = defaults.bool(forKey: Keys.launchAtLogin)
-        showLaunchAtLoginOnboarding = !launchAtLoginChoiceWasSaved
-            && !defaults.bool(forKey: Keys.launchAtLoginOnboardingDismissed)
         let initialLaunch = Self.initialLaunchDecision(
             defaults: defaults,
             helperPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/snoozy").path,
@@ -653,10 +589,6 @@ final class LetItBrewAppModel: ObservableObject {
 
     var menuBarAccessibilityLabel: String {
         "Snoozy, \(menuBarToolTip)"
-    }
-
-    var isHolding: Bool {
-        ownsHold
     }
 
     var isEnabled: Bool {
@@ -1050,10 +982,6 @@ final class LetItBrewAppModel: ObservableObject {
         refreshNow()
     }
 
-    func releaseLetItBrewHolds() {
-        allowMacToSleep()
-    }
-
     func retryDaemonConnection() {
         runDaemonRecovery(trigger: .userRequestedRetry)
     }
@@ -1066,10 +994,6 @@ final class LetItBrewAppModel: ObservableObject {
         keepWorkingWithLidClosed = true
         runDaemonRecovery(trigger: .userRequestedSetup)
         refreshNow()
-    }
-
-    func revealSessionFolder() {
-        NSWorkspace.shared.open(SessionStorage.sessionsDirectory)
     }
 
     func bringSessionForward(agentPID: Int32) {
@@ -1211,31 +1135,6 @@ final class LetItBrewAppModel: ObservableObject {
         }
     }
 
-    func uninstallHooks() {
-        beginUninstallHooks(removalIDs: uninstallCycle.beginFresh())
-    }
-
-    func retryUninstallHooks() {
-        let retryIDs = uninstallCycle.beginRetry()
-        guard !retryIDs.isEmpty else { return }
-        beginUninstallHooks(removalIDs: retryIDs)
-    }
-
-    private func beginUninstallHooks(removalIDs: Set<String>) {
-        queuedAgentChoices = []
-        AgentUninstallHooksCoordinator.performAsync(
-            selected: connectedAgentIDs,
-            persist: { next in persistConnectedAgentIDs(next) },
-            refreshVisibility: { next in reapplyLatestSnapshot(connectedAgentIDs: next) },
-            launchRemoval: { _, completion in
-                disconnectAgents(removalIDs, uninstallingAll: true, completion: completion)
-            },
-            handleCompletion: { [weak self] completion in
-                self?.uninstallCycle.record(completion)
-            }
-        )
-    }
-
     func disconnectAgent(_ id: String) {
         AgentConnectionActionCoordinator.perform(
             .disconnect,
@@ -1312,9 +1211,6 @@ final class LetItBrewAppModel: ObservableObject {
                 self.loginItemMessage = failure.message
             case .succeeded(let enabled):
                 self.launchAtLogin = enabled
-                self.launchAtLoginChoiceWasSaved = true
-                self.showLaunchAtLoginOnboarding = false
-                self.defaults.set(true, forKey: Keys.launchAtLoginOnboardingDismissed)
             }
         }
     }
@@ -1349,11 +1245,6 @@ final class LetItBrewAppModel: ObservableObject {
         defaults.set(true, forKey: Keys.alertsTipDismissed)
     }
 
-    func dismissLaunchAtLoginOnboarding() {
-        showLaunchAtLoginOnboarding = false
-        defaults.set(true, forKey: Keys.launchAtLoginOnboardingDismissed)
-    }
-
     func openLoginItemSettings() {
         guard !isDesignPreview else { return }
         loginItemRegistration.openSystemSettings()
@@ -1386,7 +1277,6 @@ final class LetItBrewAppModel: ObservableObject {
         let supported = Set(AgentID.allCases.map(\.rawValue))
         let next = ids.intersection(supported)
         connectedAgentIDs = next
-        if !next.isEmpty { uninstallCycle.beginPositiveIntent() }
         defaults.set(next.sorted(), forKey: Keys.connectedAgentIDsV2)
     }
 
@@ -1405,7 +1295,6 @@ final class LetItBrewAppModel: ObservableObject {
 
     private func disconnectAgents(
         _ ids: Set<String>,
-        uninstallingAll: Bool = false,
         completion: (([AgentHelperOperationResult]) -> Void)? = nil
     ) {
         guard !hookActionInProgress, !uninstallInProgress, !updateBlocksOtherActions else { return }
@@ -1442,12 +1331,6 @@ final class LetItBrewAppModel: ObservableObject {
             }.value
             guard let self else { return }
             self.hookActionInProgress = false
-            let uninstallCompletion = uninstallingAll
-                ? AgentUninstallHooksCoordinator.complete(results)
-                : nil
-            let uninstallRows = uninstallCompletion.map {
-                Dictionary(uniqueKeysWithValues: $0.rows.map { ($0.agentID, $0) })
-            } ?? [:]
             let followUps = AgentDisconnectCompletionPolicy.followUps(for: results)
             let actionCompletions = Dictionary(uniqueKeysWithValues: results.map {
                 ($0.agentID, AgentConnectionActionCoordinator.complete(
@@ -1463,15 +1346,6 @@ final class LetItBrewAppModel: ObservableObject {
                 }
             })
             self.agentHooks = self.agentHooks.map { health in
-                if let row = uninstallRows[health.id] {
-                    return AgentHookHealth(
-                        id: health.id,
-                        name: health.name,
-                        state: row.state,
-                        details: row.details,
-                        disposition: row.disposition
-                    )
-                }
                 guard let followUp = followUpByAgent[health.id] else { return health }
                 switch followUp {
                 case .markDisconnected:
@@ -1548,14 +1422,6 @@ final class LetItBrewAppModel: ObservableObject {
         home: URL,
         environment: [String: String]
     ) -> InitialAgentLaunch {
-        let persisted: AgentPersistedSelection
-        if defaults.object(forKey: Keys.connectedAgentIDsV2) == nil {
-            persisted = .missing
-        } else if let values = defaults.stringArray(forKey: Keys.connectedAgentIDsV2) {
-            persisted = .values(values)
-        } else {
-            persisted = .malformed
-        }
         let registryURL = home.appendingPathComponent("Library/Application Support/Snoozy/agent-hook-targets.json")
         let registry = AgentLiveDiskReader.readRegistry(at: registryURL)
         let grok = AgentLiveDiskReader.grokCompanion(home: home, environment: environment)
@@ -1575,17 +1441,11 @@ final class LetItBrewAppModel: ObservableObject {
                 selectedTarget: inspected.target
             )
         }
-        let decision = AgentConnectionMigration.migrate(
-            persisted: persisted,
-            legacyDisconnected: Set(defaults.stringArray(forKey: Keys.disconnectedAgents) ?? []),
-            inspections: inspections,
-            legacyMigratableAgentIDs: [AgentID.claude.rawValue, AgentID.codex.rawValue]
+        let decision = AgentLaunchConnectionPolicy.decision(
+            persistedSelection: defaults.stringArray(forKey: Keys.connectedAgentIDsV2) ?? [],
+            inspections: inspections
         )
-        AgentConnectionMigration.persist(
-            decision.selectedAgentIDs,
-            writeV2: { defaults.set($0, forKey: Keys.connectedAgentIDsV2) },
-            removeLegacy: { defaults.removeObject(forKey: Keys.disconnectedAgents) }
-        )
+        defaults.set(decision.selectedAgentIDs.sorted(), forKey: Keys.connectedAgentIDsV2)
         return InitialAgentLaunch(decision: decision, inspections: inspections)
     }
 
@@ -1617,16 +1477,8 @@ final class LetItBrewAppModel: ObservableObject {
         let executable = helperURL.path
         let codexExecutable = CodexExecutableLocator.locate()
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let environment = ProcessInfo.processInfo.environment
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
         let work = Task.detached {
-            let registryURL = home.appendingPathComponent("Library/Application Support/Snoozy/agent-hook-targets.json")
-            if LegacyGeminiCleanup.isNeeded(
-                registry: AgentLiveDiskReader.readRegistry(at: registryURL),
-                settings: try? Data(contentsOf: GeminiHooks.settingsURL(home: home, environment: environment))
-            ) {
-                _ = Self.runHelper(at: executable, arguments: ["uninstall", GeminiHooks.retiredAgentKey])
-            }
             let outcomes = AgentLaunchOutcomeCoordinator.execute(
                 preparations,
                 runRecorded: { agentID in
@@ -2962,6 +2814,7 @@ final class LetItBrewAppModel: ObservableObject {
     }
 }
 
+#if DEBUG
 extension LetItBrewAppModel {
     static func preview(
         sessions: [SessionRecord],
@@ -2970,7 +2823,14 @@ extension LetItBrewAppModel {
         updateState: OneClickUpdateState = .idle,
         now: Date = Date()
     ) -> LetItBrewAppModel {
-        let defaults = UserDefaults(suiteName: "LetItBrewPreview-\(UUID().uuidString)")!
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LetItBrewPreview-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = directory.appendingPathComponent("defaults").path
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: directory)
+        }
         let model = LetItBrewAppModel(
             defaults: defaults,
             powerAssertion: PreviewPowerAssertion(),
@@ -2992,7 +2852,6 @@ extension LetItBrewAppModel {
     }
 }
 
-#if DEBUG
 extension LetItBrewAppModel {
     func configureDesignPreview(
         awakeSince: Date?,
@@ -3021,9 +2880,9 @@ extension LetItBrewAppModel {
         uninstallState = .awaitingConfirmation
     }
 }
-#endif
 
 private final class PreviewPowerAssertion: PowerAsserting, @unchecked Sendable {
     func setSystemHold(_ on: Bool, reason: String) -> Bool { true }
     func setDisplayHold(_ on: Bool, reason: String) -> Bool { true }
 }
+#endif

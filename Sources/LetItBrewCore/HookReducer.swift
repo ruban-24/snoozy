@@ -93,8 +93,6 @@ public enum HookReducer {
                ["permission_prompt", "elicitation_dialog"].contains(notificationType) {
                 return .set(.waiting, detail: SessionWaitDetail.approval)
             }
-            // Grok Build's question already waits from its `PreToolUse`, so the
-            // `elicitation_dialog` grok sends after it changes nothing.
             return nil
         case "UserInputRequested":
             return agent == .opencode || agent == .pi
@@ -134,9 +132,6 @@ public enum HookReducer {
         }
     }
 
-    /// Grok Build's `ask_user_question` and Antigravity's `ask_question` were recorded
-    /// on 2026-12-13 (grok 2.0.21, agy 1.5.30): `PreToolUse` when the question shows,
-    /// `PostToolUse` once it is answered.
     private static func isUserQuestionTool(agent: AgentID, toolName: String?) -> Bool {
         switch (agent, toolName) {
         case (.copilot, "ask_user"), (.copilot, "ask_user_question"),

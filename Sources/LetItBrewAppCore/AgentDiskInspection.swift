@@ -119,7 +119,6 @@ public enum AgentDiskInspection {
         }
     }
 
-    /// Grok Build's report also covers grok's hooks file, read by the caller.
     fileprivate static func report(
         agent: AgentID, data: Data, helperPath: String, grok: GrokHooks.Companion
     ) throws -> HookInstallReport {

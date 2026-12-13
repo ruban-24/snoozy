@@ -14,7 +14,7 @@ private func throwTestFault(_ name: String, filesystem: CommandFilesystem) throw
     if hasTestFault(name, filesystem: filesystem) { throw TestFault(name: name) }
 }
 
-private enum Operation { case install, uninstall, doctor }
+private enum Operation { case install, uninstall }
 
 func resolvedCLIPath() -> String {
     var size: UInt32 = 0; _NSGetExecutablePath(nil, &size)
@@ -135,8 +135,6 @@ private func validate(agent: AgentID, data: Data?, cli: String) throws -> HookIn
     return report(agent: agent, data: data, cli: cli)
 }
 
-/// Grok Build's `grok` reads its own hooks folder, so Snoozy keeps `snoozy.json` there
-/// beside the desktop app's file, which stays the recorded target.
 private func grokTarget(_ filesystem: CommandFilesystem) throws -> ExactFileTarget {
     try filesystem.target(at: GrokHooks.hooksURL(home: filesystem.homeURL, environment: filesystem.adapterEnvironment), resolvingParentSymlinks: true)
 }
@@ -147,16 +145,12 @@ private func grokIsPresent(_ filesystem: CommandFilesystem) -> Bool {
     return FileManager.default.fileExists(atPath: home.path, isDirectory: &isDirectory) && isDirectory.boolValue
 }
 
-/// The health the app sees: for Grok Build, both files.
 private func connectionReport(agent: AgentID, data: Data?, cli: String, filesystem: CommandFilesystem) throws -> HookInstallReport {
     guard agent == .cursor else { return try validate(agent: agent, data: data, cli: cli) }
     let companion = GrokHooks.Companion(grokIsPresent: grokIsPresent(filesystem), data: try grokTarget(filesystem).capture().data)
     return try GrokHooks.connectionReport(desktop: data, grok: companion, cliPath: cli)
 }
 
-/// Writes Snoozy's grok hooks file when Grok Build is being connected (the desktop file
-/// held none of Snoozy's entries before) or grok is installed, and refreshes one already
-/// there. A launch or refresh for someone without grok never creates `~/.grok`.
 private func installGrokHooks(cli: String, filesystem: CommandFilesystem, desktopBefore: Data?) throws {
     let capture = try grokTarget(filesystem).capture()
     let connecting = CursorHooks.report(for: desktopBefore, cliPath: cli).isAbsent
@@ -166,7 +160,6 @@ private func installGrokHooks(cli: String, filesystem: CommandFilesystem, deskto
     _ = try AtomicFile.write(bytes, replacing: capture)
 }
 
-/// Deletes Snoozy's grok hooks file. A file Snoozy did not write stays.
 private func removeGrokHooks(filesystem: CommandFilesystem) throws {
     let observed = try grokTarget(filesystem).capture()
     guard let existing = observed.data, GrokHooks.remove(from: existing) == nil else { return }
@@ -174,7 +167,7 @@ private func removeGrokHooks(filesystem: CommandFilesystem) throws {
 }
 
 private func failure(_ agent: AgentID, _ target: ExactFileTarget, _ error: Error, _ operation: Operation) {
-    let verb = operation == .install ? "installed" : operation == .uninstall ? "removed" : "inspected"
+    let verb = operation == .install ? "installed" : "removed"
     FileHandle.standardError.write(Data("\(agent.displayName): could not be \(verb) at \(target.displayPath); file was left unchanged (\(error)).\n".utf8))
 }
 
@@ -236,34 +229,6 @@ func runUninstall(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
         }
     } catch { FileHandle.standardError.write(Data("snoozy: registry refused before configuration mutation (\(error)).\n".utf8)); return 1 }
     return failures == 0 ? 0 : 1
-}
-
-/// Gemini CLI is no longer supported. Removes the hooks an earlier Snoozy left in its
-/// settings, at the recorded target and the configured one, then forgets the record.
-func runLegacyGeminiUninstall() -> Int32 {
-    do {
-        let filesystem = try CommandFilesystem(); var loadedRegistry = try loadRegistry(filesystem); var registry = loadedRegistry.value
-        let key = GeminiHooks.retiredAgentKey
-        var targets: [ExactFileTarget] = []
-        if let recorded = registry.retiredTargets[key] { targets.append(try filesystem.recordedTarget(recorded)) }
-        let configured = try filesystem.target(at: GeminiHooks.settingsURL(home: filesystem.homeURL, environment: filesystem.adapterEnvironment), resolvingParentSymlinks: true)
-        let resolved = try resolveJSONTarget(configured, filesystem: filesystem)
-        if !targets.contains(where: { $0.displayPath == resolved.displayPath }) { targets.append(resolved) }
-        for target in targets {
-            let observed = try target.capture()
-            guard let existing = observed.data, GeminiHooks.holdsOurHooks(existing) else { continue }
-            let bytes = try GeminiHooks.remove(from: existing)
-            _ = try AtomicFile.write(bytes, replacing: observed)
-        }
-        if registry.retiredTargets.removeValue(forKey: key) != nil {
-            loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
-        }
-        print("Gemini CLI: hooks removed")
-        return 0
-    } catch {
-        FileHandle.standardError.write(Data("Gemini CLI: Snoozy's earlier hooks could not be removed; the file was left unchanged (\(error)).\n".utf8))
-        return 1
-    }
 }
 
 private func doctorAgent(_ agent: AgentID, registry: AgentInstallRegistry, cli: String, filesystem: CommandFilesystem) -> Bool {

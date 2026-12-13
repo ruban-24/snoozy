@@ -98,7 +98,6 @@ private func mixedOwnershipFile() throws -> Data {
     #expect(CursorHooks.marker == "__snoozy_cursor_hook")
     #expect(GrokHooks.marker == "__snoozy_grok_hook")
     #expect(AntigravityHooks.marker == "__snoozy_antigravity_hook")
-    #expect(GeminiHooks.marker == "__snoozy_gemini_hook")
     #expect(QwenHooks.marker == "__snoozy_qwen_hook")
     #expect(KimiHooks.marker == "__snoozy_kimi_hook")
 }

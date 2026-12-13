@@ -57,15 +57,9 @@ enum SnoozyColors {
     static let placementStripStart = dynamic(light: 0xBFD9F2, dark: 0x1B2140)
     static let placementStripEnd = dynamic(light: 0xE7D9F3, dark: 0x2A2350)
 
-    static let menuHeaderTop = dynamic(light: 0xEEF1FB, dark: 0x252A48)
-    static let menuHeaderBottom = dynamic(light: 0xF8F8FB, dark: 0x1E2036)
-    static let settingsHeaderTop = dynamic(light: 0xEDEFF8, dark: 0x24263A)
-    static let settingsHeaderBottom = dynamic(light: 0xF4F4F8, dark: 0x1F2030)
-
     static let notchBlack = Color.black
     static let notchButton = Color.white.opacity(0.1)
     static let notchKnob = dynamic(light: 0x0A1021, dark: 0x0A1021)
-    static let notchRow = Color.white.opacity(0.07)
 
     static func dynamic(
         light: UInt32,

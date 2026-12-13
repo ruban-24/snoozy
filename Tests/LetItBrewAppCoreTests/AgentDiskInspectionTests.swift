@@ -92,3 +92,30 @@ func unownedExtensionFileIsInvalid(agent: AgentID) {
     }
     #expect(result.state == .invalid)
 }
+
+private func inspectGrokBuild(desktop: Data, grok: GrokHooks.Companion) -> AgentDiskInspectionResult {
+    let target = URL(fileURLWithPath: "/Users/me/.cursor/hooks.json")
+    return AgentDiskInspection.inspect(
+        agent: .cursor,
+        registry: .valid(try! AgentInstallRegistry(targets: [.cursor: target.path])),
+        defaultTarget: target, helperPath: "/letitbrew", grok: grok
+    ) { _, _ in .regular(diskSnapshot(target.path), desktop) }
+}
+
+@Test func grokBuildNeedsGroksFileOnlyOnceGrokIsInstalled() throws {
+    let desktop = try CursorHooks.install(into: nil, cliPath: "/letitbrew")
+    #expect(inspectGrokBuild(desktop: desktop, grok: .none).state == .healthyOwned)
+    #expect(inspectGrokBuild(desktop: desktop, grok: .init(grokIsPresent: true, data: nil)).state == .repairableOwned)
+    let grokFile = try GrokHooks.install(into: nil, cliPath: "/letitbrew")
+    #expect(inspectGrokBuild(desktop: desktop, grok: .init(grokIsPresent: true, data: grokFile)).state == .healthyOwned)
+    let outdated = try GrokHooks.install(into: nil, cliPath: "/old/snoozy")
+    #expect(inspectGrokBuild(desktop: desktop, grok: .init(grokIsPresent: true, data: outdated)).state == .repairableOwned)
+    let foreign = Data(#"{"hooks":{}}"#.utf8)
+    #expect(inspectGrokBuild(desktop: desktop, grok: .init(grokIsPresent: true, data: foreign)).state == .invalid)
+
+    let exact = AgentExactDiskInspection.inspect(
+        agent: .cursor, snapshot: diskSnapshot("/Users/me/.cursor/hooks.json"), data: desktop,
+        helperPath: "/letitbrew", grok: .init(grokIsPresent: true, data: nil)
+    )
+    #expect(exact.inspection == .repairableOwned)
+}

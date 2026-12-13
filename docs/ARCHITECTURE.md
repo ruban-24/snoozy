@@ -314,7 +314,8 @@ decisions for both the menu and the open notch.
 `MenuBoardPlan` fixes the rows, sections, button widths, and line breaks when
 the surface opens. Until it closes, polls update times, states, and IDs in
 place. Nothing is added and nothing moves to another section, so new sessions
-wait for the next opening. When a session or hold leaves (it ends, goes idle,
+wait for the next opening, and a wait answered while the board is open keeps its
+row there and shows its working time. When a session or hold leaves (it ends, goes idle,
 or is no longer tracked), the open board drops its button or row, re-wraps that
 folder's buttons, drops a heading with nothing left under it, and closes the
 gap. Surviving sessions and folders keep their order across polls; recency
@@ -454,9 +455,7 @@ Pi uses `~/.pi/agent/extensions/snoozy.ts` or
 The markers are adapter-specific and fixed for Snoozy: Claude uses
 `__snoozy_hook`, and the others `__snoozy_<agent>_hook` (Codex, Copilot, Cursor
 for Grok Build's desktop file, Grok for grok's file, Antigravity, Qwen, and
-Kimi). Earlier versions also connected Gemini CLI with
-`__snoozy_gemini_hook` in `~/.gemini/settings.json`; Snoozy now only removes those
-entries, at launch and on uninstall. Snoozy never reads or removes Let It Brew's
+Kimi). Snoozy never reads or removes Let It Brew's
 `__letitbrew_*` entries, but running both apps is not supported because both
 closed-lid services manage the same sleep setting. OpenCode and Pi own
 only their named plugin/extension files. The versioned registry at

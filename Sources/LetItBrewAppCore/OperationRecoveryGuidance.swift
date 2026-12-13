@@ -162,19 +162,6 @@ public enum OperationRecoveryCatalog {
             hookGuidance(agent: "Qwen Code", id: "qwen", diagnostic: diagnostic)
         case .removeKimiHooks:
             hookGuidance(agent: "Kimi Code", id: "kimi", diagnostic: diagnostic)
-        case .removeLegacyGeminiHooks:
-            guidance(
-                id: "uninstall-gemini-hooks",
-                title: "Could not remove the old Gemini CLI hook",
-                summary: "A hook an earlier Snoozy added to Gemini CLI may remain. It does nothing without Snoozy.",
-                steps: [
-                    "Open ~/.gemini/settings.json in a text editor.",
-                    "Delete the hook entries whose command ends in __snoozy_gemini_hook, or leave them.",
-                    "Try uninstalling again if Snoozy is still installed.",
-                ],
-                actions: [],
-                diagnostic: diagnostic
-            )
         case .retainBundleForHookRetry:
             guidance(
                 id: "uninstall-retained-app",

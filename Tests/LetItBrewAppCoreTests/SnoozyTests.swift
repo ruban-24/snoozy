@@ -291,7 +291,6 @@ func theFiveExpressionsAreDistinctVisibleAndMostlyTransparent(look: SnoozyLook) 
 }
 
 @Test func snoozyBlinksForAnInstantEveryFourToSixSeconds() {
-    #expect(SnoozyBlink.duration == .milliseconds(150))
     #expect(SnoozyBlink.wait(fraction: 0) == .seconds(4))
     #expect(SnoozyBlink.wait(fraction: 0.5) == .seconds(5))
     #expect(SnoozyBlink.wait(fraction: 1) == .seconds(6))
@@ -345,23 +344,15 @@ private func toolTip(
 }
 
 @Suite struct SnoozyLookPreferenceTests {
-    private let suiteName = "SnoozyLookPreferenceTests.\(UUID().uuidString)"
-
-    private func withDefaults(_ body: (UserDefaults) throws -> Void) rethrows {
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        try body(defaults)
-    }
-
     @Test func aFreshMacStartsWithTheNightcap() {
-        withDefaults { defaults in
+        withTemporaryDefaults { defaults, _ in
             #expect(SnoozyLook(defaults: defaults) == .nightcap)
         }
     }
 
     @Test(arguments: SnoozyLook.allCases)
     func aChosenLookIsStillChosenAfterRelaunch(look: SnoozyLook) {
-        withDefaults { defaults in
+        withTemporaryDefaults { defaults, suiteName in
             look.save(to: defaults)
             let relaunched = UserDefaults(suiteName: suiteName)!
             #expect(SnoozyLook(defaults: relaunched) == look)
@@ -369,7 +360,7 @@ private func toolTip(
     }
 
     @Test func aLookSavedByAnEarlierBuildIsKept() {
-        withDefaults { defaults in
+        withTemporaryDefaults { defaults, _ in
             defaults.set("bearBot", forKey: "snoozyLook")
             #expect(SnoozyLook(defaults: defaults) == .bearBot)
         }

@@ -262,8 +262,3 @@ private extension Array {
     access.setToken("  ")
     #expect(access.token == nil)
 }
-
-@Test func theTestAlertSaysSnoozy() {
-    #expect(NtfyPublisher.testTitle == "Snoozy test")
-    #expect(NtfyPublisher.testBody == "Phone alerts are working.")
-}

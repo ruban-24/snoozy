@@ -38,7 +38,7 @@ struct PlacementTile: View {
     @ViewBuilder private var illustration: some View {
         switch home {
         case .notch:
-            NotchIslandShape(shoulder: 5, cornerRadius: 7)
+            NotchMorphShape(shoulder: 5, cornerRadius: 7)
                 .fill(SnoozyColors.notchBlack)
                 .overlay(alignment: .trailing) {
                     SnoozyFace(look: look, mood: .awake, size: 15, style: .onBlack)
