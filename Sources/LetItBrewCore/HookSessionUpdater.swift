@@ -136,6 +136,12 @@ public enum HookSessionUpdater {
                 }
             }
         } else {
+            // Grok sends a last `Stop` after `SessionEnd`; only a new turn reopens.
+            if agent == .cursor,
+               !["SessionStart", "UserPromptSubmit", "SessionEnd"].contains(event),
+               try storage.terminalObservation(id: sessionID) != nil {
+                return
+            }
             try applyRecord(
                 id: sessionID, effect: effect, event: event, payload: payload,
                 agent: agent, agentPID: agentPID, observedAt: observedAt, storage: storage
@@ -214,7 +220,7 @@ public enum HookSessionUpdater {
                 return .keep
             }
 
-            if [.copilot, .antigravity, .qwen, .kimi].contains(agent),
+            if [.copilot, .cursor, .antigravity, .qwen, .kimi].contains(agent),
                event == "SessionStart",
                previous?.state.isInTurn == true {
                 return .keep
@@ -222,7 +228,7 @@ public enum HookSessionUpdater {
 
             if previous?.state == .idle,
                (agent == .kimi && event == "UserInputResolved")
-                || (agent == .cursor && event == "PostToolUse")
+                || (agent == .cursor && ["PostToolUse", "PostToolUseFailure"].contains(event))
                 || (agent == .antigravity && ["PostToolUse", "PostInvocation"].contains(event)) {
                 return .keep
             }

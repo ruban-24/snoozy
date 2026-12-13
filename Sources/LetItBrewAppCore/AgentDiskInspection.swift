@@ -49,7 +49,8 @@ public enum AgentExactDiskInspection {
         agent: AgentID,
         snapshot: ExactFileSnapshot,
         data: Data?,
-        helperPath: String
+        helperPath: String,
+        grok: GrokHooks.Companion = .none
     ) -> Result {
         guard snapshot.exists == (data != nil) else {
             return Result(snapshot: snapshot, inspection: .invalid, report: nil)
@@ -61,7 +62,8 @@ public enum AgentExactDiskInspection {
             let report = try AgentDiskInspection.report(
                 agent: agent,
                 data: data,
-                helperPath: helperPath
+                helperPath: helperPath,
+                grok: grok
             )
             let inspection: AgentExactPreparation.Inspection = report.isAbsent
                 ? .absent : report.isHealthy ? .healthyOwned : .repairableOwned
@@ -78,6 +80,7 @@ public enum AgentDiskInspection {
         registry: AgentDiskRegistry,
         defaultTarget: URL,
         helperPath: String,
+        grok: GrokHooks.Companion = .none,
         readExactTarget: (URL, Bool) -> AgentExactTargetRead
     ) -> AgentDiskInspectionResult {
         let recorded: String?
@@ -103,7 +106,7 @@ public enum AgentDiskInspection {
         case .regular(let snapshot, let data):
             let resolvedTarget = URL(fileURLWithPath: snapshot.path)
             do {
-                let report = try report(agent: agent, data: data, helperPath: helperPath)
+                let report = try report(agent: agent, data: data, helperPath: helperPath, grok: grok)
                 let state: AgentConfigurationInspectionState = report.isAbsent
                     ? .absent : report.isHealthy ? .healthyOwned : .repairableOwned
                 return .init(target: resolvedTarget, snapshot: snapshot, state: state,
@@ -116,7 +119,10 @@ public enum AgentDiskInspection {
         }
     }
 
-    fileprivate static func report(agent: AgentID, data: Data, helperPath: String) throws -> HookInstallReport {
+    /// Grok Build's report also covers grok's hooks file, read by the caller.
+    fileprivate static func report(
+        agent: AgentID, data: Data, helperPath: String, grok: GrokHooks.Companion
+    ) throws -> HookInstallReport {
         switch agent {
         case .claude:
             _ = try ClaudeHooks.install(into: data, cliPath: helperPath)
@@ -134,8 +140,7 @@ public enum AgentDiskInspection {
             _ = try CopilotHooks.install(into: data, cliPath: helperPath)
             return CopilotHooks.report(for: data, cliPath: helperPath)
         case .cursor:
-            _ = try CursorHooks.install(into: data, cliPath: helperPath)
-            return CursorHooks.report(for: data, cliPath: helperPath)
+            return try GrokHooks.connectionReport(desktop: data, grok: grok, cliPath: helperPath)
         case .antigravity:
             _ = try AntigravityHooks.install(into: data, cliPath: helperPath)
             return AntigravityHooks.report(for: data, cliPath: helperPath)

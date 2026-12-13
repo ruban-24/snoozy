@@ -5,8 +5,9 @@
 Snoozy observes local lifecycle hooks only. It does not enumerate agent
 processes, inspect CPU use, search the `PATH` for executables, parse conversations,
 or read any supported agent's prompt and response content. To suggest agents, the
-Welcome flow checks only whether fixed folders exist and, for Antigravity, whether
-`agy` exists at its usual install paths. Each hook
+Welcome flow checks only whether fixed folders exist (for Grok Build, `~/.cursor`
+or grok's home) and, for Antigravity, whether `agy` exists at its usual install
+paths. Each hook
 command reads only its own parent chain to record the agent's process ID, which
 the menu uses to bring the agent's app forward; it affects the hold only by
 naming the app whose input can answer an approval that sends no hook. The one
@@ -260,13 +261,21 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   summaries are not claimed. Forced termination cannot emit shutdown; the
   existing stale-session policy applies.
 
-## Cursor
+## Grok Build
+
+Grok Build was called Cursor in earlier versions of Snoozy. Its agent ID, hook
+command (`snoozy hook cursor`), and marker stay `cursor`, so existing connections
+and sessions carry over. A connection covers two files: the desktop app's
+`~/.cursor/hooks.json`, and grok's `$GROK_HOME/hooks/snoozy.json` (default
+`~/.grok/hooks/snoozy.json`). Both reach the same Grok Build row.
+
+### Desktop app
 
 - Config: `~/.cursor/hooks.json`, a flat `event -> [entry]` file whose other
   entries are kept. Source: https://cursor.com/docs/agent/hooks. Observed on
   `cursor-agent` 2026.08.25 and 2026.10.22. The editor's agent was not run.
 - Observe only. `preToolUse`, `beforeShellExecution`, and `beforeMCPExecution`
-  must answer with a permission decision, so they are not installed. Cursor has
+  must answer with a permission decision, so they are not installed. The app has
   no other signal for a prompt on screen, so, like Codex, an approval keeps the
   session Working and the Mac awake.
 - `beforeSubmitPrompt` is UserPromptSubmit and replies `{"continue":true}` before
@@ -281,14 +290,70 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   and that turn also stays Working.
 - The session is `conversation_id` and the project is the first `workspace_roots`;
   a tool hook's `cwd` can be empty.
-- Cursor runs hooks in the login shell, so each command is wrapped in `/bin/sh`.
-- Cursor runs the hooks in `~/.claude/settings.json` too, which records a second
+- The app runs hooks in the login shell, so each command is wrapped in `/bin/sh`.
+- The app runs the hooks in `~/.claude/settings.json` too, which records a second
   session as Claude Code. Claude's command exits early when
   `CURSOR_VERSION` and `CURSOR_PROJECT_DIR` are both set and `~/.cursor/hooks.json`
-  holds our marker. While Cursor is not connected that replay is left alone, because
-  it is the only hold those sessions have, so they keep appearing as Claude Code.
-  Observed on `cursor-agent` with real settings: connected shows only a Cursor row,
-  and not connected shows only a Claude Code row.
+  holds our marker. While Grok Build is not connected that replay is left alone,
+  because it is the only hold those sessions have, so they keep appearing as Claude
+  Code. Observed on `cursor-agent` with real settings: connected shows only a
+  Cursor row, and not connected shows only a Claude Code row.
+- These commands also carry the grok guard below, after the `{"continue":true}`
+  reply, so a prompt is never held up.
+
+### grok, the terminal tool
+
+- Config: every `*.json` in `$GROK_HOME/hooks` (default `~/.grok/hooks`). Snoozy
+  owns the whole of `snoozy.json` there, in Claude's shape:
+  `{"hooks":{Event:[{"matcher":".*","hooks":[{"type":"command","command":…,"timeout":5}]}]}}`,
+  with the matcher only on tool events and timeouts in seconds. It refuses to
+  replace or delete a `snoozy.json` it did not write.
+- Installed: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
+  `PostToolUseFailure`, `Notification`, `Stop`, `StopFailure`, and `SessionEnd`,
+  each as `snoozy hook cursor <Event>`. Commands print nothing and exit 0.
+- Snoozy writes the file when connecting or refreshing while grok's home folder
+  exists, and keeps an existing one current. It never creates `~/.grok` for a
+  person without grok: connecting then writes only the desktop file, and the grok
+  file follows at the next launch or refresh after grok is installed. Health,
+  Action needed, and `snoozy doctor` count the grok file only while grok's home or
+  the file exists. Disconnecting and uninstalling delete both files.
+- Payloads carry camelCase keys, most with snake_case copies. `toolName`,
+  `notificationType`, `backgroundTasks`, `sessionCrons`, `promptId`, and
+  `stopHookActive` are read in either case. The session is `sessionId`.
+- `SessionStart` is Idle outside a turn and keeps a turn in progress.
+  `UserPromptSubmit`, `PreToolUse`, and `PostToolUse` are Working.
+  `PostToolUseFailure` is Working, or Idle with `is_interrupt`. `Stop` is Idle
+  unless background tasks or session crons remain, as for Claude. `StopFailure` is
+  Idle and `SessionEnd` ends the session.
+- At quit grok sends `SessionEnd` (`reason: "shutdown"`), then one more `Stop`
+  in the same second. After `SessionEnd`, only `SessionStart` or
+  `UserPromptSubmit` brings the session back, so that `Stop` cannot show an ended
+  session as Idle.
+- Waits, observed on grok 2.0.21 in default permission mode on 2026-12-13:
+  - An approval sends `PreToolUse` and then `Notification` with
+    `notificationType: "permission_prompt"` (message "Tool permission requested").
+    That is Waiting (approval). The same command in auto and bypassPermissions
+    modes sent no notification, so on this version it means a prompt is showing.
+    `PostToolUse` ends the wait.
+  - A question is the `ask_user_question` tool. Its `PreToolUse` is Waiting
+    (question); the `elicitation_dialog` notification that follows changes nothing,
+    and `PostToolUse` ends the wait.
+  - Approving sends no hook of its own, so an approved command shows as Waiting
+    until its `PostToolUse`. grok is not among the agents whose approved command
+    holds the Mac awake while it runs, because it is not verified that grok's
+    commands run as child processes of the process that runs its hooks; see
+    [ARCHITECTURE.md](ARCHITECTURE.md). A long command after an approval can
+    therefore let the Mac sleep.
+- grok also runs the hooks in `~/.claude/settings.json` and replays them with
+  `GROK_HOOK_EVENT` set, which recorded a second session as Claude Code (observed
+  on grok 2.0.21, which did not run `~/.cursor/hooks.json`). Claude's command and
+  the desktop app's commands exit early when `GROK_HOOK_EVENT` is set and
+  `${GROK_HOME:-$HOME/.grok}/hooks/snoozy.json` holds the `__snoozy_grok_hook`
+  marker. Until that file exists the replay is left alone, because it is the only
+  hold grok sessions have.
+- Upgrading: commands an earlier Snoozy wrote, in either file or in Claude's
+  settings, report as outdated rather than missing, and launch or refresh
+  rewrites them without showing Action needed.
 
 ## Antigravity
 
@@ -316,8 +381,12 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   `Stop` is Idle, unless `fullyIdle` is false or `continuationActive` is true, which
   stay Working (background agent) until a later `Stop`. A `PostToolUse` or
   `PostInvocation` that lands after `Stop` cannot reopen the turn.
-- Waiting is not mapped yet: no Antigravity event reports a prompt on screen, so an
-  approval or a question keeps the session Working and the Mac awake.
+- Waits, observed on agy 1.5.30 on 2026-12-13:
+  - A question is the `ask_question` tool. Its `PreToolUse` is Waiting (question)
+    and its `PostToolUse` ends the wait.
+  - An approval sends nothing between the command's `PreToolUse` and its
+    `PostToolUse`, so it cannot be told apart from a running command. Like Codex,
+    it keeps the session Working and the Mac awake.
 - Observed on agy 1.5.30 on 2026-12-13: a one-tool turn sent `SessionStart`,
   `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, a second
   `PreInvocation` and `PostInvocation`, then `Stop` with `fullyIdle: true`.

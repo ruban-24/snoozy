@@ -17,11 +17,12 @@ public enum WelcomeAgents {
         }
     }
 
-    /// Places that prove an agent is installed when its hook folder cannot. Antigravity
-    /// keeps its hooks in a folder it shares with Gemini CLI, so only its own data folder
-    /// or its command counts.
-    public static func otherEvidence(home: URL) -> [AgentID: [URL]] {
+    /// Places that prove an agent is installed when its hook folder cannot. Grok Build's
+    /// terminal tool keeps its own folder. Antigravity keeps its hooks in a folder it
+    /// shares with Gemini CLI, so only its own data folder or its command counts.
+    public static func otherEvidence(home: URL, environment: [String: String] = [:]) -> [AgentID: [URL]] {
         [
+            .cursor: [GrokHooks.homeURL(home: home, environment: environment)],
             .antigravity: [
                 home.appendingPathComponent(".gemini/antigravity-cli", isDirectory: true),
                 home.appendingPathComponent(".local/bin/agy"),

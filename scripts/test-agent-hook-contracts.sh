@@ -293,6 +293,31 @@ grep -q '^Antigravity: healthy$' <<< "$(env LETITBREW_TEST_HOME="$ANTIGRAVITY_HO
 env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" uninstall antigravity >/dev/null
 ! test -e "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
 rm -rf "$ANTIGRAVITY_HOME"
+GROK_TEST_HOME="$(mktemp -d /tmp/letitbrew-grok.XXXXXX)"
+GROK_FILE="$GROK_TEST_HOME/.grok/hooks/snoozy.json"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" install cursor >/dev/null
+grep -q '__snoozy_cursor_hook' "$GROK_TEST_HOME/.cursor/hooks.json"
+! test -e "$GROK_TEST_HOME/.grok"
+grep -q '^Grok Build: healthy$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+mkdir -p "$GROK_TEST_HOME/.grok"
+grep -q '^Grok Build: needs repair$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+python3 -c 'import hashlib,json,os,sys; p=sys.argv[1]; s=os.stat(p); print(json.dumps({"version":1,"agent":"cursor","snapshot":{"path":p,"exists":True,"deviceID":s.st_dev,"inode":s.st_ino,"byteCount":s.st_size,"modificationSeconds":s.st_mtime_ns//1_000_000_000,"modificationNanoseconds":s.st_mtime_ns%1_000_000_000,"sha256":hashlib.sha256(open(p,"rb").read()).hexdigest()},"expectedState":"repairableOwned"}))' "$GROK_TEST_HOME/.cursor/hooks.json" > "$GROK_TEST_HOME/prepare.json"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" prepare-exact cursor < "$GROK_TEST_HOME/prepare.json" >/dev/null
+test "$(grep -o '__snoozy_grok_hook' "$GROK_FILE" | wc -l | tr -d ' ')" = 9
+grep -q '^Grok Build: healthy$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+python3 -c 'import json,sys; p,old=sys.argv[1:]; d=json.load(open(p)); walk=lambda x: {k:walk(v) for k,v in x.items()} if isinstance(x,dict) else [walk(v) for v in x] if isinstance(x,list) else x.replace(old,"/tmp/letitbrew-old-snoozy") if isinstance(x,str) else x; json.dump(walk(d),open(p,"w"))' "$GROK_FILE" "$CLI"
+grep -q '^Grok Build: needs repair$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" install cursor >/dev/null
+! grep -q 'letitbrew-old-snoozy' "$GROK_FILE"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" uninstall cursor >/dev/null
+! test -e "$GROK_FILE"
+! grep -q '__snoozy_cursor_hook' "$GROK_TEST_HOME/.cursor/hooks.json" 2>/dev/null
+printf '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"someone else"}]}]}}' > "$GROK_FILE"
+! env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" install cursor >/dev/null 2>&1
+grep -q 'someone else' "$GROK_FILE"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" uninstall cursor >/dev/null
+grep -q 'someone else' "$GROK_FILE"
+rm -rf "$GROK_TEST_HOME"
 
 REPLACEMENT_HOME="$(mktemp -d /tmp/letitbrew-active-replacement.XXXXXX)"
 env LETITBREW_TEST_HOME="$REPLACEMENT_HOME" "$CLI" install opencode >/dev/null

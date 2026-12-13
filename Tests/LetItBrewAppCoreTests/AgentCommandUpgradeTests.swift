@@ -77,3 +77,64 @@ private func previousReleaseClaudeSettings() -> Data {
         agentID: "claude", expectedState: .repairableOwned, snapshot: snapshot(target.path)
     )])
 }
+
+/// `~/.cursor/hooks.json` as the previous release wrote it, before the Grok replay guard.
+private func previousReleaseGrokBuildDesktopHooks() -> Data {
+    let events = ["beforeSubmitPrompt": "UserPromptSubmit", "postToolUse": "PostToolUse", "stop": "Stop", "sessionEnd": "SessionEnd"]
+    var hooks: [String: Any] = [:]
+    for (event, canonical) in events {
+        let reply = event == "beforeSubmitPrompt" ? "printf '{\"continue\":true}\\n'; " : ""
+        let script = reply + "c='\(helper)'; [ -x \"$c\" ] || c='/Applications/Snoozy.app/Contents/Helpers/snoozy'; "
+            + "\"$c\" hook cursor \(canonical) >/dev/null 2>&1; :"
+        let quoted = "'" + script.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        hooks[event] = [["command": "/bin/sh -c \(quoted) # __snoozy_cursor_hook", "timeout": 5] as [String: Any]]
+    }
+    return try! JSONSerialization.data(withJSONObject: ["version": 1, "hooks": hooks], options: [.sortedKeys])
+}
+
+private func inspectGrokBuild(desktop: Data, grok: GrokHooks.Companion) -> AgentDiskInspectionResult {
+    let target = URL(fileURLWithPath: "/Users/me/.cursor/hooks.json")
+    return AgentDiskInspection.inspect(
+        agent: .cursor,
+        registry: .valid(try! AgentInstallRegistry(targets: [.cursor: target.path])),
+        defaultTarget: target, helperPath: helper, grok: grok
+    ) { _, _ in .regular(snapshot(target.path), desktop) }
+}
+
+@Test func anOutdatedGrokBuildConnectionIsRefreshedAtLaunchWithoutAskingForAction() {
+    let inspected = inspectGrokBuild(desktop: previousReleaseGrokBuildDesktopHooks(), grok: .none)
+    #expect(inspected.state == .repairableOwned)
+    let inspection = AgentConnectionInspection(
+        agentID: "cursor", state: inspected.state, hasRecordedTarget: true,
+        exactTargetSnapshot: inspected.snapshot, selectedTarget: inspected.target
+    )
+    let decision = AgentLaunchConnectionPolicy.decision(
+        persistedSelection: ["cursor"], legacyDisconnected: [],
+        inspections: [inspection], legacyMigratableAgentIDs: []
+    )
+    #expect(decision.preparations == [.recordedTarget(agentID: "cursor")])
+    let row = AgentLaunchOutcomeCoordinator.present(
+        inspections: [inspection], selectedAgentIDs: ["cursor"],
+        outcomes: ["cursor": .succeeded(changedVendorBytes: true)]
+    ).first { $0.agentID == "cursor" }
+    #expect(row?.state == .connected)
+    #expect(row?.details == [])
+}
+
+@Test func grokBuildNeedsGroksFileOnlyOnceGrokIsInstalled() throws {
+    let desktop = try CursorHooks.install(into: nil, cliPath: helper)
+    #expect(inspectGrokBuild(desktop: desktop, grok: .none).state == .healthyOwned)
+    #expect(inspectGrokBuild(desktop: desktop, grok: .init(grokIsPresent: true, data: nil)).state == .repairableOwned)
+    let grokFile = try GrokHooks.install(into: nil, cliPath: helper)
+    #expect(inspectGrokBuild(desktop: desktop, grok: .init(grokIsPresent: true, data: grokFile)).state == .healthyOwned)
+    let outdated = try GrokHooks.install(into: nil, cliPath: "/old/snoozy")
+    #expect(inspectGrokBuild(desktop: desktop, grok: .init(grokIsPresent: true, data: outdated)).state == .repairableOwned)
+    let foreign = Data(#"{"hooks":{}}"#.utf8)
+    #expect(inspectGrokBuild(desktop: desktop, grok: .init(grokIsPresent: true, data: foreign)).state == .invalid)
+
+    let exact = AgentExactDiskInspection.inspect(
+        agent: .cursor, snapshot: snapshot("/Users/me/.cursor/hooks.json"), data: desktop,
+        helperPath: helper, grok: .init(grokIsPresent: true, data: nil)
+    )
+    #expect(exact.inspection == .repairableOwned)
+}

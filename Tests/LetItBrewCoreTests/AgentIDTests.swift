@@ -7,6 +7,6 @@ import Testing
     ])
     #expect(AgentID.allCases.map(\.displayName) == [
         "Claude Code", "Codex", "OpenCode", "GitHub Copilot CLI", "Pi",
-        "Cursor", "Antigravity", "Qwen Code", "Kimi Code",
+        "Grok Build", "Antigravity", "Qwen Code", "Kimi Code",
     ])
 }

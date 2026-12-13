@@ -91,7 +91,8 @@ The common lifecycle mapping is:
   only enters or renews monitoring does not bring back a session the person
   stopped watching. `StopFailure` is Idle.
 - Question tools (`AskUserQuestion` for Claude, `request_user_input` for Codex,
-  and Copilot's `ask_user` family) set **Waiting** at `PreToolUse`; the answer's
+  Copilot's `ask_user` family, grok's `ask_user_question`, and Antigravity's
+  `ask_question`) set **Waiting** at `PreToolUse`; the answer's
   `PostToolUse` sets Working again. OpenCode and Pi input requests and
   OpenCode permission requests also set Waiting. Copilot's `PermissionRequest`
   keeps the prior state unless it names the question tool, because it fires
@@ -105,10 +106,12 @@ The common lifecycle mapping is:
   approval wait holds only while its approved command runs. `PermissionRequest`
   for Claude and Codex returns no effect: both run it before another hook, auto
   mode, or Codex's auto-reviewer decides, so it does not prove a person is
-  being asked. Cursor sends no signal for a prompt on screen, so like Codex its
-  approvals stay Working, as do Antigravity's, which no event reports. Qwen's
-  `permission_prompt` sets Waiting, and holds while the approved command runs, as
-  with Claude. Kimi's
+  being asked. The Grok Build desktop app sends no signal for a prompt on
+  screen, so like Codex its approvals stay Working, as do Antigravity's, which no
+  event reports. Qwen's `permission_prompt` sets Waiting, and holds while the
+  approved command runs, as with Claude. grok's `permission_prompt` also sets
+  Waiting, but its approved command does not hold: see the paragraph on
+  `RunningApprovals` below. Kimi's
   `PermissionRequest` sets Waiting and its `PermissionResult` reports the answer.
 - `SubagentStop` and `SessionEnd` remove the addressed active record. For Claude
   and Codex, a parent `SessionEnd` also removes its children. Codex can omit a
@@ -214,7 +217,9 @@ does, and a command from an earlier approval that is still running does not
 answer a newer wait. Clicks and key presses are never read: they cannot tell an
 approval from a stray click, and a stray click must not keep a Mac awake. A
 wait whose agent process is unknown, or whose process table cannot be read,
-releases. An approved MCP tool or web fetch starts no process, so with the lid
+releases. grok's approvals are not read this way: its hooks run under its
+agent host, and it is not verified that the approved command is a child of that
+process, so an approved grok command stays Waiting until it finishes. An approved MCP tool or web fetch starts no process, so with the lid
 closed the Mac can sleep before it finishes.
 
 "Respect Low Power Mode" releases on Low Power Mode only when it is the
@@ -421,13 +426,15 @@ The adapters are deliberately narrow and user-scoped: Claude Code uses
 `$OPENCODE_CONFIG_DIR/plugins/snoozy.js`; GitHub Copilot CLI uses
 `~/.copilot/hooks/snoozy.json` or `$COPILOT_HOME/hooks/snoozy.json`;
 Pi uses `~/.pi/agent/extensions/snoozy.ts` or
-`$PI_CODING_AGENT_DIR/extensions/snoozy.ts`; Cursor uses
-`~/.cursor/hooks.json`; Antigravity owns the `snoozy` bundle in
+`$PI_CODING_AGENT_DIR/extensions/snoozy.ts`; Grok Build uses
+`~/.cursor/hooks.json` for its desktop app and owns `~/.grok/hooks/snoozy.json`
+(or `$GROK_HOME/hooks/snoozy.json`) for grok, its terminal tool; Antigravity owns the `snoozy` bundle in
 `~/.gemini/config/hooks.json`; Qwen Code uses
 `~/.qwen/settings.json`; and Kimi Code uses `~/.kimi-code/config.toml`.
 The markers are adapter-specific and fixed for Snoozy: Claude uses
-`__snoozy_hook`, and the others `__snoozy_<agent>_hook` (Codex, Copilot, Cursor,
-Antigravity, Qwen, and Kimi). Earlier versions also connected Gemini CLI with
+`__snoozy_hook`, and the others `__snoozy_<agent>_hook` (Codex, Copilot, Cursor
+for Grok Build's desktop file, Grok for grok's file, Antigravity, Qwen, and
+Kimi). Earlier versions also connected Gemini CLI with
 `__snoozy_gemini_hook` in `~/.gemini/settings.json`; Snoozy now only removes those
 entries, at launch and on uninstall. Snoozy never reads or removes Let It Brew's
 `__letitbrew_*` entries, so the two apps can be connected side by side. OpenCode and Pi own

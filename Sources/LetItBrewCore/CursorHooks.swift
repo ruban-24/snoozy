@@ -22,6 +22,7 @@ public enum CursorHooks {
         guard cliPath.hasPrefix("/") else { throw ClaudeHooks.RelativeCLIPath(cliPath) }
         let reply = event == "beforeSubmitPrompt" ? "printf '{\"continue\":true}\\n'; " : ""
         let script = reply
+            + GrokHooks.replayGuard
             + "c=\(ClaudeHooks.shellSingleQuoted(cliPath)); "
             + "[ -x \"$c\" ] || c=\(ClaudeHooks.shellSingleQuoted(ClaudeHooks.fallbackCLIPath)); "
             + "\"$c\" hook cursor \(events[event] ?? event) >/dev/null 2>&1; :"

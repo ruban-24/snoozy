@@ -101,7 +101,7 @@ extension LetItBrewAppModel: UninstallEnvironment {
     }
 
     func removeCursorHooks() async -> Result<Void, UninstallFailure> {
-        await removeHooks(agentID: "cursor", agentName: "Cursor", step: .removeCursorHooks)
+        await removeHooks(agentID: "cursor", agentName: "Grok Build", step: .removeCursorHooks)
     }
 
     func removeAntigravityHooks() async -> Result<Void, UninstallFailure> {

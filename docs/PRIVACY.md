@@ -123,7 +123,8 @@ alerts are working."
 | `~/.codex/hooks.json` | Default Codex hook file. When `CODEX_HOME` is set, Snoozy uses `<CODEX_HOME>/hooks.json`. |
 | `~/.config/opencode/plugins/snoozy.js` | Default OpenCode plugin. When `OPENCODE_CONFIG_DIR` is set, Snoozy uses `<OPENCODE_CONFIG_DIR>/plugins/snoozy.js`. |
 | `~/.copilot/hooks/snoozy.json` | Default GitHub Copilot CLI hook file. When `COPILOT_HOME` is set, Snoozy uses `<COPILOT_HOME>/hooks/snoozy.json`. |
-| `~/.cursor/hooks.json` | Cursor user hooks. Only Snoozy-owned entries are changed. |
+| `~/.cursor/hooks.json` | Grok Build desktop app user hooks. Only Snoozy-owned entries are changed. |
+| `~/.grok/hooks/snoozy.json` | Grok Build's grok hook file, written only while grok's folder exists. When `GROK_HOME` is set, Snoozy uses `<GROK_HOME>/hooks/snoozy.json`. |
 | `~/.gemini/config/hooks.json` | Antigravity hooks. Only the `snoozy` bundle is changed. |
 | `~/.gemini/settings.json` | Gemini CLI user settings, from earlier versions that connected Gemini CLI. Snoozy only removes the hook entries it added there, at launch and on uninstall. When `GEMINI_CLI_HOME` is set, Snoozy uses `<GEMINI_CLI_HOME>/.gemini/settings.json`. |
 | `~/.qwen/settings.json` | Qwen Code user settings. Only Snoozy-owned hook entries are changed. When `QWEN_HOME` is set, Snoozy uses `<QWEN_HOME>/settings.json`. |

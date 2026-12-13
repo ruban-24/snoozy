@@ -219,6 +219,40 @@ private func payload(_ json: String) throws -> HookPayload {
     #expect(try send("PreInvocation")?.state == .working)
 }
 
+// agy 1.5.30, 2026-12-13, run by hand: a shell command the person approved, then a
+// question. Only `PreToolUse` and `PostToolUse` frame each wait.
+@Test func antigravityQuestionWaitsUntilAnsweredButAnApprovalLooksLikeWork() throws {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("letitbrew-agy-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let storage = SessionStorage(directory: directory)
+    var clock: TimeInterval = 1_000
+    let id = try #require(HookRecordID(agent: .antigravity, parentID: "6fc3")?.encoded)
+    func send(_ event: String, _ extra: String = "", after seconds: TimeInterval = 1) throws -> SessionRecord? {
+        clock += seconds
+        let json = #"{"conversationId":"6fc3","rootConversationId":"6fc3","cwd":"/work""# + extra + "}"
+        try HookSessionUpdater.apply(
+            event: event, payload: payload(json), agent: .antigravity, agentPID: nil,
+            observedAt: Date(timeIntervalSince1970: clock), storage: storage
+        )
+        return storage.load(id: id)
+    }
+    let command = #","toolCall":{"name":"run_command","args":{"CommandLine":"echo hello > c.txt"}}"#
+    #expect(try send("PreInvocation")?.state == .working)
+    #expect(try send("PreToolUse", command)?.state == .working)
+    #expect(try send("PostToolUse", command, after: 10)?.state == .working)
+    #expect(try send("Stop", #","fullyIdle":true,"continuationActive":false"#)?.state == .idle)
+
+    let question = #","toolCall":{"name":"ask_question","args":{"questions":[{"question":"Colour?"}]}}"#
+    #expect(try send("PreInvocation")?.state == .working)
+    let asked = try send("PreToolUse", question)
+    #expect(asked?.state == .waiting)
+    #expect(asked?.detail == SessionWaitDetail.question)
+    #expect(try send("PostToolUse", question, after: 5)?.state == .working)
+    #expect(try send("PostInvocation")?.state == .working)
+    #expect(try send("Stop", #","fullyIdle":true,"continuationActive":false,"terminationReason":"NO_TOOL_CALL""#)?.state == .idle)
+}
+
 @Test func legacyGeminiHooksAreFoundAndRemovedWithoutTouchingTheRest() throws {
     #expect(GeminiHooks.settingsURL(home: URL(fileURLWithPath: "/Users/me"), environment: [:]).path
         == "/Users/me/.gemini/settings.json")

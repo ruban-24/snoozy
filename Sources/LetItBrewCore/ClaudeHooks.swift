@@ -33,6 +33,7 @@ public enum ClaudeHooks {
         guard cliPath.hasPrefix("/") else { throw RelativeCLIPath(cliPath) }
         return "[ -n \"$CURSOR_VERSION\" ] && [ -n \"$CURSOR_PROJECT_DIR\" ] "
             + "&& /usr/bin/grep -qs \(CursorHooks.marker) \"$HOME/.cursor/hooks.json\" && exit 0; "
+            + GrokHooks.replayGuard
             + "c=\(shellSingleQuoted(cliPath)); [ -x \"$c\" ] || c=\(shellSingleQuoted(fallbackCLIPath)); "
             + "\"$c\" hook claude \(event) >/dev/null 2>&1; \(HookFile.ownershipComment(marker: marker))"
     }

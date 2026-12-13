@@ -543,7 +543,7 @@ struct WelcomeFlowView: View {
         })
         let detected = WelcomeAgents.detected(
             targets: targets,
-            otherEvidence: WelcomeAgents.otherEvidence(home: home),
+            otherEvidence: WelcomeAgents.otherEvidence(home: home, environment: environment),
             directoryExists: { url in
                 var isDirectory: ObjCBool = false
                 return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)

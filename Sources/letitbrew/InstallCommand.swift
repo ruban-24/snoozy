@@ -135,6 +135,41 @@ private func validate(agent: AgentID, data: Data?, cli: String) throws -> HookIn
     return report(agent: agent, data: data, cli: cli)
 }
 
+/// Grok Build's `grok` reads its own hooks folder, so Snoozy keeps `snoozy.json` there
+/// beside the desktop app's file, which stays the recorded target.
+private func grokTarget(_ filesystem: CommandFilesystem) throws -> ExactFileTarget {
+    try filesystem.target(at: GrokHooks.hooksURL(home: filesystem.homeURL, environment: filesystem.adapterEnvironment), resolvingParentSymlinks: true)
+}
+
+private func grokIsPresent(_ filesystem: CommandFilesystem) -> Bool {
+    var isDirectory: ObjCBool = false
+    let home = GrokHooks.homeURL(home: filesystem.homeURL, environment: filesystem.adapterEnvironment)
+    return FileManager.default.fileExists(atPath: home.path, isDirectory: &isDirectory) && isDirectory.boolValue
+}
+
+/// The health the app sees: for Grok Build, both files.
+private func connectionReport(agent: AgentID, data: Data?, cli: String, filesystem: CommandFilesystem) throws -> HookInstallReport {
+    guard agent == .cursor else { return try validate(agent: agent, data: data, cli: cli) }
+    let companion = GrokHooks.Companion(grokIsPresent: grokIsPresent(filesystem), data: try grokTarget(filesystem).capture().data)
+    return try GrokHooks.connectionReport(desktop: data, grok: companion, cliPath: cli)
+}
+
+/// Writes Snoozy's grok hooks file while grok is installed, and refreshes one already there.
+private func installGrokHooks(cli: String, filesystem: CommandFilesystem) throws {
+    let capture = try grokTarget(filesystem).capture()
+    guard capture.data != nil || grokIsPresent(filesystem) else { return }
+    let bytes = try GrokHooks.install(into: capture.data, cliPath: cli)
+    guard bytes != capture.data else { return }
+    _ = try AtomicFile.write(bytes, replacing: capture)
+}
+
+/// Deletes Snoozy's grok hooks file. A file Snoozy did not write stays.
+private func removeGrokHooks(filesystem: CommandFilesystem) throws {
+    let observed = try grokTarget(filesystem).capture()
+    guard let existing = observed.data, GrokHooks.remove(from: existing) == nil else { return }
+    try AtomicFile.remove(observed, expectedData: existing)
+}
+
 private func failure(_ agent: AgentID, _ target: ExactFileTarget, _ error: Error, _ operation: Operation) {
     let verb = operation == .install ? "installed" : operation == .uninstall ? "removed" : "inspected"
     FileHandle.standardError.write(Data("\(agent.displayName): could not be \(verb) at \(target.displayPath); file was left unchanged (\(error)).\n".utf8))
@@ -154,6 +189,7 @@ func runInstall(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
                 loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
                 try throwTestFault("vendor-commit", filesystem: filesystem)
                 _ = try AtomicFile.write(bytes, replacing: observed)
+                if agent == .cursor { try installGrokHooks(cli: cli, filesystem: filesystem) }
                 print("\(agent.displayName): installed")
             } catch { failure(agent, target, error, .install); failures += 1 }
         }
@@ -191,6 +227,7 @@ func runUninstall(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
                 try throwTestFault("registry-clear", filesystem: filesystem)
                 registry.targets.removeValue(forKey: agent)
                 loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
+                if agent == .cursor { try removeGrokHooks(filesystem: filesystem) }
                 print("\(agent.displayName): hooks removed")
             } catch { failure(agent, target, error, .uninstall); failures += 1 }
         }
@@ -231,7 +268,7 @@ private func doctorAgent(_ agent: AgentID, registry: AgentInstallRegistry, cli: 
         let target = try selectedTarget(agent, registry: registry, connect: false, filesystem: filesystem)
         let data = try target.capture().data
         guard data != nil else { print("\(agent.displayName): not installed"); return false }
-        let state = try validate(agent: agent, data: data, cli: cli)
+        let state = try connectionReport(agent: agent, data: data, cli: cli, filesystem: filesystem)
         if state.isHealthy { print("\(agent.displayName): healthy"); return true }
         if state.isAbsent { print("\(agent.displayName): not installed"); return false }
         print("\(agent.displayName): needs repair"); return false
@@ -263,7 +300,7 @@ func runPrepareExact(agent: AgentID, input: Data) -> Int32 {
         let capture = try target.capture()
         guard capture.snapshot == preparation.snapshot else { throw UnsafeTarget(path: target.displayPath) }
         let cli = resolvedCLIPath(); let current = capture.data
-        let currentReport = try validate(agent: agent, data: current, cli: cli)
+        let currentReport = try connectionReport(agent: agent, data: current, cli: cli, filesystem: filesystem)
         let observed: ExactTargetExpectedState = current == nil ? .absent : currentReport.isHealthy ? .healthyOwned : currentReport.isAbsent ? .absent : .repairableOwned
         guard observed == preparation.expectedState else { throw UnsafeTarget(path: target.displayPath) }
         if observed == .healthyOwned { registry.targets[agent] = target.displayPath; _ = try saveRegistry(registry, basedOn: loadedRegistry.capture); return 0 }
@@ -271,6 +308,7 @@ func runPrepareExact(agent: AgentID, input: Data) -> Int32 {
         registry.targets[agent] = capture.target.displayPath
         loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
         _ = try AtomicFile.write(bytes, replacing: capture)
+        if agent == .cursor { try installGrokHooks(cli: cli, filesystem: filesystem) }
         return 0
     } catch { FileHandle.standardError.write(Data("prepare-exact refused: \(error)\n".utf8)); return 1 }
 }

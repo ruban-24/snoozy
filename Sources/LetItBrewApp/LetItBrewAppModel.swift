@@ -1543,12 +1543,14 @@ final class LetItBrewAppModel: ObservableObject {
         }
         let registryURL = home.appendingPathComponent("Library/Application Support/Snoozy/agent-hook-targets.json")
         let registry = AgentLiveDiskReader.readRegistry(at: registryURL)
+        let grok = AgentLiveDiskReader.grokCompanion(home: home, environment: environment)
         let inspections = AgentID.allCases.map { agent -> AgentConnectionInspection in
             let inspected = AgentLiveDiskReader.inspect(
                 agent: agent,
                 registry: registry,
                 defaultTarget: configuredTarget(agent: agent, home: home, environment: environment),
-                helperPath: helperPath
+                helperPath: helperPath,
+                grok: grok
             )
             return AgentConnectionInspection(
                 agentID: agent.rawValue,
@@ -1701,7 +1703,7 @@ final class LetItBrewAppModel: ObservableObject {
     }
 
     private nonisolated static func exactDiskObservation(
-        agent: AgentID, target: URL, cliPath: String
+        agent: AgentID, target: URL, cliPath: String, grok: GrokHooks.Companion
     ) -> ExactDiskObservation {
         do {
             let capture = try ExactFileCapture.capture(at: target)
@@ -1709,7 +1711,8 @@ final class LetItBrewAppModel: ObservableObject {
                 agent: agent,
                 snapshot: capture.snapshot,
                 data: capture.data,
-                helperPath: cliPath
+                helperPath: cliPath,
+                grok: grok
             )
             let disk: DiskHookInspection = switch inspected.inspection {
             case .absent:
@@ -1747,7 +1750,10 @@ final class LetItBrewAppModel: ObservableObject {
                 recordedTarget: selection.recordedTarget,
                 firstConnectResolvedTarget: selection.firstConnectResolvedTarget,
                 inspect: { target in
-                    let observation = exactDiskObservation(agent: agent, target: target, cliPath: cliPath)
+                    let observation = exactDiskObservation(
+                        agent: agent, target: target, cliPath: cliPath,
+                        grok: AgentLiveDiskReader.grokCompanion(home: home, environment: environment)
+                    )
                     latest = observation.disk
                     return observation.core
                 },
@@ -1781,7 +1787,7 @@ final class LetItBrewAppModel: ObservableObject {
         do {
             let selection = try exactTargetSelection(agent: .claude, home: home, environment: [:])
             let target = selection.recordedTarget.map(URL.init(fileURLWithPath:)) ?? selection.firstConnectResolvedTarget
-            return exactDiskObservation(agent: .claude, target: target, cliPath: cliPath).disk
+            return exactDiskObservation(agent: .claude, target: target, cliPath: cliPath, grok: .none).disk
         } catch { return .invalid(details: []) }
     }
 
@@ -1793,7 +1799,7 @@ final class LetItBrewAppModel: ObservableObject {
         do {
             let selection = try exactTargetSelection(agent: .codex, home: home, environment: environment)
             let target = selection.recordedTarget.map(URL.init(fileURLWithPath:)) ?? selection.firstConnectResolvedTarget
-            return exactDiskObservation(agent: .codex, target: target, cliPath: cliPath).disk
+            return exactDiskObservation(agent: .codex, target: target, cliPath: cliPath, grok: .none).disk
         } catch { return .invalid(details: []) }
     }
 

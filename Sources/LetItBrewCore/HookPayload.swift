@@ -31,6 +31,10 @@ public struct HookPayload: Decodable, Equatable, Sendable {
     public var errorRecoverable: Bool?
     public var isInterrupt: Bool
     public var sessionCronCount: Int?
+    /// Grok Build: the prompt a turn answers. Read, not yet used.
+    public var promptId: String?
+    /// Grok Build: true on a `Stop` that a stop hook already continued. Read, not yet used.
+    public var stopHookActive: Bool?
     /// Antigravity: the conversation a child conversation belongs to.
     public var rootConversationId: String?
     /// Antigravity: false on a `Stop` while background work still runs.
@@ -56,12 +60,20 @@ public struct HookPayload: Decodable, Equatable, Sendable {
         case source
         case trigger
         case backgroundTasks = "background_tasks"
+        case camelBackgroundTasks = "backgroundTasks"
         case hookEventName = "hook_event_name"
         case toolName = "tool_name"
+        case camelToolName = "toolName"
         case notificationType = "notification_type"
+        case camelNotificationType = "notificationType"
+        case promptID = "promptId"
+        case snakePromptID = "prompt_id"
+        case stopHookActive = "stopHookActive"
+        case snakeStopHookActive = "stop_hook_active"
         case errorRecoverable = "recoverable"
         case isInterrupt = "is_interrupt"
         case sessionCrons = "session_crons"
+        case camelSessionCrons = "sessionCrons"
     }
 
     public init(
@@ -116,15 +128,28 @@ public struct HookPayload: Decodable, Equatable, Sendable {
         backgroundTasks = try values.decodeIfPresent(
             [WireBackgroundTask].self, forKey: .backgroundTasks
         )?.map(\.summary)
+        if backgroundTasks == nil {
+            backgroundTasks = (try? values.decodeIfPresent(
+                [WireBackgroundTask].self, forKey: .camelBackgroundTasks
+            ))?.map(\.summary)
+        }
         hookEventName = try values.decodeIfPresent(String.self, forKey: .hookEventName)
         toolName = try values.decodeIfPresent(String.self, forKey: .toolName)
+            ?? (try? values.decodeIfPresent(String.self, forKey: .camelToolName))
             ?? (try? values.decodeIfPresent(WireToolCall.self, forKey: .toolCall))?.name
         notificationType = try values.decodeIfPresent(String.self, forKey: .notificationType)
+            ?? (try? values.decodeIfPresent(String.self, forKey: .camelNotificationType))
+        promptId = (try? values.decodeIfPresent(String.self, forKey: .promptID))
+            ?? (try? values.decodeIfPresent(String.self, forKey: .snakePromptID))
+        stopHookActive = (try? values.decodeIfPresent(Bool.self, forKey: .stopHookActive))
+            ?? (try? values.decodeIfPresent(Bool.self, forKey: .snakeStopHookActive))
         errorRecoverable = try values.decodeIfPresent(Bool.self, forKey: .errorRecoverable)
         isInterrupt = (try? values.decodeIfPresent(Bool.self, forKey: .isInterrupt)) ?? false
-        sessionCronCount = (try? values.decodeIfPresent(
-            [OpaqueJSONValue].self, forKey: .sessionCrons
-        ))?.map(\.count)
+        var sessionCrons = try? values.decodeIfPresent([OpaqueJSONValue].self, forKey: .sessionCrons)
+        if sessionCrons == nil {
+            sessionCrons = try? values.decodeIfPresent([OpaqueJSONValue].self, forKey: .camelSessionCrons)
+        }
+        sessionCronCount = sessionCrons?.count
         rootConversationId = try? values.decodeIfPresent(String.self, forKey: .rootConversationID)
         fullyIdle = (try? values.decodeIfPresent(Bool.self, forKey: .fullyIdle))
             ?? (try? values.decodeIfPresent(Bool.self, forKey: .snakeFullyIdle))

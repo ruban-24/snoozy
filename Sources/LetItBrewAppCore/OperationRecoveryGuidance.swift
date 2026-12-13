@@ -155,7 +155,7 @@ public enum OperationRecoveryCatalog {
         case .removeCopilotHooks:
             hookGuidance(agent: "GitHub Copilot CLI", id: "copilot", diagnostic: diagnostic)
         case .removeCursorHooks:
-            hookGuidance(agent: "Cursor", id: "cursor", diagnostic: diagnostic)
+            hookGuidance(agent: "Grok Build", id: "cursor", diagnostic: diagnostic)
         case .removeAntigravityHooks:
             hookGuidance(agent: "Antigravity", id: "antigravity", diagnostic: diagnostic)
         case .removeQwenHooks:

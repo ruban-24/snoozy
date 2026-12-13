@@ -125,3 +125,19 @@ import LetItBrewCore
         #expect(detected(["/Users/test/.gemini", "/Users/test/.gemini/config"]).isEmpty)
     }
 }
+
+@Test func grokBuildIsFoundByTheDesktopAppsFolderOrGrokHome() {
+    let home = URL(fileURLWithPath: "/Users/test")
+    func detected(_ paths: Set<String>, environment: [String: String] = [:]) -> [AgentID] {
+        WelcomeAgents.detected(
+            targets: [.cursor: CursorHooks.hooksURL(home: home)],
+            otherEvidence: WelcomeAgents.otherEvidence(home: home, environment: environment),
+            directoryExists: { paths.contains($0.path) },
+            pathExists: { paths.contains($0.path) }
+        )
+    }
+    #expect(detected(["/Users/test/.cursor"]) == [.cursor])
+    #expect(detected(["/Users/test/.grok"]) == [.cursor])
+    #expect(detected(["/opt/grok"], environment: ["GROK_HOME": "/opt/grok"]) == [.cursor])
+    #expect(detected([]).isEmpty)
+}

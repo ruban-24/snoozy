@@ -24,7 +24,7 @@ public enum AgentID: String, CaseIterable, Codable, Sendable {
         case .opencode: "OpenCode"
         case .copilot: "GitHub Copilot CLI"
         case .pi: "Pi"
-        case .cursor: "Cursor"
+        case .cursor: "Grok Build"
         case .antigravity: "Antigravity"
         case .qwen: "Qwen Code"
         case .kimi: "Kimi Code"

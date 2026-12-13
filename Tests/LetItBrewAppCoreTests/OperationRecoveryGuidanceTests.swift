@@ -82,6 +82,9 @@ import Testing
     let antigravity = OperationRecoveryCatalog.uninstall(step: .removeAntigravityHooks, diagnostic: "detail")
     #expect(antigravity.steps.map(\.text).contains("In Settings → Agents, disconnect Antigravity."))
 
+    let grokBuild = OperationRecoveryCatalog.uninstall(step: .removeCursorHooks, diagnostic: "detail")
+    #expect(grokBuild.steps.map(\.text).contains("In Settings → Agents, disconnect Grok Build."))
+
     let gemini = OperationRecoveryCatalog.uninstall(step: .removeLegacyGeminiHooks, diagnostic: "detail")
     #expect(gemini.title == "Could not remove the old Gemini CLI hook")
     #expect(gemini.steps.map(\.text).contains("Open ~/.gemini/settings.json in a text editor."))

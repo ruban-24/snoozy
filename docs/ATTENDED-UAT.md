@@ -960,7 +960,7 @@ rename and the v2.0.0 release:
 4. **Repository description.** Set it by hand (`gh repo edit` or the About
    cog). Proposed text: "Close your MacBook. Your agents keep working. Snoozy
    is a free, open-source macOS menu-bar robot pet that keeps your Mac awake
-   while Claude Code, Codex, Cursor and 6 more agents work, and lets it sleep
+   while Claude Code, Codex, Grok Build and 6 more agents work, and lets it sleep
    the moment they're done." Check the GitHub link preview shows it.
 5. **Hero picture.** The README lost its Let It Brew menu screenshot. Add a
    new one of Snoozy's menu (or the notch) once release ticket #73 takes the
@@ -1013,14 +1013,58 @@ cannot run `agy` or the app. With the signed app and agy installed:
    command, and end its turn. The session stays Working (background agent)
    until agy's last `Stop`, then goes Idle. A helper's own conversation never
    adds a second row.
-5. **Approval and question waits.** Make agy ask before running a command, and
-   ask it to ask you a question. Each prompt keeps the session Working and the
-   Mac awake: Snoozy does not map Antigravity waits yet. Record which hooks fire
-   while each prompt waits, with a logging hook, for the follow-up that adds
-   Waiting.
+5. **Approval and question waits.** Make agy ask before running a command:
+   while the prompt shows and while the command runs, the session stays Working
+   and the Mac awake, because agy sends nothing for the prompt. Then ask agy to
+   use its question tool: the session is Waiting (question) until you answer,
+   then Working, then Idle when the turn ends.
 6. **Disconnect and uninstall.** Disconnect Antigravity: only the `snoozy`
    bundle is removed, and the file is deleted if nothing else was in it. A full
    uninstall removes the bundle and any Gemini CLI hooks left from step 1.
+
+### Grok Build replaces Cursor
+
+`swift test`, `scripts/test-agent-hook-contracts.sh` and
+`scripts/test-agent-hook-replay.py` prove both files' shapes, that the grok file
+is written only while `~/.grok` exists, refused when Snoozy did not write it,
+refreshed when outdated, and deleted on disconnect; the grok TUI run, waits, and
+quit from grok 2.0.21 and agy 1.5.30 (recorded on 2026-12-13); the camelCase
+payloads; and that Claude's and the desktop app's commands stand down for grok
+only while Snoozy's grok file is installed. They cannot run grok, the Grok Build
+app, or the signed app. With the signed app:
+
+1. **Cursor upgrade.** On a Mac where an earlier Snoozy connected Cursor, install
+   this build and open Snoozy. Settings → Agents shows Grok Build, Connected, not
+   Action needed, and `~/.cursor/hooks.json` holds the new commands (they contain
+   `GROK_HOOK_EVENT`). A Cursor session from before the upgrade shows as Grok
+   Build.
+2. **grok found and connected.** With grok installed (`~/.grok` exists), the
+   Welcome flow shows Grok Build as found. Connect it, or open Snoozy with it
+   already connected. `~/.grok/hooks/snoozy.json` exists with 9 events, and grok
+   starts and runs a prompt with no hook warning or output. On a Mac without `~/.grok`,
+   connecting creates no `~/.grok` folder.
+3. **One row per grok session.** With Claude Code also connected, run one grok
+   prompt. The menu shows one Grok Build row and no Claude Code row. Temporarily
+   move `~/.grok/hooks/snoozy.json` away and run another prompt: now only a
+   Claude Code row appears. Refresh in Settings → Agents to put the file back.
+4. **A turn and quit.** Ask grok to read a file and reply. The row is Working
+   during the turn and Idle after it. Quit grok: the row goes away and does not
+   come back as Idle.
+5. **Approval wait.** Start grok with `--permission-mode default` and ask it to
+   run a shell command. While the approval prompt shows, the row is Waiting
+   (approval) and the Mac may sleep. Approve it: the row is Working once the
+   command finishes. With a command that runs for a minute, check the row stays
+   Waiting until it finishes; grok approvals do not hold the Mac while the
+   approved command runs.
+6. **Question wait.** Ask grok to ask you a multiple-choice question with its
+   question tool. The row is Waiting (question) until you answer, then Working.
+7. **Desktop app.** In the Grok Build app, send one prompt and let it finish. The
+   row goes Working, then Idle. An approval prompt in the app keeps it Working
+   and the Mac awake.
+8. **Disconnect.** Disconnect Grok Build. Snoozy's entries leave
+   `~/.cursor/hooks.json`, other entries stay, and `~/.grok/hooks/snoozy.json` is
+   deleted. A grok prompt now shows as Claude Code again, while Claude Code is
+   connected.
 
 ## v1.0.1 release scope
 
