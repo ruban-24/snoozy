@@ -24,10 +24,10 @@ xcodebuild -project LetItBrew.xcodeproj -scheme LetItBrew -configuration Debug \
   -allowProvisioningUpdates build
 ```
 
-Keep DerivedData outside this repository. The workspace is stored in a
-file-provider-managed folder, whose Finder metadata makes `codesign` reject a
-bundle built inside it. The generated Xcode project is ignored; `project.yml`
-is the source of truth.
+Keep DerivedData outside this repository. If your checkout is in a
+file-provider folder, such as iCloud Drive, its Finder metadata makes
+`codesign` reject a bundle built inside it. The generated Xcode project is
+ignored; `project.yml` is the source of truth.
 
 ## Direct-distribution release workflow
 
@@ -171,9 +171,13 @@ history.
 The Debug app contains a signed daemon and development-only launchd plist, but
 does not call `SMAppService` during an ordinary launch. Registration is an
 explicit test operation and refuses to run until the signed app is a direct
-child of `/Applications`:
+child of `/Applications`. The Debug build is also named `Snoozy.app`, so copy it
+to `/Applications/Snoozy Dev.app` to keep it apart from a production
+`/Applications/Snoozy.app`:
 
 ```sh
+ditto /private/tmp/snoozy-xcode-derived/Build/Products/Debug/Snoozy.app \
+  '/Applications/Snoozy Dev.app'
 '/Applications/Snoozy Dev.app/Contents/MacOS/Snoozy' --register-daemon
 ```
 

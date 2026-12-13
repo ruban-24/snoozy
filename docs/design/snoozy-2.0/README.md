@@ -1,8 +1,7 @@
 # Snoozy 2.0 design references
 
 The approved designs for the Snoozy rebrand. When a change says "match the
-mockups", it means these files. The hosted mockup page is private, so this copy
-is the reference.
+mockups", it means these files.
 
 ## Masters
 
