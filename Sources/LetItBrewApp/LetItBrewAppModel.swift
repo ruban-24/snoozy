@@ -774,7 +774,7 @@ final class LetItBrewAppModel: ObservableObject {
     }
 
     var updateBlocksOtherActions: Bool {
-        if updateInProgress || updateCompletionReport != nil { return true }
+        if updateInProgress { return true }
         return switch updateState {
         case .available, .readyToQuit:
             true
