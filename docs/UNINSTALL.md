@@ -25,7 +25,7 @@ no owner, and your Mac may keep a modified sleep setting.
    `~/.gemini/settings.json`.
    Turning a switch off removes only the entries, plugin, or extension that
    Snoozy owns. It preserves all other agent configuration.
-2. In **Settings → General**, turn off Launch at Login.
+2. In **Settings → General**, turn off **Launch Snoozy at login**.
 3. In **Settings → Closed Lid**, turn off **Keep agents working when the lid is
    closed**.
 4. Quit Snoozy.
