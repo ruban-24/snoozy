@@ -27,7 +27,7 @@ public struct NotchClosedLidStatus: Equatable, Sendable {
                 : NotchClosedLidStatus(text: "Closed lid not set up", tone: .setup)
         }
         return recoveryState == .ready
-            ? NotchClosedLidStatus(text: "Closed lid ready", tone: .ready)
+            ? NotchClosedLidStatus(text: "Safe to close the lid", tone: .ready)
             : NotchClosedLidStatus(text: "Checking closed lid…", tone: .off)
     }
 }

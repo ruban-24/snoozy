@@ -4,7 +4,7 @@ import LetItBrewAppCore
 import LetItBrewCore
 
 @Test(arguments: [
-    (true, DaemonRecoveryState.ready, false, "Closed lid ready", NotchClosedLidStatus.Tone.ready),
+    (true, DaemonRecoveryState.ready, false, "Safe to close the lid", NotchClosedLidStatus.Tone.ready),
     (true, .approvalRequired(message: "Allow"), false, "Closed lid not set up", .setup),
     (true, .retryableFailure(.explicitSetupRequired(message: "Choose Set Up.")), false, "Closed lid not set up", .setup),
     (true, .retryableFailure(.serviceStartFailed(message: "Launch failed")), false, "Closed lid needs attention", .attention),
