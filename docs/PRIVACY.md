@@ -32,11 +32,12 @@ outputs, other tool details, or final assistant text. Only `tool_name` is reduce
 to the semantic activity token. Question text and approval details are never
 read; a Waiting record says only whether it waits for an answer or an approval.
 
-To tell whether a Claude, Copilot, or Qwen prompt you approved is
-running, the app reads which processes that agent started, with each one's
-process group and start time, from the macOS process table. It reads no
-command lines, keys, clicks, or positions, needs no permission, and stores
-nothing. It does this only while such a prompt is waiting.
+To tell whether a Claude, Copilot, Qwen, or grok (Grok Build's terminal tool)
+prompt you approved is running, the app reads which processes that agent
+started, with each one's process group and start time, from the macOS process
+table. It reads no command lines, keys, clicks, or positions, needs no
+permission, and stores nothing. It does this only while such a prompt is
+waiting.
 
 GitHub Copilot CLI records Esc in its session log but sends no hook for it. While
 a Copilot turn is active, the app therefore reads the last 256 KB of that
@@ -49,9 +50,10 @@ alerts send once you set them up. See [Alerts](#alerts).
 
 Snoozy checks GitHub for published release metadata about 30 seconds after
 launch, no more than once every 24 hours. A manual check can also be started
-from About. These requests include the app version in the HTTP User-Agent but
-no agent names, project paths, prompts, code, repository contents, or session
-records. Downloads begin only after you confirm an available update.
+from **Settings → General → Check for Updates…**. These requests include the
+app version in the HTTP User-Agent but no agent names, project paths, prompts,
+code, repository contents, or session records. Downloads begin only after you
+confirm an available update.
 
 ## Alerts
 
@@ -59,17 +61,17 @@ Alerts are off by default. Desktop alerts are macOS notifications shown on this
 Mac and send nothing over the network.
 
 Phone alerts make the only outbound request besides the update check. Nothing
-is sent until you choose Set Up under **Settings → Alerts → On your phone** and
-press Send Test. Set Up generates a private random topic on the Mac, three
-words from the BIP39 English word list and four digits (about 46 bits), and
-draws its Android QR code (an `ntfy://` link) locally. A topic you already
-have is kept until you choose New Topic in Advanced, which makes a fresh one
-on the Mac the same way; alerts then pause until you press Send Test again.
-Requests go only to the server you chose, `https://ntfy.sh` by
+is sent until you choose Set Up… next to **Phone alerts** in
+**Settings → Alerts** and press Send test. Set Up generates a private random
+topic on the Mac, three words from the BIP39 English word list and four digits
+(about 46 bits), and draws its Android QR code (an `ntfy://` link) locally. A
+topic you already have is kept until you choose New Topic… in Advanced, which
+makes a fresh one on the Mac the same way; alerts then pause until you press
+Send test again. Requests go only to the server you chose, `https://ntfy.sh` by
 default, and only over HTTPS. On a public server such as ntfy.sh, anyone who
 knows the topic can read its alerts, so keep the topic private.
 
-Each alert, and each Send Test, is one HTTPS `POST` to the server root with a
+Each alert, and each test, is one HTTPS `POST` to the server root with a
 JSON body:
 
 ```http
@@ -77,7 +79,7 @@ POST https://ntfy.sh/
 Content-Type: application/json
 
 {
-  "topic": "maple-otter-quiet-4821",
+  "topic": "maple-river-stone-4821",
   "title": "Claude Code needs you",
   "message": "snoozy · Waiting for your approval"
 }
@@ -104,20 +106,24 @@ The title and message are the alert's text and nothing else. They can contain:
 With Hide project names on, the folder name is left out and a held command is
 called "A held command". Alerts never include prompts, questions, responses,
 reasoning, tool names, tool inputs or outputs, file contents, or a held
-command's arguments. The Send Test message is "Snoozy test" and "Phone
+command's arguments. The test message is "Snoozy test" and "Phone
 alerts are working."
 
 ## Local storage and agent configuration
 
 | Location | Contents |
 |---|---|
-| `~/Library/Application Support/Snoozy/sessions/` | Records for observed local sessions. An ended session leaves only its ID and end time. The app deletes both a day after the session's last event. |
+| `~/Library/Application Support/Snoozy/sessions/` | Records for observed local sessions, each with a lock file. An ended session leaves only its ID and end time. While it runs, the app deletes records, ended sessions and their lock files a day after the session's last event. It checks at launch and every hour. |
 | `~/Library/Application Support/Snoozy/holds/` | One record per running `snoozy hold`: the process ID, the command line (shortened) or the PID it waits for, and its start time. Removed when that `snoozy hold` ends. |
 | `~/Library/Application Support/Snoozy/hold-results/` | One record per finished `snoozy hold -- <command>`: its hold record, when it ended, and its exit status, used for the finished alert. Removed once the app has read it, or at the next launch if the app was not running. |
 | `~/Library/Application Support/Snoozy/manual-session.json` | The running manual keep-awake session: when it started, its deadline, and the boot it belongs to. Removed when it ends. |
 | `~/Library/Application Support/Snoozy/` | Connection registry. |
 | `/Library/Application Support/Snoozy/` | Closed-lid service recovery state for the system-wide sleep setting, and the per-source energy mode recorded before closed-lid Low Power Mode. |
-| macOS user defaults | Pause, battery threshold, connected-power-only, Low Power Mode, closed-lid Low Power Mode, display-sleep, closed-lid, Launch at Login, and menu-bar icon preferences. |
+| `~/Library/Caches/com.ruban24.snoozy/Updates/` | One folder per update: the downloaded DMG and checksum, the app staged from it, a log, and the result. Removed after a successful update, or when you dismiss a failed update's report. |
+| `/Applications/.snoozy-upgrade.*` | A copy of the previous or the new app, kept only when an update could not finish replacing the app, so you can recover it. |
+| `/usr/local/bin/snoozy` | A link to the `snoozy` command, only if you install it from **Settings → General**. |
+| macOS notification settings | Whether Snoozy may show desktop alerts, once you allow them. macOS stores this choice. |
+| macOS user defaults | Pause (`snoozyPaused`), closed-lid (`keepWorkingWithLidClosed`), the power rules (`batteryFloor`, `onlyWhileConnectedToPower`, `respectLowPowerMode`, `useLowPowerModeWithLidClosed`, `allowDisplaysToSleep`), Launch at Login (`launchAtLogin`, `launchAtLoginOnboardingDismissed`), the look and where Snoozy sits (`snoozyLook`, `snoozyHome`), the connected agents (`connectedAgentIDsV2`), the sessions you chose to stop tracking, by agent and session ID (`sessionTrackingSuppressionsV1`), Welcome progress (`welcomeFlowDone`, `welcomeFlowStep`), the last update check and any newer release it found (`automaticUpdateSnapshotV1`), and the closed-lid service build that last answered and that Snoozy last restarted on its own (`daemonRecoveryLastHealthyIdentityV1`, `daemonRecoveryAutomaticAttemptIdentityV1`). |
 | macOS user defaults (alerts) | Alert switches (`desktopAlerts`, `needsYouAlerts`, `finishedAlerts`, `stoppedForPowerAlerts`, `wifiDroppedAlerts`, `hideProjectNamesInAlerts`), the dismissed menu tip (`alertsTipDismissed`), and the phone alert setup: on or off (`phoneAlertsOn`), `alwaysSendToPhone`, the ntfy topic (`ntfyTopic`) and server (`ntfyServer`), and when a test was last sent (`ntfyTestSentAt`, `ntfyTestSent`). |
 | Login Keychain item "Snoozy ntfy access token" (service `com.ruban24.snoozy.ntfy`) | The ntfy access token, only if you set one in Advanced. |
 | `~/Library/Application Support/Snoozy/agent-hook-targets.json` | The exact user-scoped configuration targets that Snoozy owns. |
@@ -125,6 +131,7 @@ alerts are working."
 | `~/.codex/hooks.json` | Default Codex hook file. When `CODEX_HOME` is set, Snoozy uses `<CODEX_HOME>/hooks.json`. |
 | `~/.config/opencode/plugins/snoozy.js` | Default OpenCode plugin. When `OPENCODE_CONFIG_DIR` is set, Snoozy uses `<OPENCODE_CONFIG_DIR>/plugins/snoozy.js`. |
 | `~/.copilot/hooks/snoozy.json` | Default GitHub Copilot CLI hook file. When `COPILOT_HOME` is set, Snoozy uses `<COPILOT_HOME>/hooks/snoozy.json`. |
+| `~/.pi/agent/extensions/snoozy.ts` | Default Pi extension, owned whole by Snoozy. When `PI_CODING_AGENT_DIR` is set, Snoozy uses `<PI_CODING_AGENT_DIR>/extensions/snoozy.ts`. |
 | `~/.cursor/hooks.json` | Grok Build desktop app user hooks. Only Snoozy-owned entries are changed. |
 | `~/.grok/hooks/snoozy.json` | Grok Build's grok hook file, owned whole by Snoozy. Written when you connect Grok Build, and kept current while grok's folder exists. When `GROK_HOME` is set, Snoozy uses `<GROK_HOME>/hooks/snoozy.json`. |
 | `~/.gemini/config/hooks.json` | Antigravity hooks. Only the `snoozy` bundle is changed. |
@@ -146,9 +153,15 @@ scopes are not changed.
 
 ## Removing local data
 
-The supported uninstall action under **Settings → About** disconnects Let It
-Brew's agent integrations, removes its settings and session records, unregisters
+The supported uninstall action under **Settings → About** disconnects Snoozy's
+agent integrations, removes its settings and session records, unregisters
 the closed-lid service, and moves the app to the Trash. It also deletes the
 ntfy access token from the Keychain. If the app will not launch, follow
 [Uninstalling by hand](UNINSTALL.md) in the documented order, then delete the
 "Snoozy ntfy access token" item in Keychain Access if you set one.
+
+Uninstall does not remove the update folder in `~/Library/Caches`, a copy left
+in `/Applications/.snoozy-upgrade.*`, the `/usr/local/bin/snoozy` link, or the
+closed-lid service's folder in `/Library/Application Support`. See
+[What uninstall leaves behind](UNINSTALL.md#what-uninstall-leaves-behind) to
+remove them by hand.
