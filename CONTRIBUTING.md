@@ -82,7 +82,9 @@ scripts/tests/direct-distribution-tests.sh
 scripts/tests/homebrew-tap-update-tests.sh
 ```
 
-These are what CI runs, and they're what a PR needs to pass.
+These are what CI runs in its `tests` check, and they're what a PR needs to
+pass. The Claude review check runs only for branches in this repository, so a
+pull request from a fork skips it.
 
 Know what they don't cover: `Sources/LetItBrewApp/` is not a SwiftPM target, so
 `swift test` never executes the live update, uninstall, or SwiftUI paths. If your
