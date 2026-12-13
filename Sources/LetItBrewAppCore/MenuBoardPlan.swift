@@ -260,8 +260,6 @@ public struct MenuBoardPlan: Equatable, Sendable {
         rows.compactMap { if case .folder(let folder) = $0.content { folder } else { nil } }
     }
 
-    /// True once a session or hold this board shows has gone, so an open
-    /// board can be rebuilt to close the space it leaves.
     public func hasRemovedItems(in contents: MenuBoardContents) -> Bool {
         sessionIDs.contains { contents.session($0) == nil }
             || rows.contains { if case .hold(let id) = $0.content { contents.hold(id) == nil } else { false } }

@@ -45,7 +45,6 @@ private struct Sandbox {
                 String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
     }
 
-    /// Installs Snoozy's grok hooks file where grok looks for it.
     func installGrokFile(grokHome: URL? = nil) throws {
         let folder = (grokHome ?? directory.appendingPathComponent(".grok", isDirectory: true))
             .appendingPathComponent("hooks", isDirectory: true)
@@ -100,7 +99,6 @@ private struct Sandbox {
             try GrokHooks.install(into: Data(unreadable.utf8), cliPath: cli)
         }
     }
-    // A file Snoozy wrote but that was cut short is still Snoozy's, so it is rewritten.
     let cutShort = installed.prefix(installed.count / 2)
     #expect(GrokHooks.report(for: cutShort, cliPath: cli).stale == [GrokHooks.reportKey])
     #expect(try GrokHooks.install(into: cutShort, cliPath: cli) == installed)
@@ -134,7 +132,6 @@ private struct Sandbox {
 }
 
 @Test func grokBuildCommandsFromThePreviousReleaseAreRepairedNotRefused() throws {
-    // ~/.cursor/hooks.json as the previous release wrote it, before the Grok replay guard.
     let script = #"c='/opt/snoozy'; [ -x "$c" ] || c='/Applications/Snoozy.app/Contents/Helpers/snoozy'; "$c" hook cursor Stop >/dev/null 2>&1; :"#
     let previous = try JSONSerialization.data(withJSONObject: ["version": 1, "hooks": ["stop": [
         ["command": "mine"],
@@ -210,8 +207,6 @@ private struct Sandbox {
     #expect(sandbox.calls.count == 2)
 }
 
-// Payloads as grok 2.0.21 sent them on 2026-12-13, trimmed. Grok sends camelCase keys
-// and, for most of them, snake_case copies; these keep only the camelCase ones.
 private func payload(_ json: String) throws -> HookPayload {
     try JSONDecoder().decode(HookPayload.self, from: Data(json.utf8))
 }
@@ -306,8 +301,6 @@ private final class GrokReplay {
     #expect(replay.record?.state == .working)
 }
 
-// grok 2.0.21 in default permission mode, 2026-12-13, run by hand. In auto and
-// bypassPermissions modes the same command sent no Notification.
 @Test func grokWaitsWhileAPromptIsShowingAndWorksOnceAnswered() throws {
     let replay = GrokReplay()
     try replay.send("UserPromptSubmit")

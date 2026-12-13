@@ -34,9 +34,6 @@ public enum CodexHooks {
         return base.appendingPathComponent("hooks.json")
     }
 
-    /// Codex runs its memory agent in `$CODEX_HOME/memories`. It sends that agent
-    /// the user's tool hooks but never its Stop, so a session made from them
-    /// would stay Working for as long as the Codex process that hosts it runs.
     public static func isMemoryWork(
         cwd: String?,
         home: URL = FileManager.default.homeDirectoryForCurrentUser,

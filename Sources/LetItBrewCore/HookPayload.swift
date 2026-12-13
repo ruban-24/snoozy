@@ -31,15 +31,10 @@ public struct HookPayload: Decodable, Equatable, Sendable {
     public var errorRecoverable: Bool?
     public var isInterrupt: Bool
     public var sessionCronCount: Int?
-    /// Grok Build: the prompt a turn answers. Read, not yet used.
     public var promptId: String?
-    /// Grok Build: true on a `Stop` that a stop hook already continued. Read, not yet used.
     public var stopHookActive: Bool?
-    /// Antigravity: the conversation a child conversation belongs to.
     public var rootConversationId: String?
-    /// Antigravity: false on a `Stop` while background work still runs.
     public var fullyIdle: Bool?
-    /// Antigravity: true on a `Stop` that the run continues after.
     public var continuationActive: Bool?
 
     private enum CodingKeys: String, CodingKey {

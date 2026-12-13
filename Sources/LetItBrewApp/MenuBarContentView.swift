@@ -857,8 +857,6 @@ struct MenuBarContentView: View {
         )
     }
 
-    /// The notch footer already shows the closed-lid status and its Set up link,
-    /// so the notch drops a closed-lid notice that would only repeat it.
     private var visibleSetupAttention: MenuSetupAttentionPresentation? {
         guard let attention = setupAttention else { return nil }
         if isNotch, attention.opensClosedLid, closedLidStatus.flatMap({ closedLidActionTitle($0.tone) }) != nil { return nil }

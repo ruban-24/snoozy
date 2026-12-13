@@ -509,7 +509,6 @@ struct WaitingSessionRow: View {
         RoundedRectangle(cornerRadius: isNotch ? 8 : 6, style: .continuous)
     }
 
-    /// An open board keeps its rows, so a wait that has just been answered shows its working time instead.
     private var pillText: String {
         guard session.isWaiting else { return session.activeTimeText }
         return [session.state.needsYouLabel, session.waitingTime?.text].compactMap { $0 }.joined(separator: " · ")

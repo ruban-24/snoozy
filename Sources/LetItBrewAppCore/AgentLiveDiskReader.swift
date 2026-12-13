@@ -25,8 +25,6 @@ public enum AgentLiveDiskReader {
         return configured.resolvingSymlinksInPath().standardizedFileURL
     }
 
-    /// Grok's side of a Grok Build connection: whether grok is installed, and
-    /// Snoozy's hooks file in its folder, if any.
     public static func grokCompanion(home: URL, environment: [String: String]) -> GrokHooks.Companion {
         var isDirectory: ObjCBool = false
         let grokHome = GrokHooks.homeURL(home: home, environment: environment)

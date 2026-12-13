@@ -135,8 +135,6 @@ private func validate(agent: AgentID, data: Data?, cli: String) throws -> HookIn
     return report(agent: agent, data: data, cli: cli)
 }
 
-/// Grok Build's `grok` reads its own hooks folder, so Snoozy keeps `snoozy.json` there
-/// beside the desktop app's file, which stays the recorded target.
 private func grokTarget(_ filesystem: CommandFilesystem) throws -> ExactFileTarget {
     try filesystem.target(at: GrokHooks.hooksURL(home: filesystem.homeURL, environment: filesystem.adapterEnvironment), resolvingParentSymlinks: true)
 }
@@ -147,16 +145,12 @@ private func grokIsPresent(_ filesystem: CommandFilesystem) -> Bool {
     return FileManager.default.fileExists(atPath: home.path, isDirectory: &isDirectory) && isDirectory.boolValue
 }
 
-/// The health the app sees: for Grok Build, both files.
 private func connectionReport(agent: AgentID, data: Data?, cli: String, filesystem: CommandFilesystem) throws -> HookInstallReport {
     guard agent == .cursor else { return try validate(agent: agent, data: data, cli: cli) }
     let companion = GrokHooks.Companion(grokIsPresent: grokIsPresent(filesystem), data: try grokTarget(filesystem).capture().data)
     return try GrokHooks.connectionReport(desktop: data, grok: companion, cliPath: cli)
 }
 
-/// Writes Snoozy's grok hooks file when Grok Build is being connected (the desktop file
-/// held none of Snoozy's entries before) or grok is installed, and refreshes one already
-/// there. A launch or refresh for someone without grok never creates `~/.grok`.
 private func installGrokHooks(cli: String, filesystem: CommandFilesystem, desktopBefore: Data?) throws {
     let capture = try grokTarget(filesystem).capture()
     let connecting = CursorHooks.report(for: desktopBefore, cliPath: cli).isAbsent
@@ -166,7 +160,6 @@ private func installGrokHooks(cli: String, filesystem: CommandFilesystem, deskto
     _ = try AtomicFile.write(bytes, replacing: capture)
 }
 
-/// Deletes Snoozy's grok hooks file. A file Snoozy did not write stays.
 private func removeGrokHooks(filesystem: CommandFilesystem) throws {
     let observed = try grokTarget(filesystem).capture()
     guard let existing = observed.data, GrokHooks.remove(from: existing) == nil else { return }

@@ -105,7 +105,6 @@ private func shell(_ command: String) throws -> (status: Int32, stdout: String) 
     #expect(!AntigravityHooks.report(for: disabled, cliPath: cli).isHealthy)
     #expect(!AntigravityHooks.report(for: disabled, cliPath: cli).isAbsent)
 
-    // A bundle from an earlier build: one event, no reply, no shell wrapper.
     let older = Data(#"""
     {"other":{"enabled":true},"snoozy":{"enabled":true,"Stop":[{"type":"command","timeout":5,
     "command":"'/opt/snoozy' hook antigravity Stop # __snoozy_antigravity_hook"}]}}
@@ -142,7 +141,6 @@ private func shell(_ command: String) throws -> (status: Int32, stdout: String) 
         == AntigravityHooks.events.map { "hook antigravity \($0)\n" }.joined())
 }
 
-// Payloads as agy 1.5.30 sent them on 2026-12-13, with paths shortened.
 private let agyPreToolUse = #"""
 {"conversationId":"cd84","rootConversationId":"cd84","cwd":"/work/app","hookEventName":"PreToolUse",
 "stepIdx":2,"toolCall":{"args":{"Path":"/work/app/a.txt"},"id":"call_1","name":"read_file"},
@@ -219,8 +217,6 @@ private func payload(_ json: String) throws -> HookPayload {
     #expect(try send("PreInvocation")?.state == .working)
 }
 
-// agy 1.5.30, 2026-12-13, run by hand: a shell command the person approved, then a
-// question. Only `PreToolUse` and `PostToolUse` frame each wait.
 @Test func antigravityQuestionWaitsUntilAnsweredButAnApprovalLooksLikeWork() throws {
     let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("letitbrew-agy-\(UUID().uuidString)", isDirectory: true)

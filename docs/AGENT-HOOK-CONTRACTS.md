@@ -312,7 +312,8 @@ Grok Build's agent ID, hook command (`snoozy hook cursor`), and marker are
   owns the whole of `snoozy.json` there, in Claude's shape:
   `{"hooks":{Event:[{"matcher":".*","hooks":[{"type":"command","command":…,"timeout":5}]}]}}`,
   with the matcher only on tool events and timeouts in seconds. It refuses to
-  replace or delete a `snoozy.json` it did not write.
+  replace or delete a `snoozy.json` it did not write. A file that holds Snoozy's
+  marker counts as Snoozy's even when it was cut short, so it is rewritten.
 - Installed: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
   `PostToolUseFailure`, `Notification`, `Stop`, `StopFailure`, and `SessionEnd`,
   each as `snoozy hook cursor <Event>`. Commands print nothing and exit 0.
@@ -371,6 +372,8 @@ Grok Build's agent ID, hook command (`snoozy hook cursor`), and marker are
   malformed file whole, so Snoozy writes it atomically and refuses a file that
   does not parse, or a `snoozy` key it did not write. Removing the bundle deletes
   the file if nothing else is left. Source: https://antigravity.google/docs/hooks.
+- Gemini CLI also uses `~/.gemini`, so the Welcome flow suggests Antigravity only
+  when `~/.gemini/antigravity-cli` or `agy` exists.
 - Installed: `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`,
   `PostToolUse`, and `Stop`, which is every event Antigravity has. Tool events are
   `{"matcher":"*","hooks":[…]}` and the others list their handlers directly.

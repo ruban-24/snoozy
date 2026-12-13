@@ -38,8 +38,6 @@ import Foundation
     }
 }
 
-/// Settings exactly as Snoozy wrote them before Claude's `PostToolUseFailure` hook and the
-/// Grok replay guard: 13 events, each command carrying only the Cursor replay guard.
 func claudeSettingsWrittenBeforePostToolUseFailure(cliPath: String) throws -> Data {
     let events = [
         "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",

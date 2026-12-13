@@ -3,7 +3,6 @@ import LetItBrewAppCore
 import SwiftUI
 
 extension SnoozyColors {
-    /// The menu follows macOS: system blue, not the app's navy accent that Settings uses.
     static let menuAccent = Color(nsColor: .systemBlue)
     static let menuPill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.1)
     static let menuPillHover = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.11, darkAlpha: 0.17)
@@ -43,7 +42,6 @@ struct MenuSeparator: View {
     }
 }
 
-/// A full-width, 26 pt menu item: label on the left, anything on the right, a hover highlight.
 struct MenuItemRow<Trailing: View>: View {
     let title: String
     var height: CGFloat = 26
@@ -80,8 +78,6 @@ struct MenuChevron: View {
     }
 }
 
-/// The small agent mark used inside pills. Logos that read on a dark or light background stand
-/// alone; the rest keep a small well so a black or white logo never disappears into the menu.
 struct PillLogo: View {
     let toolID: String
     var side: CGFloat = 15
@@ -103,7 +99,6 @@ struct PillLogo: View {
     }
 }
 
-/// Holds the AppKit view a SwiftUI control sits on, so a native menu can open from it.
 @MainActor
 final class MenuAnchor {
     weak var view: NSView?
@@ -148,7 +143,6 @@ enum KeepAwakeMenu {
         case below
     }
 
-    /// Opens the keep-awake presets as a native menu, beside a menu row or below a notch button.
     @MainActor
     static func open(
         from anchor: MenuAnchor,
@@ -196,7 +190,6 @@ enum KeepAwakeMenu {
     }
 }
 
-/// Moon-yellow text that shows a faint pill under the pointer, for the notch's text actions.
 struct NotchTextButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Label(configuration: configuration)
