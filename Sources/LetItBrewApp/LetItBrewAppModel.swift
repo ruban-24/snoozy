@@ -2823,7 +2823,14 @@ extension LetItBrewAppModel {
         updateState: OneClickUpdateState = .idle,
         now: Date = Date()
     ) -> LetItBrewAppModel {
-        let defaults = UserDefaults(suiteName: "LetItBrewPreview-\(UUID().uuidString)")!
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LetItBrewPreview-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = directory.appendingPathComponent("defaults").path
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: directory)
+        }
         let model = LetItBrewAppModel(
             defaults: defaults,
             powerAssertion: PreviewPowerAssertion(),
