@@ -254,6 +254,14 @@ concurrent event from resurrecting a completed session, while keeping terminal
 entries out of the app's one-second active-record scan. A newer legitimate event
 for the same ID replaces the tombstone under the same lock.
 
+The app prunes session storage at launch and then hourly. A record or
+tombstone goes a day after its last observation, twice the 12-hour expiry, so a
+tombstone outlives every leftover child it hides and every late event it must
+reject. Pruning takes each entry's lock without waiting, skips busy entries,
+rechecks the age under the lock, and never creates the folders. It removes a
+lock file only while holding it and only when no record or tombstone remains;
+a writer that acquires a lock file which has since been unlinked reopens it.
+
 A hook waits for a contended lock for up to half of its agent's hook timeout,
 measured from its own start: 2.5 seconds, 1.5 for Codex `Interrupt`, and 0.5
 for OpenCode and Pi, whose plugins stop the helper after one second. One
