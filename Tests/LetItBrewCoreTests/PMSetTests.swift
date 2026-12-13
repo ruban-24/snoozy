@@ -54,10 +54,6 @@ import Testing
     #expect(PMSet.parseSleepDisabled(from: output) == true)
 }
 
-@Test func realPMSetReaderReadsThisMachinesActualState() throws {
-    _ = try #require(PMSetSleepControl().isSleepDisabled() as Bool?)
-}
-
 private let laptopCustom = """
 Battery Power:
  Sleep On Power Button 1

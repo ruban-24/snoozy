@@ -38,11 +38,16 @@ case "prepare-exact":
     guard arguments.count == 2, let agent = AgentID(rawValue: arguments[1]) else { exit(1) }
     exit(runPrepareExact(agent: agent, input: FileHandle.standardInput.readDataToEndOfFile()))
 case "watch":
-    exit(runWatch(lidClosed: arguments.contains("--lid-closed")))
+    guard !arguments.contains("--lid-closed") else {
+        FileHandle.standardError.write(Data("snoozy: watch --lid-closed is no longer supported. Use Settings → Closed Lid in the Snoozy app.\n".utf8))
+        exit(1)
+    }
+    exit(runWatch())
 case "status":
     exit(runStatus(json: arguments.contains("--json")))
 case "repair":
-    exit(runRepair())
+    FileHandle.standardError.write(Data("snoozy: repair is no longer supported.\n".utf8))
+    exit(1)
 case "hold":
     exit(runHold(arguments: Array(arguments.dropFirst())))
 case "--version":
@@ -59,9 +64,6 @@ default:
                               remove hooks for all agents, or one agent
       snoozy doctor           report install health per event
       snoozy watch            hold the Mac awake while agents work
-      snoozy watch --lid-closed
-                              also keep it awake with the lid shut (asks for
-                              your password once, at startup)
       snoozy status [--json]  one-shot board
       snoozy hold -- <command> [args...]
                               keep the Mac awake while the command runs
@@ -69,8 +71,6 @@ default:
                               keep the Mac awake until that process exits
                               (exits 128 + signal if you stop it first)
       snoozy hold             keep the Mac awake until Ctrl-C (exits 0)
-      snoozy repair           clear a sleep-watchdog lease left by a dead
-                              watchdog loop (see `snoozy doctor`)
       snoozy hook <agent> <event>
                               internal: called by agent lifecycle hooks
       snoozy --version

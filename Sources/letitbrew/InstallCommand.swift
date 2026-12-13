@@ -288,8 +288,7 @@ func runDoctor(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
         for agent in AgentID.allCases where agents.contains(agent) { print("\(agent.displayName): configuration invalid") }
         agentsHealthy = false
     }
-    let leaseHealthy = doctorLease()
-    return agentsHealthy && leaseHealthy ? 0 : 1
+    return agentsHealthy ? 0 : 1
 }
 
 func runPrepareExact(agent: AgentID, input: Data) -> Int32 {
@@ -314,13 +313,4 @@ func runPrepareExact(agent: AgentID, input: Data) -> Int32 {
         if agent == .cursor { try installGrokHooks(cli: cli, filesystem: filesystem, desktopBefore: current) }
         return 0
     } catch { FileHandle.standardError.write(Data("prepare-exact refused: \(error)\n".utf8)); return 1 }
-}
-
-private func doctorLease() -> Bool {
-    switch SleepWatchdogDebtCheck.status(at: OsascriptSleepWatchdog.defaultLeaseURL) {
-    case .none: print("Lid-closed watchdog: no active lease"); return true
-    case .held(let debt): print("Lid-closed watchdog: held (watchdog pid \(debt.watchdogPID), armed by app pid \(debt.appPID))"); return true
-    case .orphaned: print("Lid-closed watchdog: ORPHANED — run `snoozy repair` to fix."); return false
-    case .unreadable: print("Lid-closed watchdog: UNREADABLE lease — run `snoozy repair`."); return false
-    }
 }
