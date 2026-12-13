@@ -110,8 +110,7 @@ The common lifecycle mapping is:
   screen, so like Codex its approvals stay Working, as do Antigravity's, which no
   event reports. Qwen's `permission_prompt` sets Waiting, and holds while the
   approved command runs, as with Claude. grok's `permission_prompt` also sets
-  Waiting, but its approved command does not hold: see the paragraph on
-  `RunningApprovals` below. Kimi's
+  Waiting and holds while the approved command runs. Kimi's
   `PermissionRequest` sets Waiting and its `PermissionResult` reports the answer.
 - `SubagentStop` and `SessionEnd` remove the addressed active record. For Claude
   and Codex, a parent `SessionEnd` also removes its children. Codex can omit a
@@ -198,12 +197,13 @@ the old hold until those sends are sent or dropped, for at most 15 seconds
 
 A Waiting session releases the hold, with no grace period. Every question,
 and every OpenCode and Pi wait, reports its answer with a hook. Approving a
-Claude, Copilot, or Qwen prompt fires no hook before the approved tool
+Claude, Copilot, Qwen, or grok prompt fires no hook before the approved tool
 finishes, so for those approvals `RunningApprovals` looks for the approved
 command itself. Each of these agents runs a tool command as a direct child that
 leads its own process group, so cancelling can stop the command's whole tree:
-Claude's command shell, and Copilot's and Qwen's `bash -c` (or the program it
-becomes). The agent's own
+Claude's command shell, Copilot's and Qwen's `bash -c` (or the program it
+becomes), and grok's `/bin/zsh`, a child of the grok runtime's `node` process
+that also runs its hooks. The agent's own
 helpers, such as `caffeinate`, MCP servers, and update checks, stay in the
 agent's group. While a wait lasts, the app reads the children of that session's
 agent process from the kernel's process table, with no command lines, and the
@@ -217,9 +217,7 @@ does, and a command from an earlier approval that is still running does not
 answer a newer wait. Clicks and key presses are never read: they cannot tell an
 approval from a stray click, and a stray click must not keep a Mac awake. A
 wait whose agent process is unknown, or whose process table cannot be read,
-releases. grok's approvals are not read this way: its hooks run under its
-agent host, and it is not verified that the approved command is a child of that
-process, so an approved grok command stays Waiting until it finishes. An approved MCP tool or web fetch starts no process, so with the lid
+releases. An approved MCP tool or web fetch starts no process, so with the lid
 closed the Mac can sleep before it finishes.
 
 "Respect Low Power Mode" releases on Low Power Mode only when it is the

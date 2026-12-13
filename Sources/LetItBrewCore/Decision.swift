@@ -103,7 +103,7 @@ public struct RunningApprovals: Equatable, Sendable {
 
     public static func answerIsSilent(_ session: SessionRecord) -> Bool {
         session.state == .waiting && session.detail == SessionWaitDetail.approval
-            && [AgentID.claude, .copilot, .qwen]
+            && [AgentID.claude, .copilot, .qwen, .cursor]
                 .contains { $0.rawValue == session.tool }
     }
 

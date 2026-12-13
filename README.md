@@ -215,7 +215,7 @@ Snoozy lets the Mac sleep when no tracked session is Working.
 Supported questions, approval waits, pause, battery limits, and serious or
 critical heat also let it sleep.
 Codex, Antigravity, and Grok Build desktop approval waits keep the Mac awake.
-Approving a Claude, Copilot, or Qwen command sends no
+Approving a Claude, Copilot, Qwen, or Grok Build terminal command sends no
 signal of its own, so Snoozy keeps the Mac awake only while the approved
 command runs. A prompt that you deny, ignore, or leave on screen lets the Mac
 sleep. An approved MCP tool or web fetch starts no process, so with the lid

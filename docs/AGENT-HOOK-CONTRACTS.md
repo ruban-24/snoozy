@@ -341,11 +341,12 @@ and sessions carry over. A connection covers two files: the desktop app's
     (question); the `elicitation_dialog` notification that follows changes nothing,
     and `PostToolUse` ends the wait.
   - Approving sends no hook of its own, so an approved command shows as Waiting
-    until its `PostToolUse`. grok is not among the agents whose approved command
-    holds the Mac awake while it runs, because it is not verified that grok's
-    commands run as child processes of the process that runs its hooks; see
-    [ARCHITECTURE.md](ARCHITECTURE.md). A long command after an approval can
-    therefore let the Mac sleep.
+    until its `PostToolUse`. As for Claude, Copilot and Qwen, the approved command
+    holds the Mac awake while it runs (see [ARCHITECTURE.md](ARCHITECTURE.md)):
+    on grok 2.0.21 the command runs as `/bin/zsh` in its own process group, a
+    direct child of the grok runtime process (`~/.grok/runtime/…/node`) that also
+    runs the hooks, which is the process the hook records as the session's pid
+    (observed 2026-12-13 with a 31-second `sleep`).
 - grok also runs the hooks in `~/.claude/settings.json` and replays them with
   `GROK_HOOK_EVENT` set, which recorded a second session as Claude Code (observed
   on grok 2.0.21, which did not run `~/.cursor/hooks.json`). Claude's command and
