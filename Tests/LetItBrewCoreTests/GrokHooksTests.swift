@@ -95,6 +95,15 @@ private struct Sandbox {
 
     let foreign = Data(#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"mine"}]}]}}"#.utf8)
     #expect(throws: ClaudeHooks.SettingsUnreadable.self) { try GrokHooks.install(into: foreign, cliPath: cli) }
+    for unreadable in ["", "{\"hooks\":", "[]"] {
+        #expect(throws: ClaudeHooks.SettingsUnreadable.self) {
+            try GrokHooks.install(into: Data(unreadable.utf8), cliPath: cli)
+        }
+    }
+    // A file Snoozy wrote but that was cut short is still Snoozy's, so it is rewritten.
+    let cutShort = installed.prefix(installed.count / 2)
+    #expect(GrokHooks.report(for: cutShort, cliPath: cli).stale == [GrokHooks.reportKey])
+    #expect(try GrokHooks.install(into: cutShort, cliPath: cli) == installed)
     #expect(GrokHooks.remove(from: foreign) == foreign)
     #expect(GrokHooks.report(for: foreign, cliPath: cli).isAbsent)
 }
@@ -129,7 +138,7 @@ private struct Sandbox {
     let script = #"c='/opt/snoozy'; [ -x "$c" ] || c='/Applications/Snoozy.app/Contents/Helpers/snoozy'; "$c" hook cursor Stop >/dev/null 2>&1; :"#
     let previous = try JSONSerialization.data(withJSONObject: ["version": 1, "hooks": ["stop": [
         ["command": "mine"],
-        ["timeout": 5, "command": "/bin/sh -c '\(script)' # __snoozy_cursor_hook"] as [String: Any],
+        ["timeout": 5, "command": "/bin/sh -c \(ClaudeHooks.shellSingleQuoted(script)) # __snoozy_cursor_hook"] as [String: Any],
     ]]])
     let report = try GrokHooks.connectionReport(desktop: previous, grok: .none, cliPath: cli)
     #expect(report.stale == ["stop"])

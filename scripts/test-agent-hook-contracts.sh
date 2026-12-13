@@ -297,8 +297,12 @@ GROK_TEST_HOME="$(mktemp -d /tmp/letitbrew-grok.XXXXXX)"
 GROK_FILE="$GROK_TEST_HOME/.grok/hooks/snoozy.json"
 env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" install cursor >/dev/null
 grep -q '__snoozy_cursor_hook' "$GROK_TEST_HOME/.cursor/hooks.json"
-! test -e "$GROK_TEST_HOME/.grok"
+test "$(grep -o '__snoozy_grok_hook' "$GROK_FILE" | wc -l | tr -d ' ')" = 9
 grep -q '^Grok Build: healthy$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+rm -rf "$GROK_TEST_HOME/.grok"
+grep -q '^Grok Build: healthy$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" install cursor >/dev/null
+! test -e "$GROK_TEST_HOME/.grok"
 mkdir -p "$GROK_TEST_HOME/.grok"
 grep -q '^Grok Build: needs repair$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
 python3 -c 'import hashlib,json,os,sys; p=sys.argv[1]; s=os.stat(p); print(json.dumps({"version":1,"agent":"cursor","snapshot":{"path":p,"exists":True,"deviceID":s.st_dev,"inode":s.st_ino,"byteCount":s.st_size,"modificationSeconds":s.st_mtime_ns//1_000_000_000,"modificationNanoseconds":s.st_mtime_ns%1_000_000_000,"sha256":hashlib.sha256(open(p,"rb").read()).hexdigest()},"expectedState":"repairableOwned"}))' "$GROK_TEST_HOME/.cursor/hooks.json" > "$GROK_TEST_HOME/prepare.json"

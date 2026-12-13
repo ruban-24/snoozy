@@ -154,10 +154,13 @@ private func connectionReport(agent: AgentID, data: Data?, cli: String, filesyst
     return try GrokHooks.connectionReport(desktop: data, grok: companion, cliPath: cli)
 }
 
-/// Writes Snoozy's grok hooks file while grok is installed, and refreshes one already there.
-private func installGrokHooks(cli: String, filesystem: CommandFilesystem) throws {
+/// Writes Snoozy's grok hooks file when Grok Build is being connected (the desktop file
+/// held none of Snoozy's entries before) or grok is installed, and refreshes one already
+/// there. A launch or refresh for someone without grok never creates `~/.grok`.
+private func installGrokHooks(cli: String, filesystem: CommandFilesystem, desktopBefore: Data?) throws {
     let capture = try grokTarget(filesystem).capture()
-    guard capture.data != nil || grokIsPresent(filesystem) else { return }
+    let connecting = CursorHooks.report(for: desktopBefore, cliPath: cli).isAbsent
+    guard capture.data != nil || connecting || grokIsPresent(filesystem) else { return }
     let bytes = try GrokHooks.install(into: capture.data, cliPath: cli)
     guard bytes != capture.data else { return }
     _ = try AtomicFile.write(bytes, replacing: capture)
@@ -189,7 +192,7 @@ func runInstall(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
                 loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
                 try throwTestFault("vendor-commit", filesystem: filesystem)
                 _ = try AtomicFile.write(bytes, replacing: observed)
-                if agent == .cursor { try installGrokHooks(cli: cli, filesystem: filesystem) }
+                if agent == .cursor { try installGrokHooks(cli: cli, filesystem: filesystem, desktopBefore: observed.data) }
                 print("\(agent.displayName): installed")
             } catch { failure(agent, target, error, .install); failures += 1 }
         }
@@ -308,7 +311,7 @@ func runPrepareExact(agent: AgentID, input: Data) -> Int32 {
         registry.targets[agent] = capture.target.displayPath
         loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
         _ = try AtomicFile.write(bytes, replacing: capture)
-        if agent == .cursor { try installGrokHooks(cli: cli, filesystem: filesystem) }
+        if agent == .cursor { try installGrokHooks(cli: cli, filesystem: filesystem, desktopBefore: current) }
         return 0
     } catch { FileHandle.standardError.write(Data("prepare-exact refused: \(error)\n".utf8)); return 1 }
 }

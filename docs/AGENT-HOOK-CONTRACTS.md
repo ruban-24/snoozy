@@ -311,12 +311,14 @@ and sessions carry over. A connection covers two files: the desktop app's
 - Installed: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
   `PostToolUseFailure`, `Notification`, `Stop`, `StopFailure`, and `SessionEnd`,
   each as `snoozy hook cursor <Event>`. Commands print nothing and exit 0.
-- Snoozy writes the file when connecting or refreshing while grok's home folder
-  exists, and keeps an existing one current. It never creates `~/.grok` for a
-  person without grok: connecting then writes only the desktop file, and the grok
-  file follows at the next launch or refresh after grok is installed. Health,
-  Action needed, and `snoozy doctor` count the grok file only while grok's home or
-  the file exists. Disconnecting and uninstalling delete both files.
+- Connecting Grok Build writes the file, creating the folder if needed. The helper
+  treats an install as a connect when the desktop file holds none of Snoozy's
+  entries yet. Launch and refresh write it only while grok's home folder exists,
+  and keep an existing file current, so they never create `~/.grok` for a person
+  without grok; an upgraded Cursor connection gets the grok file once grok is
+  installed. Health, Action needed, and `snoozy doctor` count the grok file only
+  while grok's home or the file exists. Disconnecting and uninstalling delete
+  both files.
 - Payloads carry camelCase keys, most with snake_case copies. `toolName`,
   `notificationType`, `backgroundTasks`, `sessionCrons`, `promptId`, and
   `stopHookActive` are read in either case. The session is `sessionId`.

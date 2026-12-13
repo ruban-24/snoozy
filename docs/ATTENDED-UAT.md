@@ -1026,7 +1026,8 @@ cannot run `agy` or the app. With the signed app and agy installed:
 
 `swift test`, `scripts/test-agent-hook-contracts.sh` and
 `scripts/test-agent-hook-replay.py` prove both files' shapes, that the grok file
-is written only while `~/.grok` exists, refused when Snoozy did not write it,
+is written on connect and then only while `~/.grok` exists, refused when Snoozy
+did not write it,
 refreshed when outdated, and deleted on disconnect; the grok TUI run, waits, and
 quit from grok 2.0.21 and agy 1.5.30 (recorded on 2026-12-13); the camelCase
 payloads; and that Claude's and the desktop app's commands stand down for grok
@@ -1037,12 +1038,11 @@ app, or the signed app. With the signed app:
    this build and open Snoozy. Settings → Agents shows Grok Build, Connected, not
    Action needed, and `~/.cursor/hooks.json` holds the new commands (they contain
    `GROK_HOOK_EVENT`). A Cursor session from before the upgrade shows as Grok
-   Build.
+   Build. Without grok installed, no `~/.grok` folder appears.
 2. **grok found and connected.** With grok installed (`~/.grok` exists), the
    Welcome flow shows Grok Build as found. Connect it, or open Snoozy with it
    already connected. `~/.grok/hooks/snoozy.json` exists with 9 events, and grok
-   starts and runs a prompt with no hook warning or output. On a Mac without `~/.grok`,
-   connecting creates no `~/.grok` folder.
+   starts and runs a prompt with no hook warning or output.
 3. **One row per grok session.** With Claude Code also connected, run one grok
    prompt. The menu shows one Grok Build row and no Claude Code row. Temporarily
    move `~/.grok/hooks/snoozy.json` away and run another prompt: now only a
