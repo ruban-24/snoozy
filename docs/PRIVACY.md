@@ -63,7 +63,9 @@ is sent until you choose Set Up under **Settings → Alerts → On your phone** 
 press Send Test. Set Up generates a private random topic on the Mac, three
 words from the BIP39 English word list and four digits (about 46 bits), and
 draws its Android QR code (an `ntfy://` link) locally. A topic you already
-have is kept. Requests go only to the server you chose, `https://ntfy.sh` by
+have is kept until you choose New Topic in Advanced, which makes a fresh one
+on the Mac the same way; alerts then pause until you press Send Test again.
+Requests go only to the server you chose, `https://ntfy.sh` by
 default, and only over HTTPS. On a public server such as ntfy.sh, anyone who
 knows the topic can read its alerts, so keep the topic private.
 

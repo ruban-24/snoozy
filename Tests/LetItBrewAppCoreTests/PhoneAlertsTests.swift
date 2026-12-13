@@ -127,6 +127,25 @@ private struct ConstantRandom: RandomNumberGenerator {
     #expect(NtfyTopic.generate(using: &system) != topic)
 }
 
+private struct LowThenHighRandom: RandomNumberGenerator {
+    var calls = 0
+
+    mutating func next() -> UInt64 {
+        calls += 1
+        return calls <= 4 ? 1 : .max
+    }
+}
+
+@Test func aNewTopicIsNeverTheOldOne() {
+    var generator = LowThenHighRandom()
+    let replaced = NtfyTopic.replacement(for: "abandon-abandon-abandon-0000", using: &generator)
+    #expect(replaced != "abandon-abandon-abandon-0000")
+    #expect(replaced.split(separator: "-").count == 4)
+
+    var system = SystemRandomNumberGenerator()
+    #expect(NtfyTopic.replacement(for: "maple-otter-quiet-4821", using: &system) != "maple-otter-quiet-4821")
+}
+
 @Test func topicsUseTheWholeBIP39EnglishList() {
     #expect(BIP39EnglishWords.all.count == 2048)
     #expect(Set(BIP39EnglishWords.all).count == 2048)

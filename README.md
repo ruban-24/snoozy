@@ -203,6 +203,9 @@ alert sends.
 3. Press Send Test. Phone alerts start once the test reaches the server.
 4. If you run your own ntfy server, set its URL and access token in Advanced,
    then press Send Test again. In the ntfy app, add the same server and login.
+5. If someone else may have seen your topic, choose New Topic in Advanced.
+   Alerts stop going to the old topic. Subscribe to the new one in ntfy and
+   press Send Test again.
 
 Phone alerts go out only when you are away: the lid is closed, the screen is
 locked, or you have not used the keyboard or mouse for 5 minutes. A closed lid

@@ -99,6 +99,7 @@ struct PhoneAlertsSettingsSection: View {
     @State private var tokenText = ""
     @State private var isTopicRevealed = false
     @State private var didCopyTopic = false
+    @State private var confirmsNewTopic = false
     @FocusState private var focusedField: Field?
 
     private enum Field {
@@ -150,6 +151,11 @@ struct PhoneAlertsSettingsSection: View {
                                 }
                             }
                     }
+                    SettingsRowDivider()
+                    SettingsRow(title: "New topic", subtitle: "If someone else saw your topic, make a new one and subscribe to it in ntfy.") {
+                        Button("New Topic…") { confirmsNewTopic = true }
+                            .buttonStyle(.bordered)
+                    }
                 }
 
                 HStack(spacing: 24) {
@@ -166,6 +172,11 @@ struct PhoneAlertsSettingsSection: View {
             }
         }
         .defaultFocus($focusedField, nil)
+        .confirmationDialog("Make a new topic?", isPresented: $confirmsNewTopic) {
+            Button("New Topic") { phone.replaceTopic() }
+        } message: {
+            Text("Alerts stop going to your current topic. Subscribe to the new one in ntfy, then send a test.")
+        }
         .onAppear(perform: loadFields)
         .onDisappear { isTopicRevealed = false }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in

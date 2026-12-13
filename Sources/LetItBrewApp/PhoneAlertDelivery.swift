@@ -66,6 +66,15 @@ final class PhoneAlerts: ObservableObject {
         setOn(true)
     }
 
+    func replaceTopic() {
+        guard let topic else { return }
+        var generator = SystemRandomNumberGenerator()
+        let replaced = NtfyTopic.replacement(for: topic, using: &generator)
+        self.topic = replaced
+        defaults.set(replaced, forKey: Keys.topic)
+        setTestSent(nil)
+    }
+
     func turnOff() {
         setOn(false)
     }

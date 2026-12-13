@@ -21,6 +21,15 @@ public enum NtfyTopic {
         existing ?? generate(using: &generator)
     }
 
+    public static func replacement<G: RandomNumberGenerator>(
+        for existing: String,
+        using generator: inout G
+    ) -> String {
+        var topic = generate(using: &generator)
+        while topic == existing { topic = generate(using: &generator) }
+        return topic
+    }
+
     public static func generate<G: RandomNumberGenerator>(using generator: inout G) -> String {
         let words = (0..<3).map { _ in
             BIP39EnglishWords.all[Int.random(in: 0..<BIP39EnglishWords.all.count, using: &generator)]

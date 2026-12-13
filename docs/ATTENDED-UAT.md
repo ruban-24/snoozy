@@ -627,6 +627,9 @@ throwaway topic; never paste a real topic into an issue.
    before, press Turn Off, then Set Up: the same topic is shown and the phone
    keeps receiving alerts without resubscribing. (Let It Brew's
    `letitbrew-` topics are not carried over; Snoozy starts fresh.)
+   Then press New Topic… in Advanced and confirm: a different topic is
+   shown, phone alerts pause until Send Test reaches the server, and the
+   phone gets nothing more on the old topic.
 6. Away rule, with Always send to phone off and an approval left waiting 30
    seconds each time:
    - At the Mac, typing: no phone alert (desktop banner only, if on).
