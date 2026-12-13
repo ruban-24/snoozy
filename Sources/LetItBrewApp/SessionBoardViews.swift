@@ -76,7 +76,7 @@ private extension View {
         overlay {
             if isFocused {
                 Capsule().inset(by: -3).strokeBorder(
-                    surface == .notch ? SnoozyColors.moon : Color.accentColor, lineWidth: 2
+                    surface == .notch ? SnoozyColors.moon : SnoozyColors.menuAccent, lineWidth: 2
                 )
             }
         }
@@ -178,6 +178,7 @@ struct SessionFolderRow: View {
         }
         .padding(.horizontal, isNotch ? 8 : 9)
         .frame(height: folder.height)
+        .opacity(sharesCue ? 0.6 : 1)
         .rowHoverHighlight(surface)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(SessionSpeech.folder(
@@ -383,7 +384,7 @@ private struct SessionTimeButtonStyle: ButtonStyle {
     }
 
     private var fill: Color {
-        if isSelected { return isNotch ? SnoozyColors.moon : .accentColor }
+        if isSelected { return isNotch ? SnoozyColors.moon : SnoozyColors.menuAccent }
         if isNotch { return isHovered ? Color.white.opacity(0.18) : SnoozyColors.notchButton }
         return isHovered ? SnoozyColors.menuPillHover : SnoozyColors.menuPill
     }
@@ -417,7 +418,7 @@ private struct StopTrackingStyle: ButtonStyle {
     }
 
     private var hoverFill: Color {
-        surface == .notch ? SnoozyColors.moon : .accentColor
+        surface == .notch ? SnoozyColors.moon : SnoozyColors.menuAccent
     }
 
     private var restFill: Color {
@@ -494,7 +495,7 @@ struct WaitingSessionRow: View {
         }
         .overlay {
             if focus.keyboard.wrappedValue == openFocus {
-                shape.inset(by: 1).strokeBorder(isNotch ? SnoozyColors.moon : Color.accentColor, lineWidth: 2)
+                shape.inset(by: 1).strokeBorder(isNotch ? SnoozyColors.moon : SnoozyColors.menuAccent, lineWidth: 2)
             }
         }
         .contentShape(Rectangle())
@@ -508,22 +509,38 @@ struct WaitingSessionRow: View {
         RoundedRectangle(cornerRadius: isNotch ? 8 : 6, style: .continuous)
     }
 
+    /// An open board keeps its rows, so a wait that has just been answered shows its working time instead.
+    private var pillText: String {
+        guard session.isWaiting else { return session.activeTimeText }
+        return [session.state.needsYouLabel, session.waitingTime?.text].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var pillInk: Color {
+        if session.isWaiting { return SnoozyColors.needsYouPillText }
+        return isNotch ? .white : .primary
+    }
+
+    private var pillFill: Color {
+        if session.isWaiting { return SnoozyColors.needsYouPill }
+        return isNotch ? SnoozyColors.notchButton : SnoozyColors.menuPill
+    }
+
     private var summary: some View {
         HStack(spacing: 6) {
             FolderLabel(project: session.project)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 4) {
                 PillLogo(toolID: session.toolID)
-                Text([session.state.needsYouLabel, session.waitingTime?.text].compactMap { $0 }.joined(separator: " · "))
+                Text(pillText)
                     .font(.system(size: 11.5, weight: .medium).monospacedDigit())
                     .lineLimit(1)
                     .fixedSize()
             }
-            .foregroundStyle(SnoozyColors.needsYouPillText)
+            .foregroundStyle(pillInk)
             .padding(.leading, 3)
             .padding(.trailing, 7)
             .frame(height: SessionButtonMetrics.height)
-            .background(SnoozyColors.needsYouPill, in: Capsule())
+            .background(pillFill, in: Capsule())
         }
     }
 }

@@ -123,12 +123,13 @@ private let mixedCase = [
     #expect(plan([input("one")], holds: holds).rows.map(\.height) == [20, 30, 30, 30])
 }
 
-@Test func aQuietFolderIsRuledOffInTheMenuOnly() {
+@Test func aQuietFolderIsRuledOffBelowTheWorkingOnes() {
     let sessions = [input("busy", folder: "/work/a"), input("ended", folder: "/work/b", state: .leaseEnded)]
 
-    #expect(plan(sessions).rows.map(\.divider) == [nil, nil, .quiet])
-    #expect(plan(sessions).rows.map(\.gap) == [0, 0, 8])
-    #expect(plan(sessions, on: .notch).rows.map(\.divider) == [nil, nil, nil])
+    for surface in [MenuSurface.menu, .notch] {
+        #expect(plan(sessions, on: surface).rows.map(\.divider) == [nil, nil, .quiet])
+        #expect(plan(sessions, on: surface).rows.map(\.gap) == [0, 0, 8])
+    }
 }
 
 @Test(arguments: [

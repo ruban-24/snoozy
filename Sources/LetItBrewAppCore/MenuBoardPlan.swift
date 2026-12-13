@@ -200,8 +200,7 @@ public struct MenuBoardPlan: Equatable, Sendable {
                 id: item.id,
                 content: content,
                 gap: Self.gap(after: previous, before: item),
-                divider: surface == .menu && previous.map { Self.startsQuiet(item, after: $0) } == true
-                    ? .quiet : nil,
+                divider: previous.map { Self.startsQuiet(item, after: $0) } == true ? .quiet : nil,
                 height: height,
                 startsQuietRows: previous.map { Self.startsQuiet(item, after: $0) } ?? false
             )

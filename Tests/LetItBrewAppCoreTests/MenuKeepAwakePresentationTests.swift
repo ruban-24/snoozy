@@ -103,9 +103,15 @@ private func agentRows(_ states: [MenuSessionState]) -> [MenuSessionPresentation
             == "Starting one turns Snoozy back on.")
 }
 
-@Test func presetsSitInTheMenuOnlyWhileNothingKeepsTheMacAwake() {
-    #expect(MenuKeepAwakePresentationPolicy.entry(surface: .menu, keepsAwake: false) == .presets)
-    #expect(MenuKeepAwakePresentationPolicy.entry(surface: .menu, keepsAwake: true) == .menu(title: "Keep awake longer"))
-    #expect(MenuKeepAwakePresentationPolicy.entry(surface: .notch, keepsAwake: true) == .menu(title: "Keep awake longer"))
-    #expect(MenuKeepAwakePresentationPolicy.entry(surface: .notch, keepsAwake: false) == .menu(title: "Keep awake"))
+@Test func presetsSitInTheMenuOnlyWhileItListsNoSessions() {
+    func entry(_ surface: MenuSurface, awake: Bool, sessions: Bool) -> MenuKeepAwakeEntry {
+        MenuKeepAwakePresentationPolicy.entry(surface: surface, keepsAwake: awake, showsSessions: sessions)
+    }
+
+    #expect(entry(.menu, awake: false, sessions: false) == .presets)
+    #expect(entry(.menu, awake: true, sessions: false) == .presets)
+    #expect(entry(.menu, awake: true, sessions: true) == .menu(title: "Keep awake longer"))
+    #expect(entry(.menu, awake: false, sessions: true) == .menu(title: "Keep awake"))
+    #expect(entry(.notch, awake: true, sessions: true) == .menu(title: "Keep awake longer"))
+    #expect(entry(.notch, awake: false, sessions: false) == .menu(title: "Keep awake"))
 }

@@ -130,7 +130,11 @@ struct MenuBarContentView: View {
     }
 
     private var keepAwakeEntry: MenuKeepAwakeEntry {
-        MenuKeepAwakePresentationPolicy.entry(surface: surface, keepsAwake: model.presentationState == .awake)
+        MenuKeepAwakePresentationPolicy.entry(
+            surface: surface,
+            keepsAwake: model.presentationState == .awake,
+            showsSessions: boardPlan.map { !$0.rows.isEmpty } ?? false
+        )
     }
 
     private var uninstallRecovery: some View {
@@ -351,6 +355,7 @@ struct MenuBarContentView: View {
         } else {
             Toggle("Snoozy enabled", isOn: isOn)
                 .toggleStyle(.switch)
+                .tint(SnoozyColors.menuAccent)
                 .controlSize(.small)
                 .labelsHidden()
                 .accessibilityHint("Controls whether working agents may keep this Mac awake")
@@ -466,7 +471,7 @@ struct MenuBarContentView: View {
 
     private var rowInset: CGFloat { isNotch ? 8 : 9 }
 
-    private var actionColor: Color { isNotch ? SnoozyColors.moon : .accentColor }
+    private var actionColor: Color { isNotch ? SnoozyColors.moon : SnoozyColors.menuAccent }
 
     @ViewBuilder
     private func attentionMark(_ tone: MenuSetupAttentionPresentation.Tone) -> some View {

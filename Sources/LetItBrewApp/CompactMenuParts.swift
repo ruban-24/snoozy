@@ -3,6 +3,8 @@ import LetItBrewAppCore
 import SwiftUI
 
 extension SnoozyColors {
+    /// The menu follows macOS: system blue, not the app's navy accent that Settings uses.
+    static let menuAccent = Color(nsColor: .systemBlue)
     static let menuPill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.1)
     static let menuPillHover = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.11, darkAlpha: 0.17)
     static let menuRowHover = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.12)

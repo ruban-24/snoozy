@@ -20,8 +20,9 @@ public enum MenuKeepAwakeEntry: Equatable, Sendable {
 public enum MenuKeepAwakePresentationPolicy {
     public static let pausedCaption = "Starting one turns Snoozy back on."
 
-    public static func entry(surface: MenuSurface, keepsAwake: Bool) -> MenuKeepAwakeEntry {
-        if surface == .menu, !keepsAwake { return .presets }
+    /// The menu tucks the presets away while it lists sessions; the notch always does.
+    public static func entry(surface: MenuSurface, keepsAwake: Bool, showsSessions: Bool) -> MenuKeepAwakeEntry {
+        if surface == .menu, !showsSessions { return .presets }
         return .menu(title: keepsAwake ? "Keep awake longer" : "Keep awake")
     }
 

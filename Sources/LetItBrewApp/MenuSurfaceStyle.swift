@@ -79,7 +79,7 @@ struct DurationChipStyle: ButtonStyle {
             .frame(height: isNotch ? 26 : 22)
             .background(background, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
-            .modifier(SnoozyFocusRing(shape: Capsule(), color: isNotch ? SnoozyColors.moon : SnoozyColors.accent))
+            .modifier(SnoozyFocusRing(shape: Capsule(), color: isNotch ? SnoozyColors.moon : SnoozyColors.menuAccent))
             .contentShape(Capsule())
     }
 
@@ -101,7 +101,7 @@ struct DurationChipStyle: ButtonStyle {
         switch (surface, isSelected) {
         case (.notch, true): SnoozyColors.moon
         case (.notch, false): SnoozyColors.notchButton
-        case (.menu, true): .accentColor
+        case (.menu, true): SnoozyColors.menuAccent
         case (.menu, false): SnoozyColors.menuPill
         }
     }
