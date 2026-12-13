@@ -131,6 +131,7 @@ boundaries.
 Or install it with [Homebrew](https://brew.sh):
 
 ```sh
+brew trust --cask ruban-24/tap/snoozy   # Homebrew 7 and later
 brew install --cask ruban-24/tap/snoozy
 ```
 
