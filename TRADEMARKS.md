@@ -1,6 +1,6 @@
 # Snoozy Trademark Policy
 
-Last updated: 10 December 2026
+Last updated: 13 December 2026
 
 ## Owner and official project
 
@@ -48,6 +48,16 @@ bundle identifiers and signing-team assumptions described in CONTRIBUTING.md,
 and state clearly that it is an independent fork. Apache attribution and NOTICE
 requirements still apply. These naming requirements do not prohibit charging
 for or commercially supporting code used in accordance with Apache 2.0.
+
+## Third-party marks
+
+Snoozy shows the names and logos of the coding agents it works with: Claude
+Code, Codex, OpenCode, GitHub Copilot, Pi, Grok Build, Antigravity, Qwen Code
+and Kimi Code. These names and logos belong to their respective owners. Snoozy
+uses them only to identify the agents it works with. This does not mean that
+any owner sponsors or endorses Snoozy, and Snoozy is not affiliated with them.
+This policy does not cover these marks, and the Apache License grants no rights
+to them.
 
 ## Permission requests and enforcement
 

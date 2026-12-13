@@ -297,5 +297,7 @@ Snoozy project. See
 
 Snoozy is an independent project. It is not affiliated with or endorsed by
 the owners of the supported agents or Apple. Claude, Claude Code, Codex,
-OpenCode, GitHub Copilot CLI, Grok Build, Antigravity, Qwen Code, Kimi Code, and macOS
-are trademarks of their respective owners.
+OpenCode, GitHub Copilot CLI, Pi, Grok Build, Antigravity, Qwen Code, Kimi Code,
+and macOS, and the agents' logos, are trademarks of their respective owners.
+Snoozy uses them only to name the agents it works with. See
+[TRADEMARKS.md](TRADEMARKS.md#third-party-marks).
