@@ -547,3 +547,55 @@ private final class Clock: @unchecked Sendable {
     #expect(sleep.live == false)
     #expect(store.state == .none)
 }
+
+@Test func releaseNeverTurnsSleepDisabledBackOnWhenSnoozyDidNotSetIt() {
+    let store = FakeDebtStore()
+    let sleep = FakeSleepControl(live: true)
+    let coordinator = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep)
+    let id = UUID()
+
+    #expect(coordinator.setHold(true, for: id) == .applied)
+    sleep.live = false
+    #expect(coordinator.setHold(false, for: id) == .applied)
+
+    #expect(sleep.live == false)
+    #expect(sleep.events == ["read", "read"])
+    #expect(store.state == .none)
+}
+
+@Test func launchNeverTurnsSleepDisabledBackOnFromARecordedOne() {
+    let debt = DaemonSleepDebt(priorValue: true, setAt: Date(timeIntervalSince1970: 10))
+    let store = FakeDebtStore(state: .valid(debt))
+    let sleep = FakeSleepControl(live: false)
+    let coordinator = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep)
+
+    #expect(coordinator.reconcileAtLaunch() == .clearedAlreadyRestored(priorValue: true))
+    #expect(sleep.live == false)
+    #expect(sleep.events == ["read"])
+    #expect(store.state == .none)
+}
+
+@Test(arguments: [true, false])
+func overlappingServicesLeaveSleepEnabledInEitherReleaseOrder(firstHolderReleasesFirst: Bool) {
+    let sleep = FakeSleepControl(live: false)
+    let firstStore = FakeDebtStore()
+    let secondStore = FakeDebtStore()
+    let first = DaemonHoldCoordinator(debtStore: firstStore, sleepControl: sleep)
+    let second = DaemonHoldCoordinator(debtStore: secondStore, sleepControl: sleep)
+    let firstID = UUID()
+    let secondID = UUID()
+
+    #expect(first.setHold(true, for: firstID) == .applied)
+    #expect(second.setHold(true, for: secondID) == .applied)
+    if firstHolderReleasesFirst {
+        #expect(first.setHold(false, for: firstID) == .applied)
+        #expect(second.setHold(false, for: secondID) == .applied)
+    } else {
+        #expect(second.setHold(false, for: secondID) == .applied)
+        #expect(first.setHold(false, for: firstID) == .applied)
+    }
+
+    #expect(sleep.live == false)
+    #expect(firstStore.state == .none)
+    #expect(secondStore.state == .none)
+}

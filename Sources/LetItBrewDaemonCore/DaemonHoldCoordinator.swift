@@ -427,7 +427,7 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
                 return .blocked("Could not read disablesleep while reconciling its restore record.")
             }
 
-            if live != debt.priorValue {
+            if live, !debt.priorValue {
                 guard sleepControl.writeDisabled(debt.priorValue),
                       sleepControl.readDisabled() == debt.priorValue
                 else {

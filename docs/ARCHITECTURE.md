@@ -337,8 +337,12 @@ seconds, so it recovers even after the app quits or crashes.
 
 The rule that follows from this, and that every code path must respect:
 
-> Restore the exact recorded `SleepDisabled` baseline. An unreadable value is an
-> error, never `0`. Your Mac may have intentionally started with another value.
+> Undo only what Snoozy set. It changes `SleepDisabled` only from `0` to `1`, so
+> a restore writes `0` only when the record says `0` and the live value is `1`.
+> A recorded `1` is cleared without writing: another holder may have saved a
+> value that was only temporary, and writing it back would keep the Mac awake
+> after every hold has ended. An unreadable value is an error, never `0`. Your
+> Mac may have intentionally started with another value.
 
 `PMSetDaemonSleepControl` makes the daemon's **only** system mutations:
 `disablesleep`, and the per-source energy mode described below. It shells out

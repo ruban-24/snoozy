@@ -48,9 +48,10 @@ no owner, and your Mac may keep a modified sleep setting.
 
 **Do not run `sudo pmset -a disablesleep 0`.**
 
-Snoozy restores the exact `SleepDisabled` value that existed before its
-hold. Forcing `0` assumes your Mac started with sleep enabled, which may not be
-true — another tool or your own configuration may have set it deliberately.
+Snoozy puts back only what it changed: if `SleepDisabled` was `0` before its
+hold, it restores `0`, and if it was already `1`, Snoozy leaves it alone. Forcing
+`0` assumes your Mac started with sleep enabled, which may not be true — another
+tool or your own configuration may have set it deliberately.
 
 To check the current value:
 
