@@ -128,10 +128,11 @@ boundaries.
    where Snoozy sits, connect your agents, and set up the closed-lid service
    and launch at login.
 
-Or install it with [Homebrew](https://brew.sh):
+Or install it with [Homebrew](https://brew.sh). The first line is for Homebrew 7
+and later, so skip it on older versions:
 
 ```sh
-brew trust --cask ruban-24/tap/snoozy   # Homebrew 7 and later
+brew trust --cask ruban-24/tap/snoozy
 brew install --cask ruban-24/tap/snoozy
 ```
 
