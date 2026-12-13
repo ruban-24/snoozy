@@ -77,7 +77,7 @@ extension LetItBrewAppModel {
         case .board:
             [
                 designPreviewSession("claude", state: .waiting, cwd: "/Projects/snoozy", activeTime: 30, now: now),
-                designPreviewSession("antigravity", state: .waiting, cwd: "/Projects/docs", activeTime: 720, now: now),
+                designPreviewSession("copilot", state: .waiting, cwd: "/Projects/docs", activeTime: 720, now: now),
                 designPreviewSession("codex", state: .working, cwd: "/Projects/website", activeTime: 2_520, now: now),
                 designPreviewSession("cursor", state: .working, cwd: "/Projects/website", activeTime: 960, now: now),
             ]

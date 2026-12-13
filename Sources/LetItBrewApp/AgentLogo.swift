@@ -30,7 +30,7 @@ struct AgentLogo: View {
         case "opencode": "OpenCodeAgent"
         case "pi": "PiAgent"
         case "copilot": "CopilotAgent"
-        case "cursor": "CursorAgent"
+        case "cursor": "GrokBuildAgent"
         case "antigravity": "AntigravityAgent"
         case "qwen": "QwenAgent"
         case "kimi": "KimiAgent"
