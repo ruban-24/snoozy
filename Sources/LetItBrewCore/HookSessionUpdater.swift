@@ -1,6 +1,14 @@
 import Foundation
 
 public enum HookSessionUpdater {
+    public static func lockWaitBudget(agent: AgentID, event: String) -> Duration {
+        switch agent {
+        case .opencode, .pi: .milliseconds(500)
+        case .codex where event == "Interrupt": .milliseconds(1_500)
+        default: .milliseconds(2_500)
+        }
+    }
+
     public static func apply(
         event: String,
         payload: HookPayload,
