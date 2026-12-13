@@ -165,18 +165,8 @@ func releasedHoldHeaderNamesWhatLetTheMacSleep(
     #expect(presentation.detail == "1 agent working")
 }
 
-@Test func theMenuMovesSessionsAboveKeepAwakeWhenAnAgentNeedsYou() {
-    #expect(MenuSectionOrderPolicy.sections(surface: .menu, hasWaiting: false)
-        == [.header, .keepAwake, .notices, .board, .alertsTip, .footer])
-    #expect(MenuSectionOrderPolicy.sections(surface: .menu, hasWaiting: true)
-        == [.header, .board, .keepAwake, .notices, .alertsTip, .footer])
-}
-
-@Test func theNotchPanelPutsSetupFirstThenSessionsThenKeepAwake() {
-    #expect(MenuSectionOrderPolicy.sections(surface: .notch, hasWaiting: false)
-        == [.header, .notices, .board, .keepAwake, .alertsTip, .footer])
-    #expect(MenuSectionOrderPolicy.sections(surface: .notch, hasWaiting: true)
-        == [.header, .notices, .board, .keepAwake, .alertsTip, .footer])
+@Test func theMenuAndTheNotchShareOneSectionOrder() {
+    #expect(MenuSectionOrderPolicy.sections == [.header, .keepAwake, .notices, .board, .alertsTip, .footer])
 }
 
 @Test func awakeHeaderAddsTheBatteryLevelWhenRunningOnBattery() {

@@ -31,7 +31,6 @@ private func board(
     return MenuBoardLayoutPolicy.items(
         waiting: rows.filter(\.isWaiting),
         groups: MenuRepositoryPresentationPolicy.groups(from: rows.filter { !$0.isWaiting }),
-        idle: MenuSessionPresentationPolicy.idleRows(from: inputs, now: now, previousIDs: order),
         holds: MenuHoldPresentationPolicy.rows(from: holds, now: now),
         order: order
     )
@@ -82,7 +81,7 @@ func aFolderWhereEveryoneWaitsHasNoRow(state: MenuSessionState) {
     #expect(items.map(\.id) == [.section(.working), .folder("/a/app"), .folder("/b/app")])
 }
 
-@Test func quietFoldersFollowTheWorkingOnesAndTheHolds() {
+@Test func quietFoldersFollowTheWorkingOnesAndTheHoldsAndIdleFoldersAreLeftOut() {
     let items = board([
         input("idle", folder: "/work/notes", state: .idle),
         input("ended", folder: "/work/docs", state: .leaseEnded, age: 10),
@@ -90,30 +89,30 @@ func aFolderWhereEveryoneWaitsHasNoRow(state: MenuSessionState) {
     ], holds: [HoldRecord(pid: 100, label: "make", startedAt: now)])
 
     #expect(items.map(\.id) == [
-        .section(.working), .folder("/work/app"), .hold(100), .folder("/work/notes"), .folder("/work/docs"),
+        .section(.working), .folder("/work/app"), .hold(100), .folder("/work/docs"),
     ])
-    #expect(folders(items).map(\.isQuiet) == [false, true, true])
+    #expect(folders(items).map(\.isQuiet) == [false, true])
 }
 
 @Test func quietFoldersKeepTheirOrderWhenOneOfThemIsUpdated() {
     let inputs = [
         input("work", folder: "/work/a"),
-        input("first", folder: "/work/b", state: .idle, age: 60),
-        input("second", folder: "/work/c", state: .idle, age: 5),
+        input("first", folder: "/work/b", state: .leaseEnded, age: 60),
+        input("second", folder: "/work/c", state: .leaseEnded, age: 5),
     ]
 
     #expect(folders(board(inputs, order: ["work", "first", "second"])).map(\.id) == ["/work/a", "/work/b", "/work/c"])
     #expect(folders(board(inputs)).map(\.id) == ["/work/a", "/work/c", "/work/b"])
 }
 
-@Test func anIdleSessionStaysInAFolderThatIsStillWorking() {
+@Test func anIdleSessionLeavesAFolderThatIsStillWorking() {
     let items = board([
         input("idle", state: .idle),
         input("busy", age: 5),
     ])
 
     #expect(items.map(\.id) == [.section(.working), .folder("/work/app")])
-    #expect(folders(items).first?.sessions.map(\.id) == ["idle", "busy"])
+    #expect(folders(items).first?.sessions.map(\.id) == ["busy"])
     #expect(folders(items).first?.isQuiet == false)
 }
 
@@ -137,7 +136,7 @@ func aFolderWhereEveryoneWaitsHasNoRow(state: MenuSessionState) {
 
 @Test func aSessionKeepsItsPlaceInTheFolderWhenItGoesQuietOrWaits() {
     let items = board([
-        input("first", state: .idle, age: 60),
+        input("first", state: .leaseEnded, age: 60),
         input("second", state: .waitingForAnswer, age: 30),
         input("third"),
         input("new", age: -5),
@@ -146,11 +145,11 @@ func aFolderWhereEveryoneWaitsHasNoRow(state: MenuSessionState) {
     #expect(folders(items).first?.sessions.map(\.id) == ["first", "third", "new"])
 }
 
-@Test func shortIDsAreSharedOutAcrossWaitingWorkingAndIdleSessions() {
+@Test func shortIDsAreSharedOutAcrossWaitingWorkingAndQuietSessions() {
     let items = board([
         input("a-7f3a", state: .waitingForApproval),
         input("b-7f3a", age: 1),
-        input("c-7f3a", state: .idle, age: 2),
+        input("c-7f3a", state: .leaseEnded, age: 2),
     ])
     var ids: [String] = folders(items).flatMap(\.sessions).map(\.shortID)
     for case .waiting(let session) in items { ids.append(session.shortID) }

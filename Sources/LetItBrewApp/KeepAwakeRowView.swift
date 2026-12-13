@@ -2,46 +2,52 @@ import LetItBrewAppCore
 import SwiftUI
 
 struct KeepAwakeRowView: View {
+    let entry: MenuKeepAwakeEntry
+    @Binding var showsUntil: Bool
     @EnvironmentObject private var model: LetItBrewAppModel
     @Environment(\.menuSurface) private var surface
-    @State private var showsUntil = false
     @State private var untilTime = ManualSessionUntil.defaultTime(now: Date())
+    @State private var anchor = MenuAnchor()
 
     private var isNotch: Bool { surface == .notch }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             if let row = model.keepAwakeRow {
-                running(row)
+                runningLine(row)
             } else {
-                picker
+                switch (surface, entry) {
+                case (.menu, .presets):
+                    picker
+                case (.menu, .menu(let title)):
+                    MenuItemRow(title: title, action: openMenu) { MenuChevron() }
+                        .background(MenuAnchorReader(anchor: anchor))
+                        .accessibilityHint("Shows how long to keep your Mac awake")
+                case (.notch, _):
+                    EmptyView()
+                }
+                if showsUntil {
+                    untilLine
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: model.keepAwakeRow == nil) { showsUntil = false }
+        .onChange(of: showsUntil) { _, shows in
+            if shows { untilTime = ManualSessionUntil.defaultTime(now: Date()) }
+        }
     }
 
-    @ViewBuilder
-    private func running(_ row: MenuKeepAwakeRunningPresentation) -> some View {
-        if isNotch {
-            HStack(spacing: 12) {
-                sectionLabel
-                runningLine(row)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                sectionLabel
-                runningLine(row)
-            }
-        }
+    private func openMenu() {
+        KeepAwakeMenu.open(from: anchor, placement: .beside, model: model) { showsUntil = true }
     }
 
     private func runningLine(_ row: MenuKeepAwakeRunningPresentation) -> some View {
         HStack(spacing: 6) {
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
                 runningTitle(row)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isNotch ? Color.white : SnoozyColors.ink)
+                    .font(.system(size: 13, weight: isNotch ? .semibold : .regular))
+                    .foregroundStyle(isNotch ? Color.white : Color.primary)
                     .layoutPriority(1)
                 Text(row.detail)
                     .font(.system(size: 12))
@@ -62,6 +68,7 @@ struct KeepAwakeRowView: View {
                 .fixedSize()
                 .accessibilityLabel("End keep awake session")
         }
+        .padding(.horizontal, isNotch ? 8 : 9)
         .frame(height: 28)
     }
 
@@ -73,27 +80,20 @@ struct KeepAwakeRowView: View {
     }
 
     private var picker: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if isNotch {
-                HStack(spacing: 8) {
-                    sectionLabel
-                    Spacer(minLength: 8)
-                    HStack(spacing: 6) { chips }
-                }
-            } else {
-                sectionLabel
-                FillingRow(spacing: 6) { chips }
-            }
-            if showsUntil {
-                untilLine
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Keep awake for")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(EdgeInsets(top: 3, leading: 9, bottom: 2, trailing: 9))
+                .accessibilityAddTraits(.isHeader)
+            FillingRow(spacing: 5) { chips }
+                .padding(EdgeInsets(top: 4, leading: 9, bottom: 6, trailing: 9))
             if model.isPaused {
                 Text(MenuKeepAwakePresentationPolicy.pausedCaption)
-                    .font(.system(size: 12))
-                    .foregroundStyle(mutedColor)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: 17)
-                    .padding(.top, -1)
+                    .padding(EdgeInsets(top: 0, leading: 9, bottom: 4, trailing: 9))
             }
         }
     }
@@ -105,19 +105,11 @@ struct KeepAwakeRowView: View {
                 .buttonStyle(DurationChipStyle(surface: surface))
                 .accessibilityLabel(spoken(preset))
         }
-        untilButton
-        Button {
-            model.startManualSession(.indefinitely)
-        } label: {
-            if isNotch {
-                Text("∞").font(.system(size: 17))
-            } else {
-                Text("Indefinitely")
-            }
-        }
-        .buttonStyle(DurationChipStyle(surface: surface))
-        .help("Keep awake until you end it")
-        .accessibilityLabel("Indefinitely")
+        Button("Until…") { showsUntil.toggle() }
+            .buttonStyle(DurationChipStyle(surface: surface, isSelected: showsUntil))
+        Button("Indefinitely") { model.startManualSession(.indefinitely) }
+            .buttonStyle(DurationChipStyle(surface: surface))
+            .help("Keep awake until you end it")
     }
 
     private func spoken(_ preset: (label: String, length: ManualSessionLength)) -> String {
@@ -125,25 +117,10 @@ struct KeepAwakeRowView: View {
         return MenuDurationText(interval).spoken
     }
 
-    @ViewBuilder
-    private var untilButton: some View {
-        if showsUntil {
-            Button("Until…") { showsUntil = false }
-                .buttonStyle(DurationChipStyle(surface: surface, isSelected: true))
-        } else {
-            Button("Until…") {
-                untilTime = ManualSessionUntil.defaultTime(now: Date())
-                showsUntil = true
-            }
-            .buttonStyle(DurationChipStyle(surface: surface))
-        }
-    }
-
     private var untilLine: some View {
         HStack(spacing: 8) {
             Text("Until")
-                .fontWeight(.semibold)
-                .foregroundStyle(isNotch ? Color.white : SnoozyColors.ink)
+                .foregroundStyle(isNotch ? Color.white : Color.primary)
             DatePicker("Keep awake until", selection: $untilTime, displayedComponents: .hourAndMinute)
                 .labelsHidden()
                 .datePickerStyle(.field)
@@ -154,6 +131,9 @@ struct KeepAwakeRowView: View {
             .font(.system(size: 12))
             .foregroundStyle(mutedColor)
             Spacer(minLength: 8)
+            Button("Cancel") { showsUntil = false }
+                .buttonStyle(DurationChipStyle(surface: surface))
+                .fixedSize()
             Button("Start") {
                 model.startManualSession(.until(
                     ManualSessionUntil.deadline(for: untilTime, now: Date())
@@ -163,21 +143,12 @@ struct KeepAwakeRowView: View {
             .fixedSize()
         }
         .font(.system(size: 13))
-        .frame(height: 28)
-    }
-
-    private var sectionLabel: some View {
-        Text("Keep awake")
-            .font(.system(size: 12, weight: isNotch ? .medium : .semibold))
-            .foregroundStyle(isNotch ? SnoozyColors.notchMuted : SnoozyColors.ink)
-            .lineLimit(1)
-            .fixedSize()
-            .frame(height: 17)
-            .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, isNotch ? 8 : 9)
+        .frame(height: 30)
     }
 
     private var mutedColor: Color {
-        isNotch ? SnoozyColors.notchMuted : SnoozyColors.secondaryText
+        isNotch ? SnoozyColors.notchMuted : Color.secondary
     }
 }
 

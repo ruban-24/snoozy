@@ -2,19 +2,11 @@ import LetItBrewAppCore
 import SwiftUI
 
 extension SnoozyColors {
-    static let menuTime = dynamic(light: 0x1F2A66, dark: 0xF6D36B)
-    static let needsYouFill = dynamic(light: 0xFFF1E7, dark: 0x3A2A21)
-    static let needsYouStroke = dynamic(light: 0xF2711C, dark: 0xF2711C, lightAlpha: 0x70 / 255, darkAlpha: 0x70 / 255)
     static let moonDotEdge = dynamic(light: 0xAF8613, dark: 0xAF8613, lightAlpha: 0x4D / 255, darkAlpha: 0x4D / 255)
     static let quietGrey = dynamic(light: 0x8993A8, dark: 0x8993A8)
     static let notchMuted = dynamic(light: 0xC3CBDF, dark: 0xC3CBDF)
-    static let notchFaint = dynamic(light: 0xB2BDD2, dark: 0xB2BDD2)
-    static let notchDetail = dynamic(light: 0xDCD4BC, dark: 0xDCD4BC)
     static let notchInk = dynamic(light: 0x1B2350, dark: 0x1B2350)
-    static let notchTip = dynamic(light: 0x10131A, dark: 0x10131A)
     static let notchRule = Color.white.opacity(0x1F / 255)
-    static let notchSetupFill = moon.opacity(0x15 / 255)
-    static let notchSetupEdge = moon.opacity(0x55 / 255)
 }
 
 private struct MenuSurfaceKey: EnvironmentKey {
@@ -72,19 +64,6 @@ struct WarningSymbol: View {
     }
 }
 
-struct AgentLogoStack: View {
-    let toolIDs: [String]
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(toolIDs.prefix(3), id: \.self) { toolID in
-                AgentLogoWell(toolID: toolID, side: 20)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 struct DurationChipStyle: ButtonStyle {
     let surface: MenuSurface
     var isSelected = false
@@ -95,9 +74,9 @@ struct DurationChipStyle: ButtonStyle {
             .font(.system(size: 12, weight: weight))
             .lineLimit(1)
             .foregroundStyle(foreground)
-            .padding(.horizontal, isNotch ? 12 : 9)
+            .padding(.horizontal, isNotch ? 12 : 8)
             .frame(minWidth: isNotch ? 38 : nil, maxWidth: isNotch ? nil : .infinity)
-            .frame(height: isNotch ? 26 : 24)
+            .frame(height: isNotch ? 26 : 22)
             .background(background, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
             .modifier(SnoozyFocusRing(shape: Capsule(), color: isNotch ? SnoozyColors.moon : SnoozyColors.accent))
@@ -113,8 +92,8 @@ struct DurationChipStyle: ButtonStyle {
         switch (surface, isSelected) {
         case (.notch, true): SnoozyColors.notchInk
         case (.notch, false): .white
-        case (.menu, true): SnoozyColors.buttonInk
-        case (.menu, false): SnoozyColors.ink
+        case (.menu, true): .white
+        case (.menu, false): .primary
         }
     }
 
@@ -122,25 +101,8 @@ struct DurationChipStyle: ButtonStyle {
         switch (surface, isSelected) {
         case (.notch, true): SnoozyColors.moon
         case (.notch, false): SnoozyColors.notchButton
-        case (.menu, true): SnoozyColors.button
-        case (.menu, false): SnoozyColors.neutralButton
+        case (.menu, true): .accentColor
+        case (.menu, false): SnoozyColors.menuPill
         }
-    }
-}
-
-struct QuietButtonStyle: ButtonStyle {
-    let surface: MenuSurface
-
-    func makeBody(configuration: Configuration) -> some View {
-        let isNotch = surface == .notch
-        return configuration.label
-            .font(.system(size: 12, weight: .semibold))
-            .lineLimit(1)
-            .foregroundStyle(isNotch ? SnoozyColors.notchMuted : SnoozyColors.secondaryText)
-            .padding(.horizontal, 11)
-            .frame(minHeight: isNotch ? 28 : 24)
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .modifier(SnoozyFocusRing(shape: Capsule(), color: isNotch ? SnoozyColors.moon : SnoozyColors.accent))
-            .contentShape(Capsule())
     }
 }

@@ -1,14 +1,12 @@
 import CoreGraphics
 
 public enum SessionQuietCue: String, Equatable, Sendable {
-    case idle = "Idle"
     case noUpdate = "No update"
 
     public init?(_ state: MenuSessionState) {
         switch state {
-        case .idle: self = .idle
         case .leaseEnded: self = .noUpdate
-        case .working, .monitoring, .waitingForAnswer, .waitingForApproval: return nil
+        case .working, .monitoring, .waitingForAnswer, .waitingForApproval, .idle: return nil
         }
     }
 
@@ -19,22 +17,22 @@ public enum SessionQuietCue: String, Equatable, Sendable {
 }
 
 public enum SessionButtonMetrics {
-    public static let height: CGFloat = 30
-    public static let spacing: CGFloat = 6
-    public static let cueGap: CGFloat = 6
-    static let chromeWidth: CGFloat = 41
-    static let eyeWidth: CGFloat = 12
-    static let sharedCueChrome: CGFloat = 25
+    public static let height: CGFloat = 20
+    public static let spacing: CGFloat = 4
+    public static let cueGap: CGFloat = 4
+    static let chromeWidth: CGFloat = 29
+    static let eyeWidth: CGFloat = 15
+    static let sharedCueChrome: CGFloat = 17
     static let maximumPerLine = 3
-    static let minimumFolderWidth: CGFloat = 90
-    static let folderIconWidth: CGFloat = 25
+    static let minimumFolderWidth: CGFloat = 80
+    static let folderIconWidth: CGFloat = 22
 
     static func folderWidth(nameWidth: CGFloat, on surface: MenuSurface) -> CGFloat {
-        min(surface == .notch ? 166 : 140, max(minimumFolderWidth, folderIconWidth + nameWidth.rounded(.up)))
+        min(surface == .notch ? 166 : 130, max(minimumFolderWidth, folderIconWidth + nameWidth.rounded(.up)))
     }
 
     static func textCapacity(for textWidth: CGFloat) -> CGFloat {
-        [27, 43, 55].first { textWidth <= $0 } ?? textWidth.rounded(.up)
+        [26, 43, 51].first { textWidth <= $0 } ?? textWidth.rounded(.up)
     }
 
     static func width(textCapacity: CGFloat, hasEye: Bool, cueWidth: CGFloat?) -> CGFloat {
@@ -90,7 +88,7 @@ public struct SessionFolderPlan: Identifiable, Equatable, Sendable {
     public var height: CGFloat {
         let count = CGFloat(lines.count)
         let buttons = SessionButtonMetrics.height * count + SessionButtonMetrics.spacing * (count - 1)
-        return max(MenuBoardMetrics.rowHeight, 16 + buttons)
+        return max(MenuBoardMetrics.rowHeight, 10 + buttons)
     }
 
     public func sessions(in contents: MenuBoardContents) -> [MenuSessionPresentation] {
@@ -138,20 +136,19 @@ public struct SessionFolderPlan: Identifiable, Equatable, Sendable {
 }
 
 public enum MenuBoardMetrics {
-    public static let sectionHeaderHeight: CGFloat = 24
-    public static let rowHeight: CGFloat = 50
+    public static let sectionHeaderHeight: CGFloat = 20
+    public static let rowHeight: CGFloat = 30
     public static let notchTopPadding: CGFloat = 10
-    public static let notchBottomPadding: CGFloat = 16
+    public static let notchBottomPadding: CGFloat = 14
     static let maximumHeight: CGFloat = 320
 
     static func contentWidth(on surface: MenuSurface) -> CGFloat {
-        surface == .notch ? 472 : 344
+        surface == .notch ? 480 : 312
     }
 }
 
 public struct MenuBoardPlan: Equatable, Sendable {
     public enum Divider: Equatable, Sendable {
-        case row
         case quiet
     }
 
@@ -202,8 +199,9 @@ public struct MenuBoardPlan: Equatable, Sendable {
             return Row(
                 id: item.id,
                 content: content,
-                gap: Self.gap(after: previous, before: item, on: surface),
-                divider: surface == .menu ? Self.divider(after: previous, before: item) : nil,
+                gap: Self.gap(after: previous, before: item),
+                divider: surface == .menu && previous.map { Self.startsQuiet(item, after: $0) } == true
+                    ? .quiet : nil,
                 height: height,
                 startsQuietRows: previous.map { Self.startsQuiet(item, after: $0) } ?? false
             )
@@ -276,27 +274,12 @@ public struct MenuBoardPlan: Equatable, Sendable {
 
     private static func gap(
         after previous: MenuRepositoryLayoutItem?,
-        before item: MenuRepositoryLayoutItem,
-        on surface: MenuSurface
+        before item: MenuRepositoryLayoutItem
     ) -> CGFloat {
         guard let previous else { return 0 }
         if case .section = previous { return 0 }
-        if surface == .notch { return 6 }
-        if case .section = item { return 6 }
-        if case .waiting = previous, case .waiting = item { return 4 }
+        if case .section = item { return 4 }
         return startsQuiet(item, after: previous) ? 8 : 0
-    }
-
-    private static func divider(
-        after previous: MenuRepositoryLayoutItem?,
-        before item: MenuRepositoryLayoutItem
-    ) -> Divider? {
-        guard let previous else { return nil }
-        if startsQuiet(item, after: previous) { return .quiet }
-        switch (previous, item) {
-        case (.folder, .folder), (.folder, .hold), (.hold, .hold): return .row
-        default: return nil
-        }
     }
 
     private static func startsQuiet(
@@ -311,18 +294,12 @@ public struct MenuBoardPlan: Equatable, Sendable {
 
 public struct MenuBoardContents: Equatable, Sendable {
     public let sessions: [MenuSessionPresentation]
-    public let idle: [MenuSessionPresentation]
     public let holds: [MenuHoldPresentation]
 
-    public init(
-        sessions: [MenuSessionPresentation],
-        idle: [MenuSessionPresentation],
-        holds: [MenuHoldPresentation]
-    ) {
+    public init(sessions: [MenuSessionPresentation], holds: [MenuHoldPresentation]) {
         self.sessions = sessions
-        self.idle = idle
         self.holds = holds
-        sessionsByID = Dictionary((sessions + idle).map { ($0.id, $0) }) { first, _ in first }
+        sessionsByID = Dictionary(sessions.map { ($0.id, $0) }) { first, _ in first }
     }
 
     private let sessionsByID: [String: MenuSessionPresentation]

@@ -102,3 +102,10 @@ private func agentRows(_ states: [MenuSessionState]) -> [MenuSessionPresentation
     #expect(MenuKeepAwakePresentationPolicy.pausedCaption
             == "Starting one turns Snoozy back on.")
 }
+
+@Test func presetsSitInTheMenuOnlyWhileNothingKeepsTheMacAwake() {
+    #expect(MenuKeepAwakePresentationPolicy.entry(surface: .menu, keepsAwake: false) == .presets)
+    #expect(MenuKeepAwakePresentationPolicy.entry(surface: .menu, keepsAwake: true) == .menu(title: "Keep awake longer"))
+    #expect(MenuKeepAwakePresentationPolicy.entry(surface: .notch, keepsAwake: true) == .menu(title: "Keep awake longer"))
+    #expect(MenuKeepAwakePresentationPolicy.entry(surface: .notch, keepsAwake: false) == .menu(title: "Keep awake"))
+}

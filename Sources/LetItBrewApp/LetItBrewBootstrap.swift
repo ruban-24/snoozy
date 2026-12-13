@@ -134,10 +134,11 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
             designPreviewModel = LetItBrewAppModel.designPreview(menu: DesignPreviewMenuState.requested)
             let content = MenuBarContentView()
                 .environmentObject(designPreviewModel!)
-                .frame(width: 380, height: 570, alignment: .top)
+                .frame(width: 340, height: 520, alignment: .top)
+                .background(DesignPreviewMenuMaterial())
             showDesignPreviewWindow(
                 rootView: content,
-                size: NSSize(width: 380, height: 570),
+                size: NSSize(width: 340, height: 520),
                 title: "Snoozy Design Preview"
             )
         }

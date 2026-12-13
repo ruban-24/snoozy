@@ -12,7 +12,7 @@ public struct SessionCardPlacement: Equatable, Sendable {
     public let isAbove: Bool
 
     public static func width(on surface: MenuSurface) -> CGFloat {
-        surface == .notch ? 328 : 360
+        surface == .notch ? 328 : 320
     }
 
     public init(

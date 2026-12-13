@@ -205,6 +205,19 @@ extension LetItBrewAppModel {
     }
 }
 
+/// Stands in for the menu bar window's own material, so the preview shows the menu as it looks there.
+struct DesignPreviewMenuMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .menu
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
 struct NotchDesignPreview: View {
     let state: DesignPreviewNotchState
     @ObservedObject var model: LetItBrewAppModel

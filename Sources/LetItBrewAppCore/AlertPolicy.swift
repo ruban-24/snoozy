@@ -581,7 +581,7 @@ public enum AlertPolicy {
 }
 
 public enum AlertsTipPolicy {
-    public static let title = "Get alerts when an agent needs you?"
+    public static let title = "Alert me when an agent needs you"
     public static let detail = "Show a desktop alert after 30 seconds of waiting."
 
     public static func isShown(dismissed: Bool, desktopAlerts: Bool) -> Bool {

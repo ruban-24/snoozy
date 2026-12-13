@@ -22,13 +22,13 @@ private func input(
 }
 
 private let widths: [String: CGFloat] = [
-    "1h 3m": 36, "1h 1m": 35, "1h": 14, "59m": 27, "Idle": 21.4, "No update": 56,
-    "10h 20m": 48, "long": 70, "1h 23m": 43, "5h 3m": 36, "4h 56m": 44,
+    "1h 3m": 35.4, "1h 1m": 35.4, "1h": 14.4, "59m": 25.2, "No update": 57.8,
+    "10h 20m": 50.3, "long": 70, "1h 23m": 42.8, "5h 3m": 35.4, "4h 56m": 42.8,
 ]
 
 private func measure(_ text: String) -> CGFloat { widths[text] ?? 25 }
 
-private let nameWidths: [String: CGFloat] = ["teleprompter": 85.48, "exact-fit": 97, "one-over": 98, "overlong": 300]
+private let nameWidths: [String: CGFloat] = ["teleprompter": 80.92, "exact-fit": 62, "one-over": 63, "overlong": 300]
 
 private func measureName(_ name: String) -> CGFloat { nameWidths[name] ?? 40 }
 
@@ -36,9 +36,6 @@ private func contents(_ inputs: [SessionMenuInput], holds: [HoldRecord] = []) ->
     let order = inputs.map(\.id)
     return MenuBoardContents(
         sessions: MenuSessionPresentationPolicy.rows(from: inputs, now: now, previousIDs: order),
-        idle: MenuSessionPresentationPolicy.idleRows(
-            from: inputs, now: now, previousIDs: order, isAlive: { _ in true }
-        ),
         holds: MenuHoldPresentationPolicy.rows(from: holds, now: now)
     )
 }
@@ -56,7 +53,6 @@ private func plan(
                 from: contents.sessions.filter { !$0.isWaiting },
                 previousIDs: inputs.map(\.repositoryPath).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
             ),
-            idle: contents.idle,
             holds: contents.holds,
             order: inputs.map(\.id)
         ),
@@ -93,49 +89,55 @@ private let mixedCase = [
     input("a-0007", tool: "claude", folder: "/work/notes", state: .idle),
 ]
 
-@Test func theRealCaseIs232PointsInTheMenuAnd242InTheNotch() {
-    let menuPadding: CGFloat = 8
-    #expect(plan(realCase).height + menuPadding == 232)
-    #expect(plan(realCase, on: .notch).height == 242)
+@Test func theRealCaseIs140PointsInTheMenuAndTheNotch() {
+    #expect(plan(realCase).height == 140)
+    #expect(plan(realCase, on: .notch).height == 140)
 }
 
-@Test func theMixedCaseIs302PointsInTheMenu() {
-    let menuPadding: CGFloat = 8
-    let plan = plan(mixedCase)
+@Test func theMixedCaseIs158PointsAndLeavesItsIdleSessionOut() {
+    for surface in [MenuSurface.menu, .notch] {
+        let plan = plan(mixedCase, on: surface)
 
-    #expect(plan.height + menuPadding == 302)
-    #expect(plan.hasWaiting)
-    #expect(plan.rows.map(\.gap) == [0, 0, 6, 0, 0, 8])
-    #expect(plan.rows.map(\.divider) == [nil, nil, nil, nil, .row, .quiet])
+        #expect(plan.height == 158)
+        #expect(plan.hasWaiting)
+        #expect(plan.rows.map(\.id) == [
+            .section(.needsYou), .waiting("a-2db1"), .section(.working), .folder("/work/snoozy"), .folder("/work/website"),
+        ])
+        #expect(plan.rows.map(\.gap) == [0, 0, 4, 0, 0])
+        #expect(plan.rows.allSatisfy { $0.divider == nil })
+    }
 }
 
-@Test func theNotchSpacesItsCardsWithoutDividers() {
-    let plan = plan(mixedCase, on: .notch)
-
-    #expect(plan.rows.map(\.gap) == [0, 0, 6, 0, 6, 6])
-    #expect(plan.rows.allSatisfy { $0.divider == nil })
-}
-
-@Test func waitingRowsKeepASmallGapInTheMenu() {
+@Test func waitingRowsSitTogetherLikeFolders() {
     let waits = [input("one", state: .waitingForApproval), input("two", state: .waitingForAnswer), input("three")]
 
-    #expect(plan(waits).rows.map(\.gap) == [0, 0, 4, 6, 0])
-    #expect(plan(waits, on: .notch).rows.map(\.gap) == [0, 0, 6, 6, 0])
+    #expect(plan(waits).rows.map(\.gap) == [0, 0, 0, 4, 0])
+    #expect(plan(waits, on: .notch).rows.map(\.gap) == [0, 0, 0, 4, 0])
+    #expect(plan(waits).rows.map(\.height) == [20, 30, 30, 20, 30])
 }
 
-@Test func foldersAndHoldsAreRuledApart() {
+@Test func foldersAndHoldsHaveNoRulesBetweenThem() {
     let holds = [HoldRecord(pid: 7, label: "make", startedAt: now), HoldRecord(pid: 8, label: "test", startedAt: now)]
 
-    #expect(plan([input("one")], holds: holds).rows.map(\.divider) == [nil, nil, .row, .row])
+    #expect(plan([input("one")], holds: holds).rows.map(\.divider) == [nil, nil, nil, nil])
+    #expect(plan([input("one")], holds: holds).rows.map(\.height) == [20, 30, 30, 30])
+}
+
+@Test func aQuietFolderIsRuledOffInTheMenuOnly() {
+    let sessions = [input("busy", folder: "/work/a"), input("ended", folder: "/work/b", state: .leaseEnded)]
+
+    #expect(plan(sessions).rows.map(\.divider) == [nil, nil, .quiet])
+    #expect(plan(sessions).rows.map(\.gap) == [0, 0, 8])
+    #expect(plan(sessions, on: .notch).rows.map(\.divider) == [nil, nil, nil])
 }
 
 @Test(arguments: [
-    (1, 50.0, [0..<1]),
-    (3, 50.0, [0..<3]),
-    (4, 82.0, [0..<3, 3..<4]),
-    (6, 82.0, [0..<3, 3..<6]),
-    (7, 118.0, [0..<3, 3..<6, 6..<7]),
-    (12, 154.0, [0..<3, 3..<6, 6..<9, 9..<12]),
+    (1, 30.0, [0..<1]),
+    (3, 30.0, [0..<3]),
+    (4, 54.0, [0..<3, 3..<4]),
+    (6, 54.0, [0..<3, 3..<6]),
+    (7, 78.0, [0..<3, 3..<6, 6..<7]),
+    (12, 102.0, [0..<3, 3..<6, 6..<9, 9..<12]),
 ])
 func buttonsFitThreeToALine(count: Int, height: CGFloat, lines: [Range<Int>]) {
     let sessions = (0..<count).map { input("s-\(1_000 + $0)", minutes: Double($0 + 2)) }
@@ -147,53 +149,61 @@ func buttonsFitThreeToALine(count: Int, height: CGFloat, lines: [Range<Int>]) {
     }
 }
 
-@Test func threeHourLongTimesWrapInTheMenuButNotInTheNotch() {
-    let sessions = (1...3).map { input("s-\($0)", minutes: 63) }
+@Test func threeTenHourTimesWrapInTheMenuButNotInTheNotch() {
+    let sessions = (1...3).map { input("s-\($0)", minutes: 620) }
 
-    #expect(folder(plan(sessions)).slots.map(\.width) == [84, 84, 84])
+    #expect(folder(plan(sessions)).slots.map(\.width) == [80, 80, 80])
     #expect(folder(plan(sessions)).lines == [0..<2, 2..<3])
     #expect(folder(plan(sessions, on: .notch)).lines == [0..<3])
 }
 
-@Test(arguments: [(5.0, 68.0), (63, 84), (83, 84), (620, 96)])
+@Test(arguments: [(5.0, 55.0), (63, 72), (83, 72), (620, 80)])
 func buttonWidthsComeInThreeSizes(minutes: Double, width: CGFloat) {
     #expect(folder(plan([input("one", minutes: minutes)])).slots.map(\.width) == [width])
 }
 
 @Test func anEvenLongerTimeGetsTheWidthItNeeds() {
     #expect(SessionButtonMetrics.textCapacity(for: 69.2) == 70)
-    #expect(SessionButtonMetrics.width(textCapacity: 70, hasEye: false, cueWidth: nil) == 111)
+    #expect(SessionButtonMetrics.width(textCapacity: 70, hasEye: false, cueWidth: nil) == 99)
 }
 
 @Test func monitoringAddsRoomForTheEye() {
     let sessions = [input("a", minutes: 41), input("b", minutes: 12), input("c", state: .monitoring, minutes: 63)]
     let folder = folder(plan(sessions))
 
-    #expect(folder.slots.map(\.width) == [68, 68, 96])
+    #expect(folder.slots.map(\.width) == [55, 55, 87])
     #expect(folder.slots.map(\.hasEye) == [false, false, true])
     #expect(folder.lines == [0..<3])
 }
 
 @Test func aQuietFolderSharesOneCueAndGivesUpItsRoom() {
-    let idle = folder(plan([input("busy", folder: "/work/other")] + (1...3).map { input("s-\($0)", state: .idle) }), at: 1)
-    #expect(idle.sharedCue == .idle)
-    #expect(idle.slots.map(\.cue) == [nil, nil, nil])
-    #expect(idle.lines == [0..<2, 2..<3])
+    let ended = folder(plan([input("busy", folder: "/work/other")] + (1...3).map { input("s-\($0)", state: .leaseEnded) }), at: 1)
 
-    let ended = folder(plan([input("ended", state: .leaseEnded)]))
     #expect(ended.sharedCue == .noUpdate)
+    #expect(ended.slots.map(\.cue) == [nil, nil, nil])
+    #expect(ended.lines == [0..<2, 2..<3])
 }
 
-@Test func aMixedFolderPutsTheCueOnEachQuietButton() {
+@Test func aMixedFolderPutsTheCueOnEachQuietButtonAndLeavesIdleOut() {
     let folder = folder(plan([input("busy"), input("idle", state: .idle), input("ended", state: .leaseEnded)]))
 
     #expect(folder.sharedCue == nil)
-    #expect(folder.slots.map(\.cue) == [nil, .idle, .noUpdate])
-    #expect(folder.slots.map(\.width) == [68, 96, 130])
+    #expect(folder.slots.map(\.id) == ["busy", "ended"])
+    #expect(folder.slots.map(\.cue) == [nil, .noUpdate])
+    #expect(folder.slots.map(\.width) == [55, 117])
+}
+
+@Test func aSessionThatGoesIdleWhileTheBoardIsOpenLeavesAnEmptyPlace() {
+    let opened = plan([input("one"), input("two")])
+    let live = contents([input("one"), input("two", state: .idle)])
+
+    #expect(live.session("two") == nil)
+    #expect(folder(opened).sessions(in: live).map(\.id) == ["one"])
+    #expect(opened.focusTarget(afterRemoving: "two", in: live) == .open("one"))
 }
 
 @Test func theBoardStopsGrowingAt320Points() {
-    let sessions = (0..<8).map { input("s-\($0)", folder: "/work/p\($0)") }
+    let sessions = (0..<11).map { input("s-\($0)", folder: "/work/p\($0)") }
 
     #expect(plan(sessions).height == 320)
     #expect(plan(sessions, on: .notch).height == 320)
@@ -207,7 +217,7 @@ func buttonWidthsComeInThreeSizes(minutes: Double, width: CGFloat) {
         let session = contents([input(slots[index].id, minutes: minutes)]).sessions[0]
         return slots[index].time(for: session, measure: measure)
     }
-    #expect(slots.map(\.width) == [68, 68])
+    #expect(slots.map(\.width) == [55, 55])
     #expect(shown(0, minutes: 59) == .regular("59m"))
     #expect(shown(0, minutes: 60) == .regular("1h"))
     #expect(shown(0, minutes: 61) == .clock("1:01"))
@@ -239,8 +249,8 @@ func buttonWidthsComeInThreeSizes(minutes: Double, width: CGFloat) {
 }
 
 @Test func anEmptyWorkingHeadingDoesNotCountTheQuietRowsBelowIt() {
-    let opened = plan([input("busy", folder: "/work/a"), input("idle", folder: "/work/b", state: .idle)])
-    let remaining = contents([input("idle", folder: "/work/b", state: .idle)])
+    let opened = plan([input("busy", folder: "/work/a"), input("ended", folder: "/work/b", state: .leaseEnded)])
+    let remaining = contents([input("ended", folder: "/work/b", state: .leaseEnded)])
 
     #expect(opened.rows.filter { opened.isVacant($0, in: remaining) }.map(\.id)
         == [.section(.working), .folder("/work/a")])
@@ -283,7 +293,7 @@ func buttonWidthsComeInThreeSizes(minutes: Double, width: CGFloat) {
     let live = contents(all)
 
     #expect(folder(opened).slots.map(\.id) == ["a-7f3a", "a-c5b0"])
-    #expect(folder(opened).slots.map(\.width) == [68, 68])
+    #expect(folder(opened).slots.map(\.width) == [55, 55])
     #expect(folder(opened).slots.map { slot in
         live.session(slot.id).flatMap { slot.time(for: $0, measure: measure) }
     } == [.regular("18m"), .regular("18m")])
@@ -308,7 +318,7 @@ func buttonWidthsComeInThreeSizes(minutes: Double, width: CGFloat) {
 
     #expect(opened.hasLine(below: "s-1"))
     #expect(!opened.hasLine(below: "s-4"))
-    #expect(opened.slot("s-4")?.width == 68)
+    #expect(opened.slot("s-4")?.width == 55)
     #expect(opened.slot("gone") == nil)
 }
 
@@ -318,19 +328,26 @@ func buttonWidthsComeInThreeSizes(minutes: Double, width: CGFloat) {
     #expect(opened.repeatedFolderNames == ["app"])
 }
 
-@Test func aLongFolderNameKeepsItsWidthAndTheButtonsWrapInstead() {
+@Test func teleprompterKeepsItsThreeButtonsOnOneLine() {
     let three = [303.0, 26, 4].enumerated().map { input("t-\($0)", folder: "/work/teleprompter", minutes: $1) }
     let four = [296.0, 10, 2, 19].enumerated().map { input("t-\($0)", folder: "/work/teleprompter", minutes: $1) }
 
-    #expect(folder(plan(three)).lines == [0..<2, 2..<3])
+    #expect(folder(plan(three)).lines == [0..<3])
     #expect(folder(plan(three, on: .notch)).lines == [0..<3])
-    #expect(folder(plan(four)).lines == [0..<2, 2..<4])
+    #expect(folder(plan(four)).lines == [0..<3, 3..<4])
     #expect(folder(plan(four, on: .notch)).lines == [0..<3, 3..<4])
 }
 
+@Test func aLongFolderNameKeepsItsWidthAndTheButtonsWrapInstead() {
+    let three = [303.0, 26, 4].enumerated().map { input("t-\($0)", folder: "/work/overlong", minutes: $1) }
+
+    #expect(folder(plan(three)).lines == [0..<2, 2..<3])
+    #expect(folder(plan(three, on: .notch)).lines == [0..<3])
+}
+
 @Test(arguments: [("exact-fit", [0..<3]), ("one-over", [0..<2, 2..<3])])
-func threeShortButtonsShareALineOnlyWhileTheNameStillFits(name: String, lines: [Range<Int>]) {
-    let sessions = (0..<3).map { input("s-\($0)", folder: "/work/\(name)", minutes: 5) }
+func threeHourButtonsShareALineOnlyWhileTheNameStillFits(name: String, lines: [Range<Int>]) {
+    let sessions = (0..<3).map { input("s-\($0)", folder: "/work/\(name)", minutes: 63) }
 
     #expect(folder(plan(sessions)).lines == lines)
 }

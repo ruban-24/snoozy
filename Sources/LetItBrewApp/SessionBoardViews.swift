@@ -3,9 +3,9 @@ import LetItBrewAppCore
 import SwiftUI
 
 enum SessionTextMeasure {
-    private static var timeFont: NSFont { .monospacedDigitSystemFont(ofSize: 12, weight: .medium) }
+    private static var timeFont: NSFont { .monospacedDigitSystemFont(ofSize: 11.5, weight: .medium) }
     private static var detailFont: NSFont { .monospacedDigitSystemFont(ofSize: 12, weight: .regular) }
-    private static var folderNameFont: NSFont { .systemFont(ofSize: 13.5, weight: .semibold) }
+    private static var folderNameFont: NSFont { .systemFont(ofSize: 13, weight: .medium) }
 
     static func width(_ text: String) -> CGFloat {
         (text as NSString).size(withAttributes: [.font: timeFont]).width
@@ -75,8 +75,8 @@ private extension View {
     func sessionFocusRing(_ isFocused: Bool, on surface: MenuSurface) -> some View {
         overlay {
             if isFocused {
-                Capsule().inset(by: -4).strokeBorder(
-                    surface == .notch ? SnoozyColors.moon : SnoozyColors.accent, lineWidth: 2
+                Capsule().inset(by: -3).strokeBorder(
+                    surface == .notch ? SnoozyColors.moon : Color.accentColor, lineWidth: 2
                 )
             }
         }
@@ -136,32 +136,20 @@ struct SessionFolderRow: View {
         let sessions = folder.sessions(in: contents)
         let sharesCue = folder.sharedCue(in: contents) != nil
         HStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "folder")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(isNotch ? SnoozyColors.notchMuted : SnoozyColors.secondaryText)
-                    .frame(width: 17, height: 17)
-                Text(folder.project)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(isNotch ? Color.white : SnoozyColors.ink)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(height: 18)
-            }
-            .help(folder.id)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityHidden(true)
+            FolderLabel(project: folder.project)
+                .help(folder.id)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
 
             if let cue = folder.sharedCue {
-                HStack(spacing: 5) {
-                    StatusDot(color: SnoozyColors.quietGrey, size: 6)
+                HStack(spacing: 4) {
+                    StatusDot(color: SnoozyColors.quietGrey, size: 5)
                     Text(cue.rawValue)
-                        .font(.system(size: 12))
-                        .foregroundStyle(isNotch ? SnoozyColors.notchMuted : SnoozyColors.secondaryText)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(isNotch ? SnoozyColors.notchMuted : Color.secondary)
                         .fixedSize()
-                        .frame(height: 17)
                 }
-                .padding(.trailing, 14 - SessionButtonMetrics.spacing)
+                .padding(.trailing, 8 - SessionButtonMetrics.spacing)
                 .opacity(sharesCue ? 1 : 0)
                 .accessibilityHidden(true)
             }
@@ -188,17 +176,33 @@ struct SessionFolderRow: View {
             .fixedSize()
             .padding(.leading, SessionButtonMetrics.spacing)
         }
-        .padding(.horizontal, isNotch ? 12 : 10)
+        .padding(.horizontal, isNotch ? 8 : 9)
         .frame(height: folder.height)
-        .background {
-            if isNotch {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(SnoozyColors.notchRow)
-            }
-        }
+        .rowHoverHighlight(surface)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(SessionSpeech.folder(
             project: folder.project, path: folder.id, count: sessions.count, repeats: repeatsName
         ))
+    }
+}
+
+struct FolderLabel: View {
+    let project: String
+    @Environment(\.menuSurface) private var surface
+
+    var body: some View {
+        let isNotch = surface == .notch
+        HStack(spacing: 7) {
+            Image(systemName: "folder")
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(isNotch ? SnoozyColors.notchMuted : Color.secondary)
+                .frame(width: 15, height: 15)
+            Text(project)
+                .font(.system(size: 13, weight: isNotch ? .medium : .regular))
+                .foregroundStyle(isNotch ? Color.white : Color.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
     }
 }
 
@@ -285,54 +289,52 @@ private struct SessionTimeButton: View {
     private var label: some View {
         let time = slot.time(for: session, measure: SessionTextMeasure.width)
         return HStack(spacing: 0) {
-            well
+            PillLogo(toolID: session.toolID)
+                .overlay(alignment: .bottomTrailing) { lateCue }
             if slot.hasEye {
                 Image(systemName: "eye")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(detailColor)
-                    .frame(width: 14, height: 14)
+                    .frame(width: 12, height: 12)
                     .opacity(session.isMonitoring ? 1 : 0)
-                    .padding(.leading, 4)
+                    .padding(.leading, 3)
             }
             if let cue = slot.cue {
                 Text(cue.rawValue)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(detailColor)
                     .fixedSize()
                     .opacity(SessionQuietCue(session.state) == cue ? 1 : 0)
                     .padding(.leading, SessionButtonMetrics.cueGap)
             }
             timeText(time)
-                .padding(.leading, gap(before: time))
+                .padding(.leading, 4)
         }
-        .padding(.leading, isClock(time) ? 3 : 4)
-        .padding(.trailing, isClock(time) ? 3 : 9)
-    }
-
-    private var well: some View {
-        RoundLogoWell(toolID: session.toolID, side: 22, logoSide: 16)
-            .overlay(alignment: .bottomTrailing) { lateCue }
+        .padding(.leading, 3)
+        .padding(.trailing, 7)
     }
 
     @ViewBuilder
     private var lateCue: some View {
         if session.isWaiting {
-            StatusDot(color: SnoozyColors.orange, size: 6)
+            StatusDot(color: SnoozyColors.orange, size: 5)
+                .offset(x: 1, y: 1)
         } else if session.isMonitoring, !slot.hasEye {
             Image(systemName: "eye")
-                .font(.system(size: 7, weight: .medium))
+                .font(.system(size: 6, weight: .medium))
                 .foregroundStyle(SnoozyColors.logoFallback)
                 .padding(1)
                 .background(Capsule().fill(SnoozyColors.logoWell))
                 .offset(x: 3, y: 2)
         } else if let cue = SessionQuietCue(session.state), slot.cue != cue, !sharesCue {
-            StatusDot(color: SnoozyColors.quietGrey, size: 6)
+            StatusDot(color: SnoozyColors.quietGrey, size: 5)
+                .offset(x: 1, y: 1)
         }
     }
 
     private var detailColor: Color {
-        if isSelected { return SnoozyColors.buttonInk }
-        return surface == .notch ? SnoozyColors.notchMuted : SnoozyColors.secondaryText
+        if isSelected { return surface == .notch ? SnoozyColors.notchInk : .white }
+        return surface == .notch ? SnoozyColors.notchMuted : Color.secondary
     }
 
     @ViewBuilder
@@ -340,27 +342,15 @@ private struct SessionTimeButton: View {
         switch time {
         case .regular(let text):
             Text(text)
-                .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .frame(height: 17)
+                .font(.system(size: 11.5, weight: .medium).monospacedDigit())
                 .fixedSize()
         case .clock(let text):
             Text(text)
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .frame(height: 14)
+                .font(.system(size: 10.5, weight: .medium).monospacedDigit())
                 .fixedSize()
         case nil:
             EmptyView()
         }
-    }
-
-    private func isClock(_ time: SessionTimeText?) -> Bool {
-        if case .clock = time { return true }
-        return false
-    }
-
-    private func gap(before time: SessionTimeText?) -> CGFloat {
-        if isClock(time) { return 3 }
-        return slot.hasEye ? 4 : 6
     }
 }
 
@@ -377,18 +367,7 @@ private struct SessionTimeButtonStyle: ButtonStyle {
             .foregroundStyle(ink)
             .frame(width: width, height: SessionButtonMetrics.height)
             .background(fill, in: Capsule())
-            .overlay {
-                if isHovered, !isSelected {
-                    Capsule().strokeBorder(highlight, lineWidth: 1)
-                } else if !isSelected {
-                    Capsule().strokeBorder(SnoozyColors.edge, lineWidth: 0.5)
-                }
-            }
-            .overlay {
-                if configuration.isPressed {
-                    Capsule().strokeBorder(ink, lineWidth: 1.5)
-                }
-            }
+            .opacity(configuration.isPressed ? 0.75 : 1)
             .sessionFocusRing(isFocused, on: surface)
             .contentShape(Capsule())
             .onChange(of: configuration.isPressed) { _, isPressed in
@@ -398,17 +377,15 @@ private struct SessionTimeButtonStyle: ButtonStyle {
 
     private var isNotch: Bool { surface == .notch }
 
-    private var highlight: Color { isNotch ? SnoozyColors.moon : SnoozyColors.accent }
-
     private var ink: Color {
-        if isSelected { return SnoozyColors.buttonInk }
-        return isNotch ? .white : SnoozyColors.ink
+        if isSelected { return isNotch ? SnoozyColors.notchInk : .white }
+        return isNotch ? .white : .primary
     }
 
     private var fill: Color {
-        if isSelected { return SnoozyColors.button }
-        if isNotch { return SnoozyColors.notchButton }
-        return isHovered ? SnoozyColors.neutralButton : SnoozyColors.inset
+        if isSelected { return isNotch ? SnoozyColors.moon : .accentColor }
+        if isNotch { return isHovered ? Color.white.opacity(0.18) : SnoozyColors.notchButton }
+        return isHovered ? SnoozyColors.menuPillHover : SnoozyColors.menuPill
     }
 }
 
@@ -422,7 +399,7 @@ private struct StopTrackingStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(ink)
-            .background(isHovered ? SnoozyColors.button : restFill, in: Capsule())
+            .background(isHovered ? hoverFill : restFill, in: Capsule())
             .overlay {
                 if configuration.isPressed {
                     Capsule().strokeBorder(ink, lineWidth: 1.5)
@@ -435,12 +412,16 @@ private struct StopTrackingStyle: ButtonStyle {
     }
 
     private var ink: Color {
-        if isHovered { return SnoozyColors.buttonInk }
-        return surface == .notch ? .white : SnoozyColors.ink
+        if isHovered { return surface == .notch ? SnoozyColors.notchInk : .white }
+        return surface == .notch ? .white : .primary
+    }
+
+    private var hoverFill: Color {
+        surface == .notch ? SnoozyColors.moon : .accentColor
     }
 
     private var restFill: Color {
-        surface == .notch ? SnoozyColors.notchButton : SnoozyColors.neutralButton
+        surface == .notch ? SnoozyColors.notchButton : SnoozyColors.menuPill
     }
 }
 
@@ -463,7 +444,7 @@ struct WaitingSessionRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if session.agentPID == nil {
                 summary
                     .accessibilityElement(children: .ignore)
@@ -486,39 +467,34 @@ struct WaitingSessionRow: View {
                 .accessibilityAction(named: "Stop tracking") { actions.stopTracking(session) }
             }
 
-            ZStack(alignment: .trailing) {
-                Text((session.isWaiting ? session.waitingTime : session.activeTime)?.text ?? "")
-                    .font(.system(size: 12).monospacedDigit())
-                    .foregroundStyle(isNotch ? SnoozyColors.notchFaint : SnoozyColors.tertiaryText)
-                    .lineLimit(1)
-                    .opacity(showsStop ? 0 : 1)
-                    .accessibilityHidden(true)
-                Button { actions.stopTracking(session) } label: {
-                    Image(systemName: "eye.slash")
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(width: 26, height: 26)
-                }
-                .buttonStyle(StopTrackingStyle(
-                    surface: surface,
-                    isFocused: focus.keyboard.wrappedValue == stopFocus,
-                    isVisible: showsStop
-                ))
-                .focusEffectDisabled()
-                .allowsHitTesting(showsStop)
-                .menuFocus(focus, stopFocus)
-                .activatesOnReturn { actions.stopTracking(session) }
-                .help("Stop tracking")
-                .accessibilityLabel(SessionSpeech.stopTracking(session, shortID: item.shortID))
-                .accessibilityHint("The agent keeps running")
+            Button { actions.stopTracking(session) } label: {
+                Image(systemName: "eye.slash")
+                    .font(.system(size: 9.5, weight: .medium))
+                    .frame(width: 20, height: 20)
             }
-            .frame(width: 52, alignment: .trailing)
+            .buttonStyle(StopTrackingStyle(
+                surface: surface,
+                isFocused: focus.keyboard.wrappedValue == stopFocus,
+                isVisible: showsStop
+            ))
+            .focusEffectDisabled()
+            .allowsHitTesting(showsStop)
+            .menuFocus(focus, stopFocus)
+            .activatesOnReturn { actions.stopTracking(session) }
+            .help("Stop tracking")
+            .accessibilityLabel(SessionSpeech.stopTracking(session, shortID: item.shortID))
+            .accessibilityHint("The agent keeps running")
         }
-        .padding(.horizontal, isNotch ? 12 : 10)
+        .padding(.horizontal, isNotch ? 8 : 9)
         .frame(height: MenuBoardMetrics.rowHeight)
-        .background { background }
+        .background {
+            if isHovered {
+                shape.fill(isNotch ? SnoozyColors.notchRowHover : SnoozyColors.menuRowHover)
+            }
+        }
         .overlay {
             if focus.keyboard.wrappedValue == openFocus {
-                shape.inset(by: 2).strokeBorder(isNotch ? SnoozyColors.moon : SnoozyColors.accent, lineWidth: 2)
+                shape.inset(by: 1).strokeBorder(isNotch ? SnoozyColors.moon : Color.accentColor, lineWidth: 2)
             }
         }
         .contentShape(Rectangle())
@@ -529,56 +505,26 @@ struct WaitingSessionRow: View {
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: isNotch ? 12 : 10, style: .continuous)
-    }
-
-    @ViewBuilder
-    private var background: some View {
-        if session.isWaiting {
-            shape.fill(SnoozyColors.needsYouFill)
-                .overlay(shape.strokeBorder(SnoozyColors.needsYouStroke, lineWidth: 0.5))
-        } else if isNotch {
-            shape.fill(SnoozyColors.notchRow)
-        }
+        RoundedRectangle(cornerRadius: isNotch ? 8 : 6, style: .continuous)
     }
 
     private var summary: some View {
-        HStack(spacing: 10) {
-            AgentLogoWell(toolID: session.toolID, side: 32)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(session.project)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(isNotch ? Color.white : SnoozyColors.ink)
+        HStack(spacing: 6) {
+            FolderLabel(project: session.project)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 4) {
+                PillLogo(toolID: session.toolID)
+                Text([session.state.needsYouLabel, session.waitingTime?.text].compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 11.5, weight: .medium).monospacedDigit())
                     .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(height: 18)
-                HStack(spacing: 5) {
-                    StatusDot(color: dotColor, size: 6)
-                    HStack(spacing: 0) {
-                        Text(session.toolName)
-                            .truncationMode(.middle)
-                        Text(" · \(session.stateText)")
-                            .fixedSize()
-                    }
-                    .font(.system(size: 12))
-                    .foregroundStyle(detailColor)
-                    .lineLimit(1)
-                }
-                .frame(height: 17)
+                    .fixedSize()
             }
-            Spacer(minLength: 0)
+            .foregroundStyle(SnoozyColors.needsYouPillText)
+            .padding(.leading, 3)
+            .padding(.trailing, 7)
+            .frame(height: SessionButtonMetrics.height)
+            .background(SnoozyColors.needsYouPill, in: Capsule())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var dotColor: Color {
-        if session.isWaiting { return SnoozyColors.orange }
-        return session.isWorking ? SnoozyColors.connected : SnoozyColors.quietGrey
-    }
-
-    private var detailColor: Color {
-        if session.isWaiting { return SnoozyColors.needsYouText }
-        return isNotch ? SnoozyColors.notchMuted : SnoozyColors.secondaryText
     }
 }
 

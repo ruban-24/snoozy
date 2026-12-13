@@ -3,10 +3,10 @@ import Foundation
 import Testing
 @testable import LetItBrewAppCore
 
-private let menu = CGSize(width: 380, height: 533)
+private let menu = CGSize(width: 340, height: 533)
 private let islandSize = CGSize(width: 560, height: 455)
 private let islandOrigin = CGPoint(x: 32, y: 42)
-private let islandContent = CGSize(width: 496, height: 455 - 42 - 16)
+private let islandContent = CGSize(width: 496, height: 455 - 42 - 14)
 
 @Test func theCardSitsUnderItsButtonAsInTheHoverMockup() {
     let button = CGRect(x: 146, y: 314, width: 68, height: 30)
@@ -14,7 +14,7 @@ private let islandContent = CGSize(width: 496, height: 455 - 42 - 16)
         button: button, surface: .menu, contentSize: menu, height: 56, prefersAbove: false
     )
 
-    #expect(placement.frame == CGRect(x: 10, y: 354, width: 360, height: 56))
+    #expect(placement.frame == CGRect(x: 10, y: 354, width: 320, height: 56))
     #expect(placement.frame.minX + placement.pointerX == 180)
     #expect(!placement.isAbove)
 }

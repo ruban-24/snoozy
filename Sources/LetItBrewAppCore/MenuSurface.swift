@@ -15,14 +15,5 @@ public enum MenuSection: Hashable, Sendable {
 }
 
 public enum MenuSectionOrderPolicy {
-    public static func sections(surface: MenuSurface, hasWaiting: Bool) -> [MenuSection] {
-        switch surface {
-        case .notch:
-            [.header, .notices, .board, .keepAwake, .alertsTip, .footer]
-        case .menu where hasWaiting:
-            [.header, .board, .keepAwake, .notices, .alertsTip, .footer]
-        case .menu:
-            [.header, .keepAwake, .notices, .board, .alertsTip, .footer]
-        }
-    }
+    public static let sections: [MenuSection] = [.header, .keepAwake, .notices, .board, .alertsTip, .footer]
 }

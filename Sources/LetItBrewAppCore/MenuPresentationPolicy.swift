@@ -49,6 +49,14 @@ public enum MenuSessionState: Equatable, Sendable {
         self == .working || self == .monitoring
     }
 
+    public var needsYouLabel: String? {
+        switch self {
+        case .waitingForApproval: "Needs approval"
+        case .waitingForAnswer: "Needs an answer"
+        case .working, .monitoring, .leaseEnded, .idle: nil
+        }
+    }
+
     private static let leaseHours = Int(
         (LetItBrewCore.Settings().monitoringHoldLimit / 3_600).rounded()
     )
@@ -171,7 +179,7 @@ public struct MenuRepositoryPresentation: Identifiable, Equatable, Sendable {
 }
 
 public enum MenuBoardSection: String, Equatable, Sendable {
-    case needsYou = "Needs You"
+    case needsYou = "Needs you"
     case working = "Working"
 
     public var title: String { rawValue }
@@ -358,13 +366,11 @@ public enum MenuBoardLayoutPolicy {
     public static func items(
         waiting: [MenuSessionPresentation],
         groups: [MenuRepositoryPresentation],
-        idle: [MenuSessionPresentation] = [],
         holds: [MenuHoldPresentation] = [],
         order: [String] = []
     ) -> [MenuRepositoryLayoutItem] {
-        let idle = waiting.isEmpty && groups.isEmpty ? [] : idle
         let active = groups.flatMap { $0.sessions.map(\.session) }
-        let shortIDs = Dictionary(grouping: waiting + active + idle, by: \.repositoryID).values
+        let shortIDs = Dictionary(grouping: waiting + active, by: \.repositoryID).values
             .reduce(into: [String: String]()) { result, sessions in
                 result.merge(MenuRepositoryPresentationPolicy.uniqueShortIDs(for: sessions.map(\.id))) { $1 }
             }
@@ -372,19 +378,14 @@ public enum MenuBoardLayoutPolicy {
             MenuRepositorySessionPresentation(session: session, shortID: shortIDs[session.id] ?? session.id)
         }
 
-        var idleByFolder = Dictionary(grouping: idle, by: \.repositoryID)
         let merged = groups.map { group in
-            let sessions = group.sessions.map(\.session) + (idleByFolder.removeValue(forKey: group.id) ?? [])
-            return folder(sessions, id: group.id, project: group.project, order: order, named: named)
-        }
-        let idleOnly = idleByFolder.map { id, sessions in
-            folder(sessions, id: id, project: sessions[0].project, order: order, named: named)
+            folder(group.sessions.map(\.session), id: group.id, project: group.project, order: order, named: named)
         }
         let rank = Dictionary(order.enumerated().map { ($1, $0) }) { first, _ in first }
         func rankOfFirst(_ folder: MenuRepositoryPresentation) -> Int {
             folder.sessions.first.flatMap { rank[$0.id] } ?? .max
         }
-        let quiet = (merged.filter(\.isQuiet) + idleOnly).sorted {
+        let quiet = merged.filter(\.isQuiet).sorted {
             let (first, second) = (rankOfFirst($0), rankOfFirst($1))
             return first == second ? MenuRepositoryPresentationPolicy.groupOrder($0, $1) : first < second
         }
@@ -463,23 +464,6 @@ public struct MenuBatteryPresentation: Equatable, Sendable {
     public init(text: String, isAttention: Bool) {
         self.text = text
         self.isAttention = isAttention
-    }
-}
-
-public enum MenuBatteryIconPolicy {
-    public static func systemImageName(percent: Int) -> String {
-        switch min(100, max(0, percent)) {
-        case 88...:
-            "battery.100percent"
-        case 63...:
-            "battery.75percent"
-        case 38...:
-            "battery.50percent"
-        case 13...:
-            "battery.25percent"
-        default:
-            "battery.0percent"
-        }
     }
 }
 

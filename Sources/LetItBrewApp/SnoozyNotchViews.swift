@@ -136,7 +136,6 @@ struct NotchIslandView: View {
                 .frame(width: metrics.width, height: fullHeight)
             if state.mode == .open {
                 NotchNightSky()
-                    .padding(.top, notch.height)
             }
             content(metrics: metrics)
                 .frame(width: metrics.width)
