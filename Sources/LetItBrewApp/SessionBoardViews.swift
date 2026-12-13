@@ -633,11 +633,6 @@ struct SessionCardView: View {
             RoundLogoWell(toolID: session.toolID, side: 32, logoSide: 22)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 7) {
-                    Text(session.toolName)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(isNotch ? Color.white : SnoozyColors.ink)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
                     Group {
                         Text(shortID)
                             .font(.system(size: 12, design: .monospaced))
