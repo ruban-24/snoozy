@@ -298,13 +298,20 @@ public enum SessionTimeline {
 
 public struct SessionStorage: Sendable {
     private let directory: URL
+    private let lockDeadline: ContinuousClock.Instant?
 
     private static let maxStemLength = 128
     private static let digestHexLength = 16
     private static let tombstoneSuffix = ".tombstone"
+    private static let lockSuffix = ".lock"
+    private static let pruneAge: TimeInterval = 24 * 3_600
 
-    public init(directory: URL = SessionStorage.sessionsDirectory) {
+    public init(
+        directory: URL = SessionStorage.sessionsDirectory,
+        lockDeadline: ContinuousClock.Instant? = nil
+    ) {
         self.directory = directory
+        self.lockDeadline = lockDeadline
     }
 
     public static var applicationSupportDirectory: URL {
@@ -315,7 +322,7 @@ public struct SessionStorage: Sendable {
     }
 
     public static func applicationSupportDirectory(in base: URL) -> URL {
-        base.appendingPathComponent("LetItBrew", isDirectory: true)
+        base.appendingPathComponent("Snoozy", isDirectory: true)
     }
 
     public static var sessionsDirectory: URL {
@@ -384,12 +391,57 @@ public struct SessionStorage: Sendable {
             .appendingPathComponent(Self.tombstoneFilename(for: id))
     }
 
-    public func write(_ record: SessionRecord) throws {
-        try writeEntry(.active(record))
+    public func pruneExpired(now: Date) {
+        let cutoff = now.timeIntervalSince1970 - Self.pruneAge
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        for name in names where Self.isValidFilename(name) {
+            try? withLock(named: name + Self.lockSuffix, until: .now, creating: false) { _ in
+                guard let entry = try loadEntry(filename: name),
+                      Self.lastActivity(of: entry) < cutoff
+                else { return }
+                unlink(directory.appendingPathComponent(name).path)
+            }
+        }
+
+        let lockDirectory = directory.appendingPathComponent(".locks", isDirectory: true)
+        let hiddenNames = (try? FileManager.default.contentsOfDirectory(atPath: lockDirectory.path)) ?? []
+        for name in hiddenNames where name.hasSuffix(Self.tombstoneSuffix) {
+            let recordName = String(name.dropLast(Self.tombstoneSuffix.count))
+            guard Self.isValidFilename(recordName) else { continue }
+            try? withLock(named: recordName + Self.lockSuffix, until: .now, creating: false) { lockDirectoryFD in
+                guard let entry = try loadEntry(
+                    at: lockDirectory.appendingPathComponent(name),
+                    expectedName: name,
+                    expectedID: nil,
+                    isHidden: true
+                ), case .terminal(_, let observedAt) = entry, observedAt < cutoff
+                else { return }
+                unlinkat(lockDirectoryFD, name, 0)
+            }
+        }
+
+        for name in hiddenNames where name.hasSuffix(Self.lockSuffix) {
+            let recordName = String(name.dropLast(Self.lockSuffix.count))
+            guard Self.isValidFilename(recordName) else { continue }
+            try? withLock(named: name, until: .now, creating: false) { lockDirectoryFD in
+                guard Self.isMissing(directory.appendingPathComponent(recordName)),
+                      Self.isMissing(lockDirectory.appendingPathComponent(recordName + Self.tombstoneSuffix))
+                else { return }
+                unlinkat(lockDirectoryFD, name, 0)
+            }
+        }
     }
 
-    public func delete(id: String) {
-        try? FileManager.default.removeItem(at: url(for: id))
+    private static func isMissing(_ url: URL) -> Bool {
+        var status = stat()
+        return lstat(url.path, &status) != 0 && errno == ENOENT
+    }
+
+    private static func lastActivity(of entry: SessionStorageEntry) -> TimeInterval {
+        switch entry {
+        case .active(let record): record.updatedAt.timeIntervalSince1970
+        case .terminal(_, let observedAt): observedAt
+        }
     }
 
     func withHookFamilyLock<Result>(
@@ -407,16 +459,6 @@ public struct SessionStorage: Sendable {
                 return nil
             }
             return observedAt
-        }
-    }
-
-    public func mutate(
-        id: String,
-        timeout: TimeInterval = 0.25,
-        _ transform: (SessionRecord?) -> SessionStorageMutation
-    ) throws {
-        try withSessionLock(id: id, timeout: timeout) { _ in
-            try applyMutation(id: id, transform(load(id: id)))
         }
     }
 
@@ -458,19 +500,65 @@ public struct SessionStorage: Sendable {
         timeout: TimeInterval,
         _ body: (Int32) throws -> Result
     ) throws -> Result {
-        let lockDirectoryFD = try openLockDirectory()
+        try withLock(
+            named: Self.safeFilename(for: id) + Self.lockSuffix,
+            until: lockDeadline ?? .now.advanced(by: .seconds(max(0, timeout))),
+            creating: true,
+            body
+        )
+    }
+
+    private func withLock<Result>(
+        named lockName: String,
+        until deadline: ContinuousClock.Instant,
+        creating: Bool,
+        _ body: (Int32) throws -> Result
+    ) throws -> Result {
+        let lockDirectoryFD = try openLockDirectory(creating: creating)
         defer { close(lockDirectoryFD) }
 
+        while true {
+            let lockFD = try lockFile(
+                named: lockName,
+                in: lockDirectoryFD,
+                until: deadline,
+                creating: creating
+            )
+            defer {
+                flock(lockFD, LOCK_UN)
+                close(lockFD)
+            }
+
+            var lockStatus = stat()
+            guard fstat(lockFD, &lockStatus) == 0 else {
+                throw SessionStorageMutationError.posix(
+                    operation: "inspect held session lock",
+                    code: errno
+                )
+            }
+            if lockStatus.st_nlink > 0 {
+                return try body(lockDirectoryFD)
+            }
+            guard ContinuousClock.now < deadline else {
+                throw SessionStorageMutationError.lockTimedOut
+            }
+        }
+    }
+
+    private func lockFile(
+        named lockName: String,
+        in lockDirectoryFD: Int32,
+        until deadline: ContinuousClock.Instant,
+        creating: Bool
+    ) throws -> Int32 {
         let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: .seconds(max(0, timeout)))
-        let lockName = Self.safeFilename(for: id) + ".lock"
         let lockFD: Int32
         while true {
             let candidate = lockName.withCString { name in
                 openat(
                     lockDirectoryFD,
                     name,
-                    O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW,
+                    (creating ? O_CREAT : 0) | O_RDWR | O_CLOEXEC | O_NOFOLLOW,
                     mode_t(S_IRUSR | S_IWUSR)
                 )
             }
@@ -491,67 +579,46 @@ public struct SessionStorage: Sendable {
             }
             usleep(1_000)
         }
-        defer { close(lockFD) }
 
-        var lockStatus = stat()
-        guard fstat(lockFD, &lockStatus) == 0 else {
-            throw SessionStorageMutationError.posix(
-                operation: "inspect session lock",
-                code: errno
-            )
-        }
-        guard lockStatus.st_mode & S_IFMT == S_IFREG else {
-            throw SessionStorageMutationError.posix(
-                operation: "validate session lock",
-                code: EINVAL
-            )
-        }
-        guard fchmod(lockFD, mode_t(S_IRUSR | S_IWUSR)) == 0 else {
-            throw SessionStorageMutationError.posix(
-                operation: "secure session lock",
-                code: errno
-            )
-        }
-
-        while flock(lockFD, LOCK_EX | LOCK_NB) != 0 {
-            let code = errno
-            guard code == EWOULDBLOCK || code == EAGAIN || code == EINTR else {
+        do {
+            var lockStatus = stat()
+            guard fstat(lockFD, &lockStatus) == 0 else {
                 throw SessionStorageMutationError.posix(
-                    operation: "acquire session lock",
-                    code: code
+                    operation: "inspect session lock",
+                    code: errno
                 )
             }
-            guard clock.now < deadline else {
-                throw SessionStorageMutationError.lockTimedOut
+            guard lockStatus.st_mode & S_IFMT == S_IFREG else {
+                throw SessionStorageMutationError.posix(
+                    operation: "validate session lock",
+                    code: EINVAL
+                )
             }
-            usleep(1_000)
-        }
-        defer { flock(lockFD, LOCK_UN) }
+            guard fchmod(lockFD, mode_t(S_IRUSR | S_IWUSR)) == 0 else {
+                throw SessionStorageMutationError.posix(
+                    operation: "secure session lock",
+                    code: errno
+                )
+            }
 
-        return try body(lockDirectoryFD)
-    }
-
-    private func applyMutation(
-        id: String,
-        _ mutation: SessionStorageMutation
-    ) throws {
-        switch mutation {
-        case .keep:
-            break
-        case .replace(let record):
-            try writeEntry(.active(record))
-        case .delete:
-            try deleteThrowing(id: id)
+            while flock(lockFD, LOCK_EX | LOCK_NB) != 0 {
+                let code = errno
+                guard code == EWOULDBLOCK || code == EAGAIN || code == EINTR else {
+                    throw SessionStorageMutationError.posix(
+                        operation: "acquire session lock",
+                        code: code
+                    )
+                }
+                guard clock.now < deadline else {
+                    throw SessionStorageMutationError.lockTimedOut
+                }
+                usleep(1_000)
+            }
+        } catch {
+            close(lockFD)
+            throw error
         }
-    }
-
-    private func deleteThrowing(id: String) throws {
-        if unlink(url(for: id).path) != 0, errno != ENOENT {
-            throw SessionStorageMutationError.posix(
-                operation: "delete session record",
-                code: errno
-            )
-        }
+        return lockFD
     }
 
     private func loadOrderedEntry(id: String) throws -> SessionStorageEntry? {
@@ -673,25 +740,27 @@ public struct SessionStorage: Sendable {
         }
     }
 
-    private func openLockDirectory() throws -> Int32 {
-        do {
-            try FileManager.default.createDirectory(
-                at: directory,
-                withIntermediateDirectories: true
-            )
-        } catch let error as NSError {
-            throw SessionStorageMutationError.posix(
-                operation: "create session directory",
-                code: Int32(error.code)
-            )
-        }
-
+    private func openLockDirectory(creating: Bool) throws -> Int32 {
         let lockDirectory = directory.appendingPathComponent(".locks", isDirectory: true)
-        if mkdir(lockDirectory.path, mode_t(S_IRWXU)) != 0, errno != EEXIST {
-            throw SessionStorageMutationError.posix(
-                operation: "create lock directory",
-                code: errno
-            )
+        if creating {
+            do {
+                try FileManager.default.createDirectory(
+                    at: directory,
+                    withIntermediateDirectories: true
+                )
+            } catch let error as NSError {
+                throw SessionStorageMutationError.posix(
+                    operation: "create session directory",
+                    code: Int32(error.code)
+                )
+            }
+
+            if mkdir(lockDirectory.path, mode_t(S_IRWXU)) != 0, errno != EEXIST {
+                throw SessionStorageMutationError.posix(
+                    operation: "create lock directory",
+                    code: errno
+                )
+            }
         }
 
         let descriptor = open(

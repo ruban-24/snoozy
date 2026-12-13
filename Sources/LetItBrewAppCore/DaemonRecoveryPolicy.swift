@@ -39,6 +39,7 @@ public enum DaemonHandshakeResult: Equatable, Sendable {
     case responded(DaemonHandshakeEvidence)
     case approvalRequired(message: String)
     case failed(message: String)
+    case peerUnverifiable(message: String)
     case timedOut
 }
 
@@ -79,6 +80,10 @@ public enum DaemonServiceOperationResult: Equatable, Sendable {
 
 public enum DaemonRecoveryTrigger: Equatable, Sendable {
     case automaticLaunch
+
+    case appActivated
+
+    case recheck
 
     case userRequestedRetry
 
@@ -204,6 +209,81 @@ public struct DaemonRecoveryPresentation: Equatable, Sendable {
     }
 }
 
+public struct DaemonRecoveryRequests: Equatable, Sendable {
+    private var queued: DaemonRecoveryTrigger?
+
+    public init() {}
+
+    public var runningIsSuperseded: Bool {
+        queued != nil
+    }
+
+    public mutating func request(
+        _ trigger: DaemonRecoveryTrigger,
+        whileRunning running: Bool
+    ) -> DaemonRecoveryTrigger? {
+        guard running else { return trigger }
+        if trigger == .userRequestedRetry || trigger == .userRequestedSetup {
+            queued = trigger
+        }
+        return nil
+    }
+
+    public mutating func next() -> DaemonRecoveryTrigger? {
+        defer { queued = nil }
+        return queued
+    }
+}
+
+public struct ClosedLidReconnectGrace: Equatable, Sendable {
+    public private(set) var isPending = false
+    private var startupCheckSettled = false
+
+    public init() {}
+
+    public mutating func recoveryStarted() {
+        isPending = false
+    }
+
+    public mutating func connected() {
+        isPending = false
+    }
+
+    public mutating func holdSyncConfirmed() {
+        startupCheckSettled = true
+    }
+
+    public mutating func connectionLost() {
+        isPending = !startupCheckSettled
+        startupCheckSettled = true
+    }
+
+    public mutating func connectFailed() {
+        isPending = false
+    }
+}
+
+public enum ClosedLidSetupAttentionPolicy {
+    public static func needsAttention(
+        closedLidEnabled: Bool,
+        recoveryState: DaemonRecoveryState,
+        reconnectPending: Bool
+    ) -> Bool {
+        closedLidEnabled
+            && !reconnectPending
+            && DaemonRecoveryPresentation(state: recoveryState).requiresAttention
+    }
+
+    public static func needsRepair(recoveryState: DaemonRecoveryState) -> Bool {
+        switch recoveryState {
+        case .approvalRequired, .retryableFailure(.explicitSetupRequired):
+            false
+        default:
+            true
+        }
+    }
+}
+
 public struct BackgroundHelperPresentation: Equatable, Sendable {
     public let status: String
     public let detail: String
@@ -268,6 +348,7 @@ public enum DaemonRecoveryPolicyDecision: Equatable, Sendable {
     case acceptHealthy
     case requestAutomaticRefresh
     case requestExplicitRefresh
+    case requestUnverifiedRestart
     case requestExplicitSetup
     case deferUntilEnabled
     case approvalRequired(message: String)
@@ -302,6 +383,11 @@ public enum DaemonRecoveryPolicy {
             return .fail(.reconciliationBlocked(message: message))
         }
 
+        if case .peerUnverifiable = handshake,
+           trigger == .userRequestedRetry || trigger == .userRequestedSetup {
+            return .requestUnverifiedRestart
+        }
+
         let mayRefresh = isAuthenticatedRefreshCandidate(
             handshake,
             expected: expected
@@ -316,7 +402,14 @@ public enum DaemonRecoveryPolicy {
                 return .fail(failure(for: handshake, expected: expected))
             }
             return .requestExplicitSetup
-        case .userRequestedRetry:
+        case .recheck:
+            guard persistence.lastHealthyIdentity != nil else {
+                return .fail(.explicitSetupRequired(message: explicitSetupMessage))
+            }
+            return .fail(failure(for: handshake, expected: expected))
+        case .appActivated where persistence.lastHealthyIdentity == nil:
+            return .fail(.explicitSetupRequired(message: explicitSetupMessage))
+        case .userRequestedRetry, .appActivated:
             if mayRefresh {
                 return .requestExplicitRefresh
             }
@@ -326,12 +419,12 @@ public enum DaemonRecoveryPolicy {
             return .requestExplicitSetup
         case .automaticLaunch:
             guard let lastHealthy = persistence.lastHealthyIdentity else {
-                return .fail(.explicitSetupRequired(
-                    message: "Choose Set Up to enable closed-lid support on this Mac."
-                ))
+                return .fail(.explicitSetupRequired(message: explicitSetupMessage))
             }
             guard lastHealthy != expected else {
-                return .fail(failure(for: handshake, expected: expected))
+                return isSilent(handshake)
+                    ? .requestExplicitSetup
+                    : .fail(failure(for: handshake, expected: expected))
             }
             guard mayRefresh else {
                 return .fail(failure(for: handshake, expected: expected))
@@ -344,6 +437,16 @@ public enum DaemonRecoveryPolicy {
             return .requestAutomaticRefresh
         }
     }
+
+    static func isSilent(_ handshake: DaemonHandshakeResult) -> Bool {
+        switch handshake {
+        case .failed, .peerUnverifiable, .timedOut: true
+        case .responded, .approvalRequired: false
+        }
+    }
+
+    private static let explicitSetupMessage =
+        "Choose Set Up to enable closed-lid support on this Mac."
 
     private static func isAuthenticatedRefreshCandidate(
         _ handshake: DaemonHandshakeResult,
@@ -380,10 +483,10 @@ public enum DaemonRecoveryPolicy {
             if case .blocked(let message) = evidence.reconciliation {
                 return .reconciliationBlocked(message: message)
             }
-            return .handshakeFailed(message: "The daemon handshake was incomplete.")
+            return .handshakeFailed(message: "The closed-lid service handshake was incomplete.")
         case .approvalRequired(let message):
             return .handshakeFailed(message: message)
-        case .failed(let message):
+        case .failed(let message), .peerUnverifiable(let message):
             return .handshakeFailed(message: message)
         case .timedOut:
             return .handshakeTimedOut

@@ -75,8 +75,9 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
     private let pauseBeforeRetry: (TimeInterval) -> Void
     private var holders: Set<UUID> = []
     private var lowPowerHolders: Set<UUID> = []
-    private var preparedUpgradeBaseline: Bool?
+    private var preparedUpgrade: (baseline: Bool, at: Date)?
 
+    public static let upgradePreparationLease: TimeInterval = 10 * 60
     static let upgradeRestoreAttempts = 3
     static let upgradeRestoreRetryDelay: TimeInterval = 0.5
 
@@ -116,7 +117,7 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
         interval: DispatchTimeInterval = .seconds(5)
     ) -> DispatchSourceTimer {
         let timer = DispatchSource.makeTimerSource(
-            queue: DispatchQueue(label: "com.ruban24.letitbrew.restore", qos: .utility)
+            queue: DispatchQueue(label: "com.ruban24.snoozy.restore", qos: .utility)
         )
         timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .seconds(1))
         timer.setEventHandler { [self] in retryPendingRestoration() }
@@ -163,11 +164,12 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
     public func prepareForUpgrade() -> DaemonUpgradePreparationResult {
         withLock {
             if let preparedUpgradeBaseline {
+                preparedUpgrade = (preparedUpgradeBaseline, now())
                 return .ready(baseline: preparedUpgradeBaseline)
             }
             guard holders.isEmpty else {
                 return .failed(
-                    "Cannot prepare the daemon upgrade while a client still owns a lid-closed hold."
+                    "Cannot prepare the closed-lid service upgrade while a client still owns a lid-closed hold."
                 )
             }
 
@@ -189,10 +191,10 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
 
             guard let baseline = sleepControl.readDisabled() else {
                 return .failed(
-                    "Could not read disablesleep after reconciling the daemon restore record."
+                    "Could not read disablesleep after reconciling the closed-lid service restore record."
                 )
             }
-            preparedUpgradeBaseline = baseline
+            preparedUpgrade = (baseline, now())
             return .ready(baseline: baseline)
         }
     }
@@ -213,7 +215,7 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
     private func acquire(for connectionID: UUID) -> DaemonHoldResult {
         guard preparedUpgradeBaseline == nil else {
             return .failed(
-                "The daemon is quiescing for an upgrade and cannot acquire a new hold."
+                "The closed-lid service is updating and cannot acquire a new hold."
             )
         }
         if holders.contains(connectionID) { return .applied }
@@ -270,11 +272,11 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
     private func acquireLowPower(for connectionID: UUID) -> DaemonLowPowerHoldResult {
         guard preparedUpgradeBaseline == nil else {
             return .failed(
-                "The daemon is quiescing for an upgrade and cannot switch to Low Power Mode."
+                "The closed-lid service is updating and cannot switch to Low Power Mode."
             )
         }
         guard let powerModeControl, let powerModeDebtStore else {
-            return .failed("This daemon cannot change Low Power Mode.")
+            return .failed("This closed-lid service cannot change Low Power Mode.")
         }
         guard holders.contains(connectionID) else {
             return .failed("Low Power Mode requires this client's lid-closed hold.")
@@ -294,7 +296,7 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
             return .failed("Could not read the current energy mode.")
         }
         guard !prior.sources.isEmpty else {
-            return .failed("This Mac does not report an energy mode Let It Brew can switch.")
+            return .failed("This Mac does not report an energy mode Snoozy can switch.")
         }
 
         let debt = DaemonPowerModeDebt(prior: prior, setAt: now())
@@ -425,7 +427,7 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
                 return .blocked("Could not read disablesleep while reconciling its restore record.")
             }
 
-            if live != debt.priorValue {
+            if live, !debt.priorValue {
                 guard sleepControl.writeDisabled(debt.priorValue),
                       sleepControl.readDisabled() == debt.priorValue
                 else {
@@ -446,6 +448,15 @@ public final class DaemonHoldCoordinator: @unchecked Sendable {
             }
             return .clearedAlreadyRestored(priorValue: debt.priorValue)
         }
+    }
+
+    private var preparedUpgradeBaseline: Bool? {
+        guard let preparedUpgrade else { return nil }
+        guard now().timeIntervalSince(preparedUpgrade.at) < Self.upgradePreparationLease else {
+            self.preparedUpgrade = nil
+            return nil
+        }
+        return preparedUpgrade.baseline
     }
 
     private func withLock<T>(_ operation: () -> T) -> T {

@@ -2,194 +2,183 @@ import LetItBrewAppCore
 import SwiftUI
 
 struct KeepAwakeRowView: View {
+    let entry: MenuKeepAwakeEntry
+    @Binding var showsUntil: Bool
     @EnvironmentObject private var model: LetItBrewAppModel
-    @State private var showsUntil = false
+    @Environment(\.menuSurface) private var surface
     @State private var untilTime = ManualSessionUntil.defaultTime(now: Date())
+    @State private var anchor = MenuAnchor()
+
+    private var isNotch: Bool { surface == .notch }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
             if let row = model.keepAwakeRow {
-                running(row)
+                runningLine(row)
             } else {
-                picker
+                switch (surface, entry) {
+                case (.menu, .presets):
+                    picker
+                case (.menu, .menu(let title)):
+                    MenuItemRow(title: title, action: openMenu) { MenuChevron() }
+                        .background(MenuAnchorReader(anchor: anchor))
+                        .accessibilityHint("Shows how long to keep your Mac awake")
+                case (.notch, _):
+                    EmptyView()
+                }
+                if showsUntil {
+                    untilLine
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: model.keepAwakeRow == nil) { showsUntil = false }
+        .onChange(of: showsUntil) { _, shows in
+            if shows { untilTime = ManualSessionUntil.defaultTime(now: Date()) }
+        }
     }
 
-    private func running(_ row: MenuKeepAwakeRunningPresentation) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            sectionLabel
-            runningLine(row)
-        }
+    private func openMenu() {
+        KeepAwakeMenu.open(from: anchor, placement: .beside, model: model) { showsUntil = true }
     }
 
     private func runningLine(_ row: MenuKeepAwakeRunningPresentation) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
+        HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 runningTitle(row)
+                    .font(.system(size: 13, weight: isNotch ? .semibold : .regular))
+                    .foregroundStyle(isNotch ? Color.white : Color.primary)
+                    .layoutPriority(1)
                 Text(row.detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(mutedColor)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 8)
+            Spacer(minLength: 2)
             if row.canExtend {
                 Button("+1h") { model.extendManualSession() }
+                    .buttonStyle(DurationChipStyle(surface: surface))
+                    .fixedSize()
                     .accessibilityLabel("Add one hour")
             }
             Button("End") { model.endManualSession() }
+                .buttonStyle(DurationChipStyle(surface: surface, isSelected: true))
+                .fixedSize()
                 .accessibilityLabel("End keep awake session")
         }
-        .controlSize(.small)
+        .padding(.horizontal, isNotch ? 8 : 9)
+        .frame(height: 28)
     }
 
     private func runningTitle(_ row: MenuKeepAwakeRunningPresentation) -> Text {
         guard let timeLeft = row.timeLeft else { return Text(row.title) }
         return Text("\(row.status) · ")
-            + Text(timeLeft).bold().monospacedDigit()
+            + Text(timeLeft).monospacedDigit()
             + Text(" left")
     }
 
     private var picker: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            sectionLabel
-            WrappingRow(spacing: 5) {
-                ForEach(ManualSessionLength.presets, id: \.label) { preset in
-                    Button(preset.label) { model.startManualSession(preset.length) }
-                        .buttonStyle(DurationChipStyle())
-                }
-                untilButton
-                Button("Indefinitely") { model.startManualSession(.indefinitely) }
-                    .buttonStyle(DurationChipStyle())
-            }
-            if showsUntil {
-                untilLine
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Keep awake for")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(EdgeInsets(top: 3, leading: 9, bottom: 2, trailing: 9))
+                .accessibilityAddTraits(.isHeader)
+            FillingRow(spacing: 5) { chips }
+                .padding(EdgeInsets(top: 4, leading: 9, bottom: 6, trailing: 9))
             if model.isPaused {
                 Text(MenuKeepAwakePresentationPolicy.pausedCaption)
-                    .font(.subheadline)
+                    .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(EdgeInsets(top: 0, leading: 9, bottom: 4, trailing: 9))
             }
         }
     }
 
     @ViewBuilder
-    private var untilButton: some View {
-        if showsUntil {
-            Button("Until…") { showsUntil = false }
-                .buttonStyle(DurationChipStyle(isSelected: true))
-        } else {
-            Button("Until…") {
-                untilTime = ManualSessionUntil.defaultTime(now: Date())
-                showsUntil = true
-            }
-            .buttonStyle(DurationChipStyle())
+    private var chips: some View {
+        ForEach(ManualSessionLength.presets, id: \.label) { preset in
+            Button(preset.label) { model.startManualSession(preset.length) }
+                .buttonStyle(DurationChipStyle(surface: surface))
+                .accessibilityLabel(spoken(preset))
         }
+        Button("Until…") { showsUntil.toggle() }
+            .buttonStyle(DurationChipStyle(surface: surface, isSelected: showsUntil))
+        Button("Indefinitely") { model.startManualSession(.indefinitely) }
+            .buttonStyle(DurationChipStyle(surface: surface))
+            .help("Keep awake until you end it")
+    }
+
+    private func spoken(_ preset: (label: String, length: ManualSessionLength)) -> String {
+        guard case .duration(let interval) = preset.length else { return preset.label }
+        return MenuDurationText(interval).spoken
     }
 
     private var untilLine: some View {
-        let now = Date()
-        let deadline = ManualSessionUntil.deadline(for: untilTime, now: now)
-        return HStack(spacing: 8) {
+        HStack(spacing: 8) {
             Text("Until")
+                .foregroundStyle(isNotch ? Color.white : Color.primary)
             DatePicker("Keep awake until", selection: $untilTime, displayedComponents: .hourAndMinute)
                 .labelsHidden()
                 .datePickerStyle(.field)
                 .fixedSize()
-            Text(ManualSessionUntil.dayWord(for: deadline, now: now))
-                .foregroundStyle(.secondary)
+            TimelineView(.everyMinute) { context in
+                Text(ManualSessionUntil.dayWord(forPicked: untilTime, now: context.date))
+            }
+            .font(.system(size: 12))
+            .foregroundStyle(mutedColor)
             Spacer(minLength: 8)
+            Button("Cancel") { showsUntil = false }
+                .buttonStyle(DurationChipStyle(surface: surface))
+                .fixedSize()
             Button("Start") {
                 model.startManualSession(.until(
                     ManualSessionUntil.deadline(for: untilTime, now: Date())
                 ))
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+            .buttonStyle(DurationChipStyle(surface: surface, isSelected: true))
+            .fixedSize()
         }
+        .font(.system(size: 13))
+        .padding(.horizontal, isNotch ? 8 : 9)
+        .frame(height: 30)
     }
 
-    private var sectionLabel: some View {
-        Text("Keep awake")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct DurationChipStyle: ButtonStyle {
-    var isSelected = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
-        return configuration.label
-            .font(.system(size: 12))
-            .lineLimit(1)
-            .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .padding(.horizontal, 8)
-            .frame(height: 20)
-            .background(
-                isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.08)),
-                in: shape
-            )
-            .overlay(
-                shape.strokeBorder(Color.primary.opacity(isSelected ? 0 : 0.05))
-            )
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(shape)
+    private var mutedColor: Color {
+        isNotch ? SnoozyColors.notchMuted : Color.secondary
     }
 }
 
-private struct WrappingRow: Layout {
+private struct FillingRow: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        let lines = lines(for: subviews, width: width)
-        let height = lines.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, lines.count - 1))
-        let used = lines.map(\.width).max() ?? 0
-        return CGSize(width: proposal.width ?? used, height: height)
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let natural = sizes.reduce(gaps(subviews)) { $0 + $1.width }
+        return CGSize(width: max(natural, proposal.width ?? natural), height: sizes.map(\.height).max() ?? 0)
     }
 
     func placeSubviews(
         in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) {
-        var y = bounds.minY
-        for line in lines(for: subviews, width: bounds.width) {
-            var x = bounds.minX
-            for index in line.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += line.height + spacing
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let spare = bounds.width - sizes.reduce(gaps(subviews)) { $0 + $1.width }
+        let extra = max(0, spare) / CGFloat(max(1, subviews.count))
+        var x = bounds.minX
+        for (subview, size) in zip(subviews, sizes) {
+            let width = size.width + extra
+            subview.place(
+                at: CGPoint(x: x, y: bounds.minY),
+                proposal: ProposedViewSize(width: width, height: size.height)
+            )
+            x += width + spacing
         }
     }
 
-    private struct Line {
-        var indices: [Int] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func lines(for subviews: Subviews, width: CGFloat) -> [Line] {
-        var lines: [Line] = []
-        var current = Line()
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            let needed = current.indices.isEmpty ? size.width : current.width + spacing + size.width
-            if !current.indices.isEmpty, needed > width {
-                lines.append(current)
-                current = Line()
-            }
-            current.width = current.indices.isEmpty ? size.width : current.width + spacing + size.width
-            current.height = max(current.height, size.height)
-            current.indices.append(index)
-        }
-        if !current.indices.isEmpty { lines.append(current) }
-        return lines
+    private func gaps(_ subviews: Subviews) -> CGFloat {
+        spacing * CGFloat(max(0, subviews.count - 1))
     }
 }

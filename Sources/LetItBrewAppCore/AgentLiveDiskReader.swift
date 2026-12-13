@@ -25,6 +25,15 @@ public enum AgentLiveDiskReader {
         return configured.resolvingSymlinksInPath().standardizedFileURL
     }
 
+    public static func grokCompanion(home: URL, environment: [String: String]) -> GrokHooks.Companion {
+        var isDirectory: ObjCBool = false
+        let grokHome = GrokHooks.homeURL(home: home, environment: environment)
+        let present = FileManager.default.fileExists(atPath: grokHome.path, isDirectory: &isDirectory)
+            && isDirectory.boolValue
+        let data = try? ExactFileCapture.capture(at: GrokHooks.hooksURL(home: home, environment: environment)).data
+        return GrokHooks.Companion(grokIsPresent: present, data: data ?? nil)
+    }
+
     public static func readRegistry(at registryURL: URL, hooks: RegistryHooks = .init()) -> AgentDiskRegistry {
         do {
             let capture = try ExactFileCapture.capture(at: registryURL)
@@ -44,6 +53,7 @@ public enum AgentLiveDiskReader {
         registryURL: URL,
         defaultTarget: URL,
         helperPath: String,
+        grok: GrokHooks.Companion = .none,
         registryReader: ((URL) -> AgentDiskRegistry)? = nil,
         readExactTarget: ((URL, Bool, AgentID) -> AgentExactTargetRead)? = nil,
         registryHooks: RegistryHooks = .init(),
@@ -54,6 +64,7 @@ public enum AgentLiveDiskReader {
             registry: registryReader?(registryURL) ?? readRegistry(at: registryURL, hooks: registryHooks),
             defaultTarget: defaultTarget,
             helperPath: helperPath,
+            grok: grok,
             readExactTarget: readExactTarget,
             hooks: hooks
         )
@@ -64,6 +75,7 @@ public enum AgentLiveDiskReader {
         registry: AgentDiskRegistry,
         defaultTarget: URL,
         helperPath: String,
+        grok: GrokHooks.Companion = .none,
         readExactTarget: ((URL, Bool, AgentID) -> AgentExactTargetRead)? = nil,
         hooks: CaptureHooks = .init()
     ) -> AgentDiskInspectionResult {
@@ -72,6 +84,7 @@ public enum AgentLiveDiskReader {
             registry: registry,
             defaultTarget: defaultTarget,
             helperPath: helperPath,
+            grok: grok,
             readExactTarget: { requested, recorded in
                 if let readExactTarget {
                     return readExactTarget(requested, recorded, agent)
@@ -79,7 +92,7 @@ public enum AgentLiveDiskReader {
                 if !recorded, !agent.ownsWholeConfigurationFile,
                    (try? FileManager.default.destinationOfSymbolicLink(atPath: requested.path)) != nil,
                    !FileManager.default.fileExists(atPath: requested.resolvingSymlinksInPath().path) {
-                    return .invalid(resolvedURL: requested, reason: "Let It Brew will not follow a dangling configuration symlink.")
+                    return .invalid(resolvedURL: requested, reason: "Snoozy will not follow a dangling configuration symlink.")
                 }
                 let target = recorded
                     ? requested
@@ -93,7 +106,7 @@ public enum AgentLiveDiskReader {
                         .absent(capture.snapshot)
                     }
                 } catch {
-                    return .invalid(resolvedURL: target, reason: "Let It Brew could not safely read this target.")
+                    return .invalid(resolvedURL: target, reason: "Snoozy could not safely read this target.")
                 }
             }
         )

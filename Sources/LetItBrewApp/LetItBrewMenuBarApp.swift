@@ -1,18 +1,29 @@
 import AppKit
 import LetItBrewAppCore
+import LetItBrewDaemonCore
 import SwiftUI
 
 enum LetItBrewRuntimeLaunchMode {
     static let current: LetItBrewLaunchMode = {
+        let runsFromApplications = BackgroundServiceEligibility.mayManageBackgroundServices(
+            bundleURL: Bundle.main.bundleURL,
+            bundleIdentifier: Bundle.main.bundleIdentifier
+        )
 #if DEBUG
-        LetItBrewLaunchMode(
+        return LetItBrewLaunchMode(
             arguments: CommandLine.arguments,
-            allowsDesignPreview: true
+            allowsDesignPreview: true,
+            allowsHoldDaemon: true,
+            runsFromApplications: runsFromApplications,
+            requiresApplications: false
         )
 #else
-        LetItBrewLaunchMode(
+        return LetItBrewLaunchMode(
             arguments: CommandLine.arguments,
-            allowsDesignPreview: false
+            allowsDesignPreview: false,
+            allowsHoldDaemon: false,
+            runsFromApplications: runsFromApplications,
+            requiresApplications: true
         )
 #endif
     }()
@@ -42,33 +53,19 @@ private struct LetItBrewMenuBarApp: App {
 
     var body: some Scene {
         MenuBarExtra(isInserted: Binding(
-            get: {
-                UninstallStatusItemPresentationPolicy.isInserted(
-                    state: model.uninstallState,
-                    reportIsPresented: model.uninstallReportIsPresented
-                )
-            },
+            get: { model.snoozyIsShown && model.snoozyPlacement == .menuBar },
             set: { _ in }
         )) {
             MenuBarContentView()
                 .environmentObject(model)
         } label: {
             MenuBarStatusIcon(
-                icon: model.menuBarIcon,
-                state: model.iconState,
+                look: model.look,
+                mood: model.mood,
                 toolTip: model.menuBarToolTip
             )
                 .accessibilityLabel(model.menuBarAccessibilityLabel)
-                .onReceive(NotificationCenter.default.publisher(
-                    for: NSApplication.didBecomeActiveNotification
-                )) { _ in
-                    model.applicationDidBecomeActive()
-                }
-                .onReceive(NotificationCenter.default.publisher(
-                    for: Notification.Name.NSProcessInfoPowerStateDidChange
-                )) { _ in
-                    model.refreshNow()
-                }
+                .refreshesOnActivationAndPowerChanges(model)
         }
         .menuBarExtraStyle(.window)
 
@@ -92,17 +89,20 @@ private struct LetItBrewCommandApp: App {
 #if DEBUG
 private struct LetItBrewSettingsPreviewApp: App {
     @NSApplicationDelegateAdaptor(LetItBrewBootstrap.self) private var bootstrap
-    @StateObject private var model = LetItBrewAppModel.designPreview()
+    @StateObject private var model = LetItBrewAppModel.designPreview(settings: DesignPreviewSettingsState.requested)
 
     var body: some Scene {
-        Window("Let It Brew Settings Preview", id: SettingsPreviewLauncher.id) {
+        Window("Snoozy Settings Preview", id: SettingsPreviewLauncher.id) {
             SettingsPreviewLauncher()
         }
 
         Settings {
-            LetItBrewSettingsView(initialPane: SettingsPane(
-                rawValue: ProcessInfo.processInfo.environment["LETITBREW_DESIGN_PREVIEW_PANE"] ?? ""
-            ) ?? .general)
+            LetItBrewSettingsView(
+                initialPane: SettingsPane(
+                    rawValue: ProcessInfo.processInfo.environment["LETITBREW_DESIGN_PREVIEW_PANE"] ?? ""
+                ) ?? .general,
+                showsPhoneSetup: DesignPreviewSettingsState.requested == .phone
+            )
             .environmentObject(model)
         }
     }
@@ -117,8 +117,7 @@ private struct SettingsPreviewLauncher: View {
         Color.clear
             .frame(width: 1, height: 1)
             .onAppear {
-                NSApplication.shared.setActivationPolicy(.regular)
-                NSApplication.shared.activate(ignoringOtherApps: true)
+                DesignPreviewFocus.take()
                 openSettings()
                 dismissWindow(id: Self.id)
             }

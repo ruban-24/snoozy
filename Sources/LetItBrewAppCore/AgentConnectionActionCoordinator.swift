@@ -27,7 +27,7 @@ public enum AgentConnectionActionCoordinator {
                 return .init(
                     selectedAgentIDs: selectedAgentIDs,
                     state: .actionNeeded,
-                    details: ["Disconnected. Choose Connect to use this agent with Let It Brew."],
+                    details: ["Disconnected. Choose Connect to use this agent with Snoozy."],
                     disposition: .intentionallyDisconnected
                 )
             case .connect:
@@ -41,8 +41,8 @@ public enum AgentConnectionActionCoordinator {
         }
         let name = AgentID(rawValue: id)?.displayName ?? id
         let fallback = action == .disconnect
-            ? "Couldn’t disconnect \(name). Choose Disconnect again to retry removal."
-            : "Couldn’t connect \(name). Choose Check Again."
+            ? "Couldn’t disconnect \(name). Choose Refresh Connections to try again."
+            : "Couldn’t connect \(name). Choose Refresh Connections."
         return .init(
             selectedAgentIDs: selectedAgentIDs,
             state: .couldNotConnect,

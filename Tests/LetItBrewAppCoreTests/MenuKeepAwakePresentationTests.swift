@@ -100,5 +100,18 @@ private func agentRows(_ states: [MenuSessionState]) -> [MenuSessionPresentation
 
 @Test func pausedCaptionExplainsThatStartingResumes() {
     #expect(MenuKeepAwakePresentationPolicy.pausedCaption
-            == "Starting one turns Let It Brew back on.")
+            == "Starting one turns Snoozy back on.")
+}
+
+@Test func presetsSitInTheMenuOnlyWhileItListsNoSessions() {
+    func entry(_ surface: MenuSurface, awake: Bool, sessions: Bool) -> MenuKeepAwakeEntry {
+        MenuKeepAwakePresentationPolicy.entry(surface: surface, keepsAwake: awake, showsSessions: sessions)
+    }
+
+    #expect(entry(.menu, awake: false, sessions: false) == .presets)
+    #expect(entry(.menu, awake: true, sessions: false) == .presets)
+    #expect(entry(.menu, awake: true, sessions: true) == .menu(title: "Keep awake longer"))
+    #expect(entry(.menu, awake: false, sessions: true) == .menu(title: "Keep awake"))
+    #expect(entry(.notch, awake: true, sessions: true) == .menu(title: "Keep awake longer"))
+    #expect(entry(.notch, awake: false, sessions: false) == .menu(title: "Keep awake"))
 }

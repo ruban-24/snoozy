@@ -1,14 +1,126 @@
 # Release notes
 
-Let It Brew keeps a Mac awake while selected local coding agents work.
+Snoozy keeps a Mac awake while selected local coding agents work.
 It lets the Mac sleep when no tracked session is Working.
 
 v0.6.0 and later are open source under the [Apache License 2.0](LICENSE).
 Releases are distributed as a
 signed DMG, with Apple notarization attached, from
-[GitHub Releases](https://github.com/ruban-24/letitbrew/releases). Make sure that the DMG matches the SHA-256 published with the release.
+[GitHub Releases](https://github.com/ruban-24/snoozy/releases). Make sure that the DMG matches the SHA-256 published with the release.
 
 ---
+
+## 2.0.0
+
+Snoozy is a little robot pet that keeps your Mac awake while your coding agents
+work and naps when they're done.
+
+Added:
+
+- Antigravity: its CLI (`agy`), app and IDE. A question waits as "Waiting for
+  your answer". Antigravity sends no signal for an approval prompt, so its
+  approval waits keep the Mac awake, as Codex's do.
+- Snoozy shows its mood in the menu bar: asleep when no agent is working,
+  awake (a slow bob and blink) while it keeps the Mac awake, an orange dot when
+  an agent needs you, and its screen off with a slash when paused. It stays
+  still under Reduce Motion and Low Power Mode.
+- Four looks: Nightcap, TV-head, Cat-bot and Bear-bot. Choose one in
+  Settings → General → Appearance; it changes right away.
+- On a MacBook with a notch, Snoozy can sit beside the notch instead of in the
+  menu bar ("Show Snoozy in: Menu bar / Notch"). Clicking it opens the same
+  menu below the notch. It moves to the menu bar while the built-in screen is
+  off, closed or not the main display, and stays beside the notch in
+  full-screen apps.
+- The Welcome flow. Opening Snoozy from Applications for the first time walks
+  you through picking a look and placement, connecting your agents, and
+  setting up the closed-lid service and launch at login. You can skip the
+  closed-lid step, and if you quit halfway it picks up where you left off.
+  Opened from anywhere but Applications, Snoozy asks you to move it there
+  first.
+- A Night sky app icon and an install window that says "Drag Snoozy to
+  Applications".
+- Keep-awake sessions from the menu: 30m, 1h, 2h, 4h, until a time you pick,
+  or indefinitely, with +1h and End. `snoozy status` shows the running session.
+- `snoozy hold -- <command>` keeps the Mac awake while a command runs.
+  `snoozy hold --pid <N>` waits for another process, and a bare `snoozy hold`
+  keeps it awake until Ctrl-C. Each one shows in the menu and follows the same power
+  rules. If Snoozy is paused or not running, the command still runs and
+  `snoozy` warns you.
+- Install the `snoozy` command from Settings → General. It adds a link in
+  `/usr/local/bin` and asks for your password.
+- Desktop alerts, off until you turn them on in Settings → Alerts: an agent has
+  waited on you for 30 seconds; an agent or a held command finished after at
+  least 3 minutes; keeping awake stopped for the battery floor, connected
+  power only, Low Power Mode or heat; and, off by default, Wi-Fi dropped while
+  the lid was closed. Click an alert to bring the agent's app forward. Turn on
+  Hide project names to leave out the folder and the program.
+- Phone alerts through the free ntfy app. Setup takes three steps: get ntfy,
+  type your topic (three easy words and four digits, such as
+  `maple-river-stone-4821`), and Send test. Android can scan a QR code
+  instead. Phone alerts go out only when you are away from the Mac, unless you
+  turn on Always send to phone. They send only the alert text, never prompts,
+  questions or command arguments. If someone else may have seen your topic,
+  New Topic… in Advanced makes a new one.
+- Homebrew: `brew install --cask ruban-24/tap/snoozy` installs the same signed
+  DMG and puts `snoozy` on your PATH. The app still updates itself.
+
+Changed:
+
+- Cursor is now Grok Build. Snoozy follows the Grok Build desktop app as
+  before, and now also `grok`, its terminal tool: connecting Grok Build adds a
+  hook file for grok too. In grok, an approval prompt lets the Mac sleep, and
+  the Mac stays awake while the command you approved runs. Desktop app approval
+  waits still keep the Mac awake.
+- The menu is compact and native, about half as tall. Each project folder is
+  one row, with a button per session that shows the agent's logo and active
+  time. Click a button to bring the session forward. Point at it to see the
+  session's short ID and Stop tracking, which replaces Stop Watching. Idle
+  sessions no longer appear; they never keep the Mac awake.
+- Settings is compact and native. Settings → Agents lists every agent with its
+  own switch and counts how many are connected.
+
+Removed:
+
+- Gemini CLI support. Google moved most Gemini CLI users to Antigravity.
+- The `snoozy watch --lid-closed` and `snoozy repair` commands. For closed-lid
+  work, use Settings → Closed Lid. `snoozy watch` without `--lid-closed` still
+  works.
+
+Fixed:
+
+- The menu header's second line wraps onto a second line instead of being cut
+  off.
+- Sessions running a day or more show days only, such as "22d", not
+  "22d 16h".
+- "Finish closed-lid setup" no longer flashes for a few seconds after launch.
+- An approved Claude Code tool that fails now ends the approval wait. Before,
+  the session stayed "Needs your approval", and the Mac could sleep while
+  Claude kept working.
+- Codex's background memory agent no longer shows as a Working session that
+  keeps the Mac awake for hours.
+- A hook that finds a session record busy now waits for it instead of dropping
+  its event. A lost final event could leave a session Working, and the Mac
+  awake, for up to 12 hours.
+- When a closed-lid hold ends, the closed-lid service turns sleep back on only
+  if it turned it off. Before, if another app's service changed the same
+  setting during a hold, the Mac could be left unable to sleep. When something
+  else has turned macOS sleep off, the menu now says "Your Mac can't sleep".
+- Session records are deleted a day after the session's last event. Before, a
+  session that never sent an end signal kept its record forever.
+
+Known limits:
+
+- Codex needs one manual step: in Codex, type `/hooks` and approve Snoozy.
+- While Wi-Fi is down, the Wi-Fi phone alert usually fails and is dropped. It
+  still shows on the Mac.
+- The QR code is for Android only. On iPhone, type the topic into ntfy.
+
+Used Let It Brew, Snoozy's earlier name? Uninstall it from its Settings → About
+first, then install Snoozy. Settings don't carry over.
+
+---
+
+Releases before 2.0.0 were named Let It Brew, and their notes below keep that name.
 
 ## 1.0.1 (build 46)
 

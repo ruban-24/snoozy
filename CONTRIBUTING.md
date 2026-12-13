@@ -1,6 +1,6 @@
-# Contributing to Let It Brew
+# Contributing to Snoozy
 
-Thanks for looking. Let It Brew is a macOS menu-bar app with a privileged
+Thanks for looking. Snoozy is a macOS menu-bar app with a privileged
 background service that changes a system-wide sleep setting, so contributions
 are held to a slightly higher bar than usual: small, focused changes with
 explicit safety evidence.
@@ -33,8 +33,9 @@ Three invariants that come up in almost every review:
 - **Never read `SMAppService.status`.** Status reads are not passive. Use
   authenticated daemon health instead.
 - **Never overwrite a running signed executable.** Stage, verify, stop, rename.
-- **Preserve the exact readable `SleepDisabled` baseline.** An unreadable value
-  is an error, not `0`.
+- **Undo only what Snoozy set.** It changes `SleepDisabled` only from `0` to
+  `1`, so a restore writes `0` only when the recorded value is `0`. An
+  unreadable value is an error, not `0`.
 
 ## Building
 
@@ -44,8 +45,14 @@ source of truth and `LetItBrew.xcodeproj` is gitignored.
 ```sh
 brew install xcodegen
 xcodegen generate
-xcodebuild -project LetItBrew.xcodeproj -scheme LetItBrew -configuration Debug build
+xcodebuild -project LetItBrew.xcodeproj -scheme LetItBrew -configuration Debug \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
 ```
+
+`project.yml` signs with the maintainer's Apple Developer Team, so a plain
+`xcodebuild ... build` fails with "No signing certificate" unless you have that
+team's certificate. The three settings above sign the build ad hoc instead,
+without a team, so closed-lid support refuses to register; see below.
 
 Keep DerivedData outside this repository — see [SIGNING.md](SIGNING.md) for why.
 
@@ -75,14 +82,18 @@ scripts/tests/public-source-tests.sh
 swift build
 scripts/tests/agent-hook-baseline-tests.sh
 LETITBREW_TEST_AGENT_HOOK_SLEEP_DISABLED_BASELINE=0 \
-  scripts/test-agent-hook-contracts.sh .build/debug/letitbrew
+  scripts/test-agent-hook-contracts.sh .build/debug/snoozy
+sh scripts/tests/login-settings-layout-tests.sh
+sh scripts/tests/notch-panel-hosting-tests.sh
 scripts/tests/upgrade-transaction-tests.sh
 scripts/tests/update-runner-tests.sh
 scripts/tests/direct-distribution-tests.sh
 scripts/tests/homebrew-tap-update-tests.sh
 ```
 
-These are what CI runs, and they're what a PR needs to pass.
+These are what CI runs in its `tests` check, and they're what a PR needs to
+pass. The Claude review check runs only for branches in this repository, so a
+pull request from a fork skips it.
 
 Know what they don't cover: `Sources/LetItBrewApp/` is not a SwiftPM target, so
 `swift test` never executes the live update, uninstall, or SwiftUI paths. If your

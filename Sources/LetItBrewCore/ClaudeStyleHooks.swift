@@ -25,7 +25,7 @@ public struct ClaudeStyleHooks: Sendable {
                 "type": "command",
                 "command": try hookCommand(event: event, cliPath: cliPath),
                 "timeout": timeout,
-                "name": "Let It Brew",
+                "name": "Snoozy",
             ] as [String: Any]]])
             hooks[event] = groups
         }
@@ -57,36 +57,8 @@ public struct ClaudeStyleHooks: Sendable {
     }
 }
 
-public enum GeminiHooks {
-    public static let marker = "__letitbrew_gemini_hook"
-
-    public static let adapter = ClaudeStyleHooks(
-        agent: .gemini,
-        marker: marker,
-        timeout: 5_000,
-        events: [
-            "SessionStart": "SessionStart",
-            "BeforeAgent": "UserPromptSubmit",
-            "BeforeTool": "PreToolUse",
-            "AfterTool": "PostToolUse",
-            "Notification": "Notification",
-            "AfterAgent": "Stop",
-            "SessionEnd": "SessionEnd",
-        ]
-    )
-
-    public static func settingsURL(
-        home: URL = FileManager.default.homeDirectoryForCurrentUser,
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> URL {
-        let root = environment["GEMINI_CLI_HOME"].map(URL.init(fileURLWithPath:)) ?? home
-        return root.appendingPathComponent(".gemini", isDirectory: true)
-            .appendingPathComponent("settings.json")
-    }
-}
-
 public enum QwenHooks {
-    public static let marker = "__letitbrew_qwen_hook"
+    public static let marker = "__snoozy_qwen_hook"
 
     public static let adapter = ClaudeStyleHooks(
         agent: .qwen,

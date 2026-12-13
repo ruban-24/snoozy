@@ -1,6 +1,6 @@
 # Architecture
 
-Let It Brew installs a privileged background service that changes a system-wide
+Snoozy installs a privileged background service that changes a system-wide
 sleep setting. That is a lot of trust to ask for, so this document explains what
 runs, what each piece is allowed to do, and how the app proves it is talking to
 the right service.
@@ -14,7 +14,7 @@ the right service.
 | `LetItBrewCore` | SwiftPM library | Hooks, session records, power primitives. |
 | `LetItBrewDaemon` | Xcode-only | The privileged launchd daemon executable. |
 | `LetItBrewDaemonCore` | SwiftPM library | XPC protocol, hold coordination, sleep control. |
-| `letitbrew` | SwiftPM executable | The CLI shim that agent hooks invoke. |
+| `snoozy` (`Sources/letitbrew`) | SwiftPM executable | The `snoozy` command: the CLI shim that agent hooks invoke, plus `hold` and `status`. |
 | `LetItBrewAlerts` | Xcode-only framework | The app's only UserNotifications code. |
 
 `LetItBrewApp` and `LetItBrewDaemon` are deliberately thin. Anything worth
@@ -30,7 +30,7 @@ that those compile. See [ATTENDED-UAT.md](ATTENDED-UAT.md) for what covers them.
 ```
 agent lifecycle event
   ↓  agent runs the installed hook command
-letitbrew hook <agent> <event>    (Sources/letitbrew)
+snoozy hook <agent> <event>       (Sources/letitbrew)
   ↓  HookPayload parses the event from stdin
 HookReducer.reduce(...)           → .set(working|waiting|idle) or .end
   ↓
@@ -69,8 +69,8 @@ The common lifecycle mapping is:
   Working. A parent in the monitoring sub-state keeps it.
 - Codex's `Interrupt` sets **Idle**. It is the only hook an Esc-cancelled Codex
   turn fires.
-- `Stop` and an `idle_prompt` `Notification` set **Idle**. Idle rows are hidden
-  and stop contributing to the hold on the next one-second app poll. A `Stop`
+- `Stop` and an `idle_prompt` `Notification` set **Idle**. Idle sessions
+  stop contributing to the hold on the next one-second app poll. A `Stop`
   that still reports work enters the **monitoring** sub-state of Working,
   shown as "Monitoring background tasks": agent-class work (a subagent,
   teammate, workflow, or unrecognized type) with detail `background-agent`,
@@ -91,7 +91,8 @@ The common lifecycle mapping is:
   only enters or renews monitoring does not bring back a session the person
   stopped watching. `StopFailure` is Idle.
 - Question tools (`AskUserQuestion` for Claude, `request_user_input` for Codex,
-  and Copilot's `ask_user` family) set **Waiting** at `PreToolUse`; the answer's
+  Copilot's `ask_user` family, grok's `ask_user_question`, and Antigravity's
+  `ask_question`) set **Waiting** at `PreToolUse`; the answer's
   `PostToolUse` sets Working again. OpenCode and Pi input requests and
   OpenCode permission requests also set Waiting. Copilot's `PermissionRequest`
   keeps the prior state unless it names the question tool, because it fires
@@ -105,9 +106,11 @@ The common lifecycle mapping is:
   approval wait holds only while its approved command runs. `PermissionRequest`
   for Claude and Codex returns no effect: both run it before another hook, auto
   mode, or Codex's auto-reviewer decides, so it does not prove a person is
-  being asked. Cursor sends no signal for a prompt on screen, so like Codex its
-  approvals stay Working. Gemini's `ToolPermission` and Qwen's `permission_prompt`
-  set Waiting, and hold while the approved command runs, as with Claude. Kimi's
+  being asked. The Grok Build desktop app sends no signal for a prompt on
+  screen, so like Codex its approvals stay Working, as do Antigravity's, which no
+  event reports. Qwen's `permission_prompt` sets Waiting, and holds while the
+  approved command runs, as with Claude. grok's `permission_prompt` also sets
+  Waiting and holds while the approved command runs. Kimi's
   `PermissionRequest` sets Waiting and its `PermissionResult` reports the answer.
 - `SubagentStop` and `SessionEnd` remove the addressed active record. For Claude
   and Codex, a parent `SessionEnd` also removes its children. Codex can omit a
@@ -146,7 +149,7 @@ approval that sends no hook. A Working or Waiting session whose agent has
 exited neither shows nor holds: a wait can no longer be answered, and an agent
 that quit without `SessionEnd` has no work left. The check asks the kernel
 about that one recorded ID (`SessionStore.excludingExitedAgents`, shared by
-the app, `letitbrew watch`, and `letitbrew status`); a process another user
+the app, `snoozy watch`, and `snoozy status`); a process another user
 owns counts as alive, and a record without an ID keeps the hook-only behavior.
 A hook whose ancestry walk fails carries the record's previous ID only while
 that process is still alive, because the hook itself proves an agent is
@@ -159,17 +162,17 @@ Each adapter's exact source-event vocabulary is frozen in
 not infer a state.
 
 `Decision.decide()` is a pure function over sessions, manual keep-awake
-demands, settings, power state, running approved commands, and whether Let It
-Brew owns the current Low Power Mode. It is
+demands, settings, power state, running approved commands, and whether
+Snoozy owns the current Low Power Mode. It is
 where the battery floor and thermal release live. `PowerState.trusted` exists
 so a *failed* IOKit read is never mistaken for "this machine has no battery" —
 an untrusted reading must not bypass the battery floor.
 
 Manual keep-awake demands are a separate input from agent sessions: they have
 no `AgentID`, never appear in hook install, uninstall, or doctor, and are not
-bounded by `MonitoringLease`. There are two kinds. A `letitbrew hold`: the
+bounded by `MonitoringLease`. There are two kinds. A `snoozy hold`: the
 CLI runs the command in the same terminal and process group and writes one
-record (PID, label, start time) to `~/Library/Application Support/LetItBrew/holds/`,
+record (PID, label, start time) to `~/Library/Application Support/Snoozy/holds/`,
 removing it when the command exits. `hold --pid N` and bare `hold` write the
 same record for the CLI's own PID and wait in a kqueue for N's exit or for
 SIGINT, SIGTERM, or SIGHUP; N may belong to another user. Before reaping a
@@ -180,10 +183,10 @@ exited, so a killed CLI leaves nothing behind.
 A manual session, started from the menu's Keep awake row, lasts until its
 deadline or until it is ended. `LetItBrewPauseController` owns it beside Pause,
 last action wins: starting a session clears Pause, and pausing ends it. It is
-stored in `~/Library/Application Support/LetItBrew/manual-session.json` with
+stored in `~/Library/Application Support/Snoozy/manual-session.json` with
 the boot session UUID (`kern.bootsessionuuid`), so it resumes after a relaunch
 or update on the same boot and is discarded after a reboot or once expired;
-`letitbrew status` reads the same file.
+`snoozy status` reads the same file.
 A live demand counts like a Working session and passes through the same power
 rules; `Decision.wantedBy` records what wanted the hold and `Decision.releasedBy`
 the power rule that released it, so the menu and alerts can explain a release.
@@ -194,12 +197,13 @@ the old hold until those sends are sent or dropped, for at most 15 seconds
 
 A Waiting session releases the hold, with no grace period. Every question,
 and every OpenCode and Pi wait, reports its answer with a hook. Approving a
-Claude, Copilot, Gemini, or Qwen prompt fires no hook before the approved tool
+Claude, Copilot, Qwen, or grok prompt fires no hook before the approved tool
 finishes, so for those approvals `RunningApprovals` looks for the approved
 command itself. Each of these agents runs a tool command as a direct child that
 leads its own process group, so cancelling can stop the command's whole tree:
 Claude's command shell, Copilot's and Qwen's `bash -c` (or the program it
-becomes), and Gemini's detached or pseudo-terminal shell. The agent's own
+becomes), and grok's `/bin/zsh`, a child of the grok runtime's `node` process
+that also runs its hooks. The agent's own
 helpers, such as `caffeinate`, MCP servers, and update checks, stay in the
 agent's group. While a wait lasts, the app reads the children of that session's
 agent process from the kernel's process table, with no command lines, and the
@@ -217,7 +221,7 @@ releases. An approved MCP tool or web fetch starts no process, so with the lid
 closed the Mac can sleep before it finishes.
 
 "Respect Low Power Mode" releases on Low Power Mode only when it is the
-person's own. While Let It Brew's closed-lid switch is confirmed, `decide()`
+person's own. While Snoozy's closed-lid switch is confirmed, `decide()`
 ignores Low Power Mode on the current power source unless that source was
 already in Low Power Mode before the switch; the daemon reports those sources
 in its reply. While a request is in flight, and for three seconds after any
@@ -233,7 +237,7 @@ states:
 | **Keeping your Mac awake** | At least one local agent is Working, subject to safety gates. |
 | **Agents are waiting for you** | No agent is Working, and at least one is Waiting; the Mac may sleep. |
 | **Your Mac can sleep** | No observed local agent is Working or Waiting; Idle sessions are hidden. |
-| **Let It Brew is paused** | Sessions are still observed, but Let It Brew owns no hold. |
+| **Snoozy is paused** | Sessions are still observed, but Snoozy owns no hold. |
 
 ## Concurrent session storage and observation
 
@@ -250,8 +254,22 @@ concurrent event from resurrecting a completed session, while keeping terminal
 entries out of the app's one-second active-record scan. A newer legitimate event
 for the same ID replaces the tombstone under the same lock.
 
+The app prunes session storage at launch and then hourly. A record or
+tombstone goes a day after its last observation, twice the 12-hour expiry, so a
+tombstone outlives every leftover child it hides and every late event it must
+reject. Pruning takes each entry's lock without waiting, skips busy entries,
+rechecks the age under the lock, and never creates the folders. It removes a
+lock file only while holding it and only when no record or tombstone remains;
+a writer that acquires a lock file which has since been unlinked reopens it.
+
+A hook waits for a contended lock for up to half of its agent's hook timeout,
+measured from its own start: 2.5 seconds, 1.5 for Codex `Interrupt`, and 0.5
+for OpenCode and Pi, whose plugins stop the helper after one second. One
+deadline covers every lock the hook takes, and the event keeps the time the
+hook first observed it.
+
 The hook command deliberately returns success even when decoding, locking, or
-updating fails. Agent hooks are in the user's critical path, so a Let It Brew
+updating fails. Agent hooks are in the user's critical path, so a Snoozy
 storage problem must not block the agent. This fail-open CLI boundary means the
 event may be missed; it does not bypass the app's battery, thermal, pause, power,
 or daemon safety gates and is not evidence that the hold changed.
@@ -277,36 +295,43 @@ name. Tools below the root are never matched, because an agent may itself ship
 inside another app's bundle.
 Activation is app-level only: no Accessibility or Automation access is
 requested, so a specific window or tab is not selected, and sessions under
-tmux or screen have no reachable app. Let It Brew opens the running app through
+tmux or screen have no reachable app. Snoozy opens the running app through
 LaunchServices, as `open -a` does, so its windows come in front of another
-app's overlapping window. Let It Brew is not the active app when an alert is
+app's overlapping window. Snoozy is not the active app when an alert is
 clicked, so it has no activation to yield. If LaunchServices fails, or the app
-has no bundle, Let It Brew yields activation to the app and asks for all of its
+has no bundle, Snoozy yields activation to the app and asks for all of its
 windows, then asks directly.
 
-One session in a full folder
-path is a flat row; two or more in that same full path form a disclosure group.
-The full standardized path is the grouping identity, so same-named folders at
-different paths remain distinct.
+Each full folder path is one row, with one button per session that shows the
+agent's logo and active time. The full standardized path is the grouping
+identity, so same-named folders at different paths stay separate rows. A session
+that waits for an approval or an answer leaves its folder row and gets a row of
+its own under **Needs You**; its siblings stay where they are. Idle sessions show
+only beside Working ones, and a folder whose sessions are all idle or past their
+monitoring limit sits below a divider. `MenuBoardLayoutPolicy` makes these
+decisions for both the menu and the open notch.
 
-On the first real loaded snapshot, the newest eligible multi-session repository
-is initially expanded. After that, manual expansion remains stable while the
-repository still has any Working sessions. An expanded group retains its header
-when only one child remains; expanding another group collapses the current one.
-Surviving sessions and repositories retain their presented order across polls;
-new Working entries append, with recency deciding the initial and newcomer order.
-Only user disclosure clicks animate layout. Hook updates do not animate the
-scroll area. Snapshot freshness uses the time after records are loaded, while
-async result ordering retains the read-start time.
-Grouped children show the agent and project folder
-instead of an internal session-ID fragment. Their accessibility labels include
-eight-character session IDs that lengthen only as needed to disambiguate
-collisions. They reuse the flat session-row layout, so logo, text, and timer
-alignment do not gain indentation.
+`MenuBoardPlan` fixes the rows, sections, button widths, and line breaks when
+the surface opens. Until it closes, polls update times, states, and IDs in
+place. Nothing is added and nothing moves to another section, so new sessions
+wait for the next opening, and a wait answered while the board is open keeps its
+row there and shows its working time. When a session or hold leaves (it ends, goes idle,
+or is no longer tracked), the open board drops its button or row, re-wraps that
+folder's buttons, drops a heading with nothing left under it, and closes the
+gap. Surviving sessions and folders keep their order across polls; recency
+decides the initial and newcomer order.
 
-The activity viewport is capped at 302 points: one 54-point group header
-plus four 60-point session rows and four 2-point gaps. One outer vertical scroll owns overflow; there
-are no nested per-group scroll regions.
+Clicking a button brings the session's app forward. Pointing at it or focusing
+it opens a card with its state, its short ID, and **Stop tracking**. Short IDs
+are the last four letters or digits of the agent's own session ID, with a
+hash-based fallback for duplicates. They show only in the card, never on the
+board, so two sessions with the same agent and time have identical buttons that
+keep their order. VoiceOver speaks the short ID for every session. Short IDs are
+labels only: actions always use the full record ID.
+
+The board is capped at 320 points, and one outer vertical scroll owns overflow.
+Snapshot freshness uses the time after records are loaded, while async result
+ordering retains the read-start time.
 
 ## Two kinds of hold
 
@@ -323,15 +348,19 @@ entire reason the daemon exists.
 Writing a global setting creates an obligation: it has to be put back, even if
 the app crashes, the daemon is killed, or the Mac reboots mid-hold. So the daemon
 records a **sleep debt** — the exact prior value plus a timestamp — under
-`/Library/Application Support/LetItBrew/` before it changes anything. On
+`/Library/Application Support/Snoozy/` before it changes anything. On
 `RunAtLoad`, the daemon reconciles that debt before serving any XPC request.
 Once no client holds the setting, a failed restore is also retried every five
 seconds, so it recovers even after the app quits or crashes.
 
 The rule that follows from this, and that every code path must respect:
 
-> Restore the exact recorded `SleepDisabled` baseline. An unreadable value is an
-> error, never `0`. Your Mac may have intentionally started with another value.
+> Undo only what Snoozy set. It changes `SleepDisabled` only from `0` to `1`, so
+> a restore writes `0` only when the record says `0` and the live value is `1`.
+> A recorded `1` is cleared without writing: another holder may have saved a
+> value that was only temporary, and writing it back would keep the Mac awake
+> after every hold has ended. An unreadable value is an error, never `0`. Your
+> Mac may have intentionally started with another value.
 
 `PMSetDaemonSleepControl` makes the daemon's **only** system mutations:
 `disablesleep`, and the per-source energy mode described below. It shells out
@@ -372,11 +401,12 @@ without guessing a value, where an unreadable sleep debt blocks.
 An app that asks a root process to change your sleep settings has to prove, both
 ways, that it is talking to the intended peer. Three gates do that.
 
-**1. Location and team.** `BackgroundServiceEligibility` requires the app to be
-running from exactly `/Applications/Let It Brew.app` and to carry Apple Developer
-Team `MV2UL94MDC`. A copy in Downloads, on the mounted DMG, or inside a subfolder
-is refused before an `SMAppService` is even constructed. This is why the README
-insists on that exact path.
+**1. Location and team.** `BackgroundServiceEligibility` requires the running
+bundle to sit directly inside `/Applications`, to have Snoozy's bundle
+identifier, and to be signed with that identifier by Apple Developer Team
+`MV2UL94MDC`. The bundle's file name is not checked. A copy in Downloads, on
+the mounted DMG, or inside a subfolder is refused before an `SMAppService` is
+even constructed. This is why the README insists on the Applications folder.
 
 **2. Signature, not path.** `RuntimeSigningIdentity` validates the live code
 signature and reads the Team ID from signing metadata, falling back to the
@@ -390,6 +420,15 @@ marketing version, build, and exact Code Directory hash
 (`LetItBrewDaemonBuildIdentity`) before requesting anything. `protocolVersion`
 increments only for an incompatible wire change. A stale daemon is replaced only
 after that same authenticated daemon proves it is reconciled and has quiesced.
+The quiesce is a 10-minute lease: a daemon whose replacement never comes (a
+failed or cancelled update) takes holds again when it lapses, and preparing
+again inside the lease renews it.
+One exception skips that proof: when the app cannot verify the running
+daemon's code signature at all (its file was replaced or deleted while it
+ran), a Repair or Set Up the user chooses unregisters and re-registers it
+without preparing. Nothing else can talk to such a daemon, and its restore
+record is written before it changes the setting, so the next daemon
+restores it at launch.
 
 There is deliberately **no `SMAppService.status` read anywhere in the app.**
 Status reads are not passive — they have side effects on the Background Task
@@ -404,18 +443,23 @@ the closed-lid preference reads off.
 The adapters are deliberately narrow and user-scoped: Claude Code uses
 `~/.claude/settings.json`; Codex uses `~/.codex/hooks.json` or
 `$CODEX_HOME/hooks.json`; OpenCode writes its one global plugin at
-`~/.config/opencode/plugins/letitbrew.js` or
-`$OPENCODE_CONFIG_DIR/plugins/letitbrew.js`; GitHub Copilot CLI uses
-`~/.copilot/hooks/letitbrew.json` or `$COPILOT_HOME/hooks/letitbrew.json`;
-Pi uses `~/.pi/agent/extensions/letitbrew.ts` or
-`$PI_CODING_AGENT_DIR/extensions/letitbrew.ts`; Cursor uses
-`~/.cursor/hooks.json`; Gemini CLI uses `~/.gemini/settings.json`; Qwen Code uses
+`~/.config/opencode/plugins/snoozy.js` or
+`$OPENCODE_CONFIG_DIR/plugins/snoozy.js`; GitHub Copilot CLI uses
+`~/.copilot/hooks/snoozy.json` or `$COPILOT_HOME/hooks/snoozy.json`;
+Pi uses `~/.pi/agent/extensions/snoozy.ts` or
+`$PI_CODING_AGENT_DIR/extensions/snoozy.ts`; Grok Build uses
+`~/.cursor/hooks.json` for its desktop app and owns `~/.grok/hooks/snoozy.json`
+(or `$GROK_HOME/hooks/snoozy.json`) for grok, its terminal tool; Antigravity owns the `snoozy` bundle in
+`~/.gemini/config/hooks.json`; Qwen Code uses
 `~/.qwen/settings.json`; and Kimi Code uses `~/.kimi-code/config.toml`.
-The markers are adapter-specific and frozen: Claude uses `__letitbrew_hook`, and
-the others `__letitbrew_<agent>_hook` (Codex, Copilot, Cursor, Gemini, Qwen, and
-Kimi). OpenCode and Pi own
+The markers are adapter-specific and fixed for Snoozy: Claude uses
+`__snoozy_hook`, and the others `__snoozy_<agent>_hook` (Codex, Copilot, Cursor
+for Grok Build's desktop file, Grok for grok's file, Antigravity, Qwen, and
+Kimi). Snoozy never reads or removes Let It Brew's
+`__letitbrew_*` entries, but running both apps is not supported because both
+closed-lid services manage the same sleep setting. OpenCode and Pi own
 only their named plugin/extension files. The versioned registry at
-`~/Library/Application Support/LetItBrew/agent-hook-targets.json` records the
+`~/Library/Application Support/Snoozy/agent-hook-targets.json` records the
 exact selected target, so later environment changes cannot redirect an owned
 connection.
 
@@ -423,7 +467,7 @@ Three constraints shape that code:
 
 - **Absolute path, never a PATH lookup.** The installed command resolves the CLI
   inside the app bundle. A stale hook left behind after the app is deleted would
-  otherwise let any `letitbrew` on `PATH` run on every tool call.
+  otherwise let any `snoozy` on `PATH` run on every tool call.
 - **Only the events `HookReducer` maps.** Nothing speculative.
 - **Unparseable configuration is left alone.** An unreadable file, a non-object
   root, or a `hooks` value that isn't the expected shape is reported as **Action
@@ -431,11 +475,11 @@ Three constraints shape that code:
   preserved, although JSON adapters may reserialize formatting.
 
 Claude requires workspace trust before its hooks run. Codex additionally
-requires an explicit `/hooks` trust step; Let It Brew cannot approve it.
+requires an explicit `/hooks` trust step; Snoozy cannot approve it.
 OpenCode is limited to its stable 1.x local runtime and preserves unrelated plugins.
 Copilot's observational `ErrorOccurred` hook maps an explicit
 `recoverable: false` payload to Idle. Recoverable or malformed error payloads
-preserve the prior state because the same turn may continue. Let It Brew does
+preserve the prior state because the same turn may continue. Snoozy does
 install Copilot `PreToolUse` and `PermissionRequest` hooks, but only as
 observational lifecycle signals: their output is discarded and their commands
 exit zero, so they cannot allow, deny, or block a Copilot action.
@@ -456,7 +500,8 @@ nothing is replaced. A post-swap failure rolls back where possible and retains
 recovery evidence rather than discarding it.
 
 Desktop notifications live in the embedded `LetItBrewAlerts.framework`, not the
-main executable, because Let It Brew 1.0.x's updater refuses a candidate whose
+main executable, because the update check inherited from Let It Brew 1.0.x
+refuses a candidate whose
 main executable, daemon, or helper links UserNotifications. The framework loads
 into the app process, so authorization and notification clicks still belong to
 the app; `verify-artifact.sh` keeps the 1.0.x check and confines the linkage to

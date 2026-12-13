@@ -60,8 +60,10 @@ public enum HookReducer {
             return .set(.working, detail: nil)
         case "UserPromptSubmit", "PostToolUse":
             return .set(.working, detail: nil)
+        case "PreInvocation", "PostInvocation":
+            return agent == .antigravity ? .set(.working, detail: nil) : nil
         case "PostToolUseFailure":
-            if agent == .qwen {
+            if agent == .qwen || agent == .claude || agent == .cursor {
                 return isInterrupt ? .set(.idle, detail: nil) : .set(.working, detail: nil)
             }
             return agent == .copilot ? .set(.working, detail: nil) : nil
@@ -84,8 +86,7 @@ public enum HookReducer {
             if agent == .claude, notificationType == "permission_prompt" {
                 return .set(.waiting, detail: SessionWaitDetail.approval)
             }
-            if (agent == .qwen && notificationType == "permission_prompt")
-                || (agent == .gemini && notificationType == "ToolPermission") {
+            if [.qwen, .cursor].contains(agent) && notificationType == "permission_prompt" {
                 return .set(.waiting, detail: SessionWaitDetail.approval)
             }
             if agent == .copilot,
@@ -137,9 +138,10 @@ public enum HookReducer {
              (.copilot, "AskUserQuestion"),
              (.claude, "AskUserQuestion"),
              (.codex, "request_user_input"),
-             (.gemini, "ask_user"),
              (.qwen, "ask_user_question"), (.qwen, "AskUserQuestion"),
-             (.kimi, "AskUserQuestion"):
+             (.kimi, "AskUserQuestion"),
+             (.cursor, "ask_user_question"),
+             (.antigravity, "ask_question"):
             true
         default:
             false

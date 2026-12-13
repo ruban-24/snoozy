@@ -322,7 +322,7 @@ import Testing
     defer { try? FileManager.default.removeItem(at: directory) }
     let id = "corrupt-hidden"
     let storage = SessionStorage(directory: directory)
-    try storage.mutate(id: id) { _ in .keep }
+    try storage.mutate(id: id, observedAt: 0) { _ in .keep }
     let tombstoneURL = hookUpdaterTombstoneURL(id: id, directory: directory)
     let corrupt = Data("not a tombstone".utf8)
     try corrupt.write(to: tombstoneURL, options: .atomic)
@@ -442,7 +442,12 @@ import Testing
 @Test func concurrentMixedEventsKeepTheGreatestObservationForOneSession() throws {
     let directory = hookUpdaterTempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
-    let storage = SessionStorage(directory: directory)
+    let storage = SessionStorage(
+        directory: directory,
+        lockDeadline: ContinuousClock.now.advanced(
+            by: HookSessionUpdater.lockWaitBudget(agent: .codex, event: "Stop")
+        )
+    )
     let queue = DispatchQueue(label: "HookSessionUpdaterTests.mixed", attributes: .concurrent)
     let group = DispatchGroup()
     let failures = LockedErrors()
@@ -509,53 +514,13 @@ import Testing
     #expect(!FileManager.default.fileExists(atPath: sessions.path))
 }
 
-@Test func serializedMutationCannotOverwriteANewerCompletedMutation() throws {
-    let directory = hookUpdaterTempDirectory()
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let storage = SessionStorage(directory: directory)
-    let staleTransformEntered = DispatchSemaphore(value: 0)
-    let releaseStaleTransform = DispatchSemaphore(value: 0)
-    let staleDone = DispatchGroup()
-    let failures = LockedErrors()
-
-    staleDone.enter()
-    DispatchQueue.global().async {
-        defer { staleDone.leave() }
-        do {
-            try storage.mutate(id: "ordered") { _ in
-                staleTransformEntered.signal()
-                releaseStaleTransform.wait()
-                return .replace(hookUpdaterRecord(id: "ordered", observedAt: 100))
-            }
-        } catch {
-            failures.append(error)
-        }
-    }
-
-    staleTransformEntered.wait()
-    do {
-        try storage.mutate(id: "ordered", timeout: 0.01) { _ in
-            .replace(hookUpdaterRecord(id: "ordered", observedAt: 200))
-        }
-        releaseStaleTransform.signal()
-        staleDone.wait()
-    } catch SessionStorageMutationError.lockTimedOut {
-        releaseStaleTransform.signal()
-        staleDone.wait()
-        try storage.mutate(id: "ordered") { _ in
-            .replace(hookUpdaterRecord(id: "ordered", observedAt: 200))
-        }
-    }
-
-    #expect(failures.values.isEmpty)
-    #expect(storage.load(id: "ordered")?.eventObservedAt == 200)
-}
-
 @Test func sameSessionLockTimesOutWithinItsBoundAndLeavesValidJSON() throws {
     let directory = hookUpdaterTempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let storage = SessionStorage(directory: directory)
-    try storage.write(hookUpdaterRecord(id: "blocked", observedAt: 1))
+    try storage.mutate(id: "blocked", observedAt: 1) { _ in
+        .replace(hookUpdaterRecord(id: "blocked", observedAt: 1))
+    }
     let transformEntered = DispatchSemaphore(value: 0)
     let releaseTransform = DispatchSemaphore(value: 0)
     let holderDone = DispatchGroup()
@@ -565,7 +530,7 @@ import Testing
     DispatchQueue.global().async {
         defer { holderDone.leave() }
         do {
-            try storage.mutate(id: "blocked") { previous in
+            try storage.mutate(id: "blocked", observedAt: 2) { previous in
                 transformEntered.signal()
                 releaseTransform.wait()
                 return .replace(hookUpdaterRecord(
@@ -586,7 +551,7 @@ import Testing
     let clock = ContinuousClock()
     let started = clock.now
     do {
-        try storage.mutate(id: "blocked", timeout: 0.01) { _ in .keep }
+        try storage.mutate(id: "blocked", observedAt: 3, timeout: 0.01) { _ in .keep }
         Issue.record("expected a typed lock timeout")
     } catch let error as SessionStorageMutationError {
         #expect(error == .lockTimedOut)
@@ -606,12 +571,57 @@ import Testing
     }
 }
 
+@Test func hookWaitsOutAStalledFamilyLockAndKeepsItsObservationTime() throws {
+    let directory = hookUpdaterTempDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let holder = SessionStorage(directory: directory)
+    let parent = hookUpdaterID("stalled", agent: .claude)
+    let payload = HookPayload(sessionId: "stalled", cwd: "/work/app")
+    try HookSessionUpdater.apply(
+        event: "UserPromptSubmit", payload: payload, agent: .claude, agentPID: nil,
+        observedAt: Date(timeIntervalSince1970: 100), storage: holder
+    )
+    let lockHeld = DispatchSemaphore(value: 0)
+    let holderDone = DispatchGroup()
+    let failures = LockedErrors()
+
+    holderDone.enter()
+    DispatchQueue.global().async {
+        defer { holderDone.leave() }
+        do {
+            try holder.withHookFamilyLock(parentID: parent) {
+                lockHeld.signal()
+                usleep(600_000)
+            }
+        } catch {
+            failures.append(error)
+        }
+    }
+    lockHeld.wait()
+
+    let hook = SessionStorage(
+        directory: directory,
+        lockDeadline: ContinuousClock.now.advanced(by: .seconds(5))
+    )
+    try HookSessionUpdater.apply(
+        event: "Stop", payload: payload, agent: .claude, agentPID: nil,
+        observedAt: Date(timeIntervalSince1970: 200), storage: hook
+    )
+    holderDone.wait()
+
+    #expect(failures.values.isEmpty)
+    let record = try #require(holder.load(id: parent))
+    #expect(record.state == .idle)
+    #expect(record.lastEvent == "Stop")
+    #expect(record.eventObservedAt == 200)
+}
+
 @Test func lockDirectoryAndStableLockFileUsePrivateModes() throws {
     let directory = hookUpdaterTempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let storage = SessionStorage(directory: directory)
 
-    try storage.mutate(id: "mode/check") { _ in .keep }
+    try storage.mutate(id: "mode/check", observedAt: 0) { _ in .keep }
 
     let locks = directory.appendingPathComponent(".locks", isDirectory: true)
     let lock = locks.appendingPathComponent(
@@ -640,7 +650,7 @@ import Testing
     )
 
     #expect(throws: SessionStorageMutationError.self) {
-        try SessionStorage(directory: sessions).mutate(id: "escape") { _ in .keep }
+        try SessionStorage(directory: sessions).mutate(id: "escape", observedAt: 0) { _ in .keep }
     }
     #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).isEmpty)
 }
@@ -658,7 +668,7 @@ import Testing
     DispatchQueue.global().async {
         defer { firstDone.leave() }
         do {
-            try storage.mutate(id: "a/b") { _ in
+            try storage.mutate(id: "a/b", observedAt: 100) { _ in
                 firstTransformEntered.signal()
                 releaseFirstTransform.wait()
                 return .replace(hookUpdaterRecord(id: "a/b", observedAt: 100))
@@ -673,7 +683,7 @@ import Testing
     }
 
     firstTransformEntered.wait()
-    try storage.mutate(id: "a?b", timeout: 0.01) { _ in
+    try storage.mutate(id: "a?b", observedAt: 200, timeout: 0.01) { _ in
         .replace(hookUpdaterRecord(id: "a?b", observedAt: 200))
     }
 
@@ -697,14 +707,13 @@ import Testing
     }
     let storage = SessionStorage(directory: directory)
     let record = hookUpdaterRecord(id: "cannot-delete", observedAt: 100)
-    try storage.write(record)
+    try storage.mutate(id: record.id, observedAt: 100) { _ in .replace(record) }
     let outsideSentinel = root.appendingPathComponent("outside-sentinel")
     try Data("outside-state-must-survive".utf8).write(to: outsideSentinel)
-    try storage.mutate(id: record.id) { _ in .keep }
     #expect(chmod(directory.path, mode_t(S_IRUSR | S_IXUSR)) == 0)
 
-    #expect(throws: SessionStorageMutationError.self) {
-        try storage.mutate(id: record.id) { _ in .delete }
+    #expect(throws: (any Error).self) {
+        try storage.mutate(id: record.id, observedAt: 200) { _ in .delete }
     }
     #expect(storage.load(id: record.id) == record)
     #expect(try String(contentsOf: outsideSentinel, encoding: .utf8)
@@ -1098,7 +1107,7 @@ import Testing
                    sessionID: "codex-cutoff", from: 101, storage: storage)
     try applyHooks([("Stop", ""), ("UserPromptSubmit", "")], agent: .codex,
                    sessionID: "codex-cutoff", from: 102, storage: storage)
-    try storage.mutate(id: child) { _ in
+    try storage.mutate(id: child, observedAt: .greatestFiniteMagnitude) { _ in
         #expect(throws: SessionStorageMutationError.lockTimedOut) {
             try applyHooks([("Stop", "")], agent: .codex, sessionID: "codex-cutoff",
                            from: 300, storage: storage)

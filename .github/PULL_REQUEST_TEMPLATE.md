@@ -21,7 +21,7 @@ Fixes #
 
 - [ ] Does not read `SMAppService.status`
 - [ ] Does not overwrite a running signed executable
-- [ ] Preserves the exact readable `SleepDisabled` baseline (unreadable is an error, not `0`)
+- [ ] Undoes only what Snoozy set to `SleepDisabled` (unreadable is an error, not `0`)
 - [ ] N/A — this change does not touch power, the daemon, or the update path
 
 ## Remaining manual UAT

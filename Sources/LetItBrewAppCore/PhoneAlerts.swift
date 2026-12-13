@@ -11,26 +11,31 @@ public struct NtfyConfiguration: Equatable, Sendable {
         self.token = token
     }
 
-    public var topicURL: URL {
-        server.appendingPathComponent(topic)
-    }
-
-    public var displayAddress: String {
-        "\(NtfyServer.displayHost(server))/\(topic)"
+    public var androidSubscribeLink: URL {
+        URL(string: "ntfy://\(NtfyServer.displayHost(server))/\(topic)")!
     }
 }
 
 public enum NtfyTopic {
-    public static let prefix = "letitbrew-"
-    static let suffixLength = 16
+    public static func resolve<G: RandomNumberGenerator>(existing: String?, using generator: inout G) -> String {
+        existing ?? generate(using: &generator)
+    }
 
-    public static func generate() -> String {
-        var generator = SystemRandomNumberGenerator()
-        let alphabet = Array("abcdefghijklmnopqrstuvwxyz0123456789")
-        let suffix = (0..<suffixLength).map { _ in
-            alphabet.randomElement(using: &generator)!
+    public static func replacement<G: RandomNumberGenerator>(
+        for existing: String,
+        using generator: inout G
+    ) -> String {
+        var topic = generate(using: &generator)
+        while topic == existing { topic = generate(using: &generator) }
+        return topic
+    }
+
+    public static func generate<G: RandomNumberGenerator>(using generator: inout G) -> String {
+        let words = (0..<3).map { _ in
+            BIP39EnglishWords.all[Int.random(in: 0..<BIP39EnglishWords.all.count, using: &generator)]
         }
-        return prefix + String(suffix)
+        let number = Int.random(in: 0..<10_000, using: &generator)
+        return (words + [String(format: "%04d", number)]).joined(separator: "-")
     }
 }
 
@@ -74,12 +79,24 @@ public struct NtfyServerAccess: Equatable, Sendable {
         token = nil
         return true
     }
+
+    public mutating func setToken(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        token = trimmed.isEmpty ? nil : trimmed
+    }
+
+    public mutating func setFields(server serverText: String, token tokenText: String) -> Bool {
+        let previous = server
+        let accepted = setServer(serverText)
+        if server == previous { setToken(tokenText) }
+        return accepted
+    }
 }
 
 public typealias NtfyTransport = @Sendable (URLRequest) async throws -> Int
 
 public struct NtfyPublisher: Sendable {
-    public static let testTitle = "Let It Brew test"
+    public static let testTitle = "Snoozy test"
     public static let testBody = "Phone alerts are working."
 
     let configuration: NtfyConfiguration

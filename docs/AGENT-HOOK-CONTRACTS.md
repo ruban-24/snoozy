@@ -2,9 +2,12 @@
 
 ## Product boundary
 
-Let It Brew observes local lifecycle hooks only. It does not enumerate agent
-processes, inspect CPU use, search for installed executables, parse conversations,
-or read any supported agent's prompt and response content. Each hook
+Snoozy observes local lifecycle hooks only. It does not enumerate agent
+processes, inspect CPU use, search the `PATH` for executables, parse conversations,
+or read any supported agent's prompt and response content. To suggest agents, the
+Welcome flow checks only whether fixed folders exist (for Grok Build, `~/.cursor`
+or grok's home) and, for Antigravity, whether `agy` exists at its usual install
+paths. Each hook
 command reads only its own parent chain to record the agent's process ID, which
 the menu uses to bring the agent's app forward; it affects the hold only by
 naming the app whose input can answer an approval that sends no hook. The one
@@ -13,20 +16,26 @@ see [GitHub Copilot CLI](#github-copilot-cli).
 
 Every adapter reduces to Working, Waiting, and Idle. A Waiting session releases
 the hold. Waits whose answer sends a hook resume through that hook; Claude,
-Copilot, Gemini, and Qwen approvals, which send none, hold while the approved
+Copilot, Qwen, and grok approvals, which send none, hold while the approved
 command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
 
 ## Claude Code
 
-- User config managed by Let It Brew: `~/.claude/settings.json`.
+- User config managed by Snoozy: `~/.claude/settings.json`.
 - Sources: https://code.claude.com/docs/en/hooks and
   https://code.claude.com/docs/en/settings.
 - Mapping: `SessionStart`→SessionStart, `UserPromptSubmit`→UserPromptSubmit,
   `PreToolUse`→PreToolUse, `PostToolUse`→PostToolUse,
+  `PostToolUseFailure`→PostToolUseFailure,
   `PermissionRequest`→PermissionRequest, `Notification`→Notification,
   `PreCompact`→PreCompact, `PostCompact`→PostCompact,
   `SubagentStart`→SubagentStart, `SubagentStop`→SubagentStop,
   `Stop`→Stop, `StopFailure`→StopFailure, `SessionEnd`→SessionEnd.
+- `PostToolUseFailure` returns the session to Working, like `PostToolUse`, so
+  an approved tool that fails ends the approval wait instead of leaving it
+  Waiting until the next tool or `Stop`. With `is_interrupt: true` it is Idle,
+  as for Qwen. Older installs are refreshed to add it the next time Snoozy
+  launches or refreshes its connections.
 - `session_id` is the parent session ID. `agent_id` is the stable child ID
   for subagent hooks and is combined with the parent ID for an independent
   child record.
@@ -130,7 +139,7 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
 
 ## Codex
 
-- User config managed by Let It Brew: `~/.codex/hooks.json`, relocated by
+- User config managed by Snoozy: `~/.codex/hooks.json`, relocated by
   `CODEX_HOME`.
 - Source: https://learn.chatgpt.com/docs/hooks.
 - Mapping: `SessionStart`→SessionStart, `UserPromptSubmit`→UserPromptSubmit,
@@ -159,13 +168,19 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   cutoff, and readers and later child hooks honor it like a terminal marker. A
   child heard during that turn is kept: hooks cannot tell a stuck child from
   one still running.
+- Codex's background memory agent runs in `$CODEX_HOME/memories` inside the
+  Codex process that started it. Codex sends it the user's tool hooks but
+  filters user hooks out of its `Stop`, so its record would stay Working until
+  that process quits. Snoozy ignores every Codex hook whose `cwd` is that
+  folder (observed on Codex 0.177.3; source: `runs_for_memory_consolidation`
+  in openai/codex `codex-rs/hooks`).
 - Non-managed hooks must be reviewed and trusted in Codex before they run.
 
 ## OpenCode stable 1.x
 
-- Default plugin: `~/.config/opencode/plugins/letitbrew.js`.
+- Default plugin: `~/.config/opencode/plugins/snoozy.js`.
   `OPENCODE_CONFIG_DIR` selects an additional config directory; when present,
-  Let It Brew manages its plugin beneath that explicit directory without
+  Snoozy manages its plugin beneath that explicit directory without
   claiming the standard directory stops loading.
 - Sources: https://opencode.ai/docs/config/,
   https://opencode.ai/docs/plugins/, and
@@ -182,7 +197,7 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
 
 ## GitHub Copilot CLI
 
-- Config: `~/.copilot/hooks/letitbrew.json`, relocated by `COPILOT_HOME`.
+- Config: `~/.copilot/hooks/snoozy.json`, relocated by `COPILOT_HOME`.
 - Sources: https://docs.github.com/en/copilot/reference/hooks-reference and
   https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks
 - Use PascalCase compatibility events for snake_case payloads: SessionStart,
@@ -214,14 +229,14 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   with `recoverable: false` maps to Idle; `true`, missing, or malformed
   recoverability preserves the prior state so a continuing turn stays Working.
 - The generated command discards hook output and unconditionally exits zero,
-  so Let It Brew observes these events without allowing, denying, or blocking
+  so Snoozy observes these events without allowing, denying, or blocking
   Copilot actions; execution tests prove both properties before release.
 - Copilot cloud agent is out of scope.
 
 ## Pi (development branch, 0.87.1+)
 
-- Owned extension: `~/.pi/agent/extensions/letitbrew.ts`, relocated by
-  `PI_CODING_AGENT_DIR` when that variable is present in Let It Brew's
+- Owned extension: `~/.pi/agent/extensions/snoozy.ts`, relocated by
+  `PI_CODING_AGENT_DIR` when that variable is present in Snoozy's
   environment. Finder-launched apps do not inherit shell-only overrides.
 - Source: https://pi.dev/docs/latest/extensions. Verified against the installed
   `@earendil-works/pi-coding-agent` 0.87.1 declarations, loader, and runtime.
@@ -245,20 +260,27 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   Missing, failing, or hung helpers are ignored, with a one-second timeout per
   event. No shell is involved in launching the helper.
 - Install, repair, and removal require the exact first-line ownership marker
-  `// __letitbrew_pi_extension`. Settings and other extensions are untouched.
+  `// __snoozy_pi_extension`. Settings and other extensions are untouched.
   Use `/reload` or restart Pi after connecting or refreshing the extension.
 - `--no-extensions` disables this integration. Remote agents, custom SDK hosts
   that omit extension lifecycle events, and activity such as standalone tree
   summaries are not claimed. Forced termination cannot emit shutdown; the
   existing stale-session policy applies.
 
-## Cursor
+## Grok Build
+
+Grok Build's agent ID, hook command (`snoozy hook cursor`), and marker are
+`cursor`. A connection covers two files: the desktop app's
+`~/.cursor/hooks.json`, and grok's `$GROK_HOME/hooks/snoozy.json` (default
+`~/.grok/hooks/snoozy.json`). Both reach the same Grok Build row.
+
+### Desktop app
 
 - Config: `~/.cursor/hooks.json`, a flat `event -> [entry]` file whose other
   entries are kept. Source: https://cursor.com/docs/agent/hooks. Observed on
   `cursor-agent` 2026.08.25 and 2026.10.22. The editor's agent was not run.
 - Observe only. `preToolUse`, `beforeShellExecution`, and `beforeMCPExecution`
-  must answer with a permission decision, so they are not installed. Cursor has
+  must answer with a permission decision, so they are not installed. The app has
   no other signal for a prompt on screen, so, like Codex, an approval keeps the
   session Working and the Mac awake.
 - `beforeSubmitPrompt` is UserPromptSubmit and replies `{"continue":true}` before
@@ -273,40 +295,118 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   and that turn also stays Working.
 - The session is `conversation_id` and the project is the first `workspace_roots`;
   a tool hook's `cwd` can be empty.
-- Cursor runs hooks in the login shell, so each command is wrapped in `/bin/sh`.
-- Cursor runs the hooks in `~/.claude/settings.json` too, which records a second
+- The app runs hooks in the login shell, so each command is wrapped in `/bin/sh`.
+- The app runs the hooks in `~/.claude/settings.json` too, which records a second
   session as Claude Code. Claude's command exits early when
   `CURSOR_VERSION` and `CURSOR_PROJECT_DIR` are both set and `~/.cursor/hooks.json`
-  holds our marker. While Cursor is not connected that replay is left alone, because
-  it is the only hold those sessions have, so they keep appearing as Claude Code.
-  Observed on `cursor-agent` with real settings: connected shows only a Cursor row,
-  and not connected shows only a Claude Code row.
+  holds our marker. While Grok Build is not connected that replay is left alone,
+  because it is the only hold those sessions have, so they keep appearing as Claude
+  Code. Observed on `cursor-agent` with real settings: connected shows only a
+  Grok Build row, and not connected shows only a Claude Code row.
+- These commands also carry the grok guard below, after the `{"continue":true}`
+  reply, so a prompt is never held up.
 
-## Gemini CLI
+### grok, the terminal tool
 
-- Config: `~/.gemini/settings.json`, or under `$GEMINI_CLI_HOME`. Settings with
-  comments are refused, because rewriting them would lose the comments.
-- Observed on 0.66.0 against a local fake model. `BeforeAgent` is
-  UserPromptSubmit, `BeforeTool` PreToolUse, `AfterTool` PostToolUse, and
-  `AfterAgent` Stop. `SessionStart`, `SessionEnd`, and `Notification` keep their
-  names. Timeouts are in milliseconds. Each entry is named, because Gemini shows
-  that name while a hook runs.
-- `BeforeTool` fires before the prompt. A `ToolPermission` notification then sets
-  Waiting (approval), and approving sends no hook until `AfterTool`. As with
-  Claude, the wait holds only while the approved command runs: observed on
-  Gemini CLI 0.68.0, `bash -c` starts as a direct child of Gemini's inner `node`
-  process, detached into its own process group (its code also uses a
-  pseudo-terminal, which leads its own session). Esc at the prompt starts
-  nothing and keeps the wait. `ask_user` is Waiting (question) from
-  `BeforeTool`; its code was read, not run.
-- Esc while text streams fires `AfterAgent`, which is Idle. Esc during a tool fires
-  only `AfterTool`. As with Claude, that turn stays Working until the next prompt's
-  end, `/clear`, exit, Stop Tracking, or the 12-hour expiry.
+- Config: every `*.json` in `$GROK_HOME/hooks` (default `~/.grok/hooks`). Snoozy
+  owns the whole of `snoozy.json` there, in Claude's shape:
+  `{"hooks":{Event:[{"matcher":".*","hooks":[{"type":"command","command":…,"timeout":5}]}]}}`,
+  with the matcher only on tool events and timeouts in seconds. It refuses to
+  replace or delete a `snoozy.json` it did not write. A file that holds Snoozy's
+  marker counts as Snoozy's even when it was cut short, so it is rewritten.
+- Installed: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
+  `PostToolUseFailure`, `Notification`, `Stop`, `StopFailure`, and `SessionEnd`,
+  each as `snoozy hook cursor <Event>`. Commands print nothing and exit 0.
+- Connecting Grok Build writes the file, creating the folder if needed. The helper
+  treats an install as a connect when the desktop file holds none of Snoozy's
+  entries yet. Launch and refresh write it only while grok's home folder exists,
+  and keep an existing file current, so they never create `~/.grok` for a person
+  without grok; a connection made before grok was installed gets the grok file
+  once it is. Health, Action needed, and `snoozy doctor` count the grok file only
+  while grok's home or the file exists. Disconnecting and uninstalling delete
+  both files.
+- Payloads carry camelCase keys, most with snake_case copies. `toolName`,
+  `notificationType`, `backgroundTasks`, `sessionCrons`, `promptId`, and
+  `stopHookActive` are read in either case. The session is `sessionId`.
+- `SessionStart` is Idle outside a turn and keeps a turn in progress.
+  `UserPromptSubmit`, `PreToolUse`, and `PostToolUse` are Working.
+  `PostToolUseFailure` is Working, or Idle with `is_interrupt`. `Stop` is Idle
+  unless background tasks or session crons remain, as for Claude. `StopFailure` is
+  Idle and `SessionEnd` ends the session.
+- At quit grok sends `SessionEnd` (`reason: "shutdown"`), then one more `Stop`
+  in the same second. After `SessionEnd`, only `SessionStart` or
+  `UserPromptSubmit` brings the session back, so that `Stop` cannot show an ended
+  session as Idle.
+- Waits, observed on grok 2.0.21 in default permission mode on 2026-12-13:
+  - An approval sends `PreToolUse` and then `Notification` with
+    `notificationType: "permission_prompt"` (message "Tool permission requested").
+    That is Waiting (approval). The same command in auto and bypassPermissions
+    modes sent no notification, so on this version it means a prompt is showing.
+    `PostToolUse` ends the wait.
+  - A question is the `ask_user_question` tool. Its `PreToolUse` is Waiting
+    (question); the `elicitation_dialog` notification that follows changes nothing,
+    and `PostToolUse` ends the wait.
+  - Approving sends no hook of its own, so an approved command shows as Waiting
+    until its `PostToolUse`. As for Claude, Copilot and Qwen, the approved command
+    holds the Mac awake while it runs (see [ARCHITECTURE.md](ARCHITECTURE.md)):
+    on grok 2.0.21 the command runs as `/bin/zsh` in its own process group, a
+    direct child of the grok runtime process (`~/.grok/runtime/…/node`) that also
+    runs the hooks, which is the process the hook records as the session's pid
+    (observed 2026-12-13 with a 31-second `sleep`).
+- grok also runs the hooks in `~/.claude/settings.json` and replays them with
+  `GROK_HOOK_EVENT` set, which recorded a second session as Claude Code (observed
+  on grok 2.0.21, which did not run `~/.cursor/hooks.json`). Claude's command and
+  the desktop app's commands exit early when `GROK_HOOK_EVENT` is set and
+  `${GROK_HOME:-$HOME/.grok}/hooks/snoozy.json` holds the `__snoozy_grok_hook`
+  marker. Until that file exists the replay is left alone, because it is the only
+  hold grok sessions have.
+- Commands that carry Snoozy's marker but differ from the current ones, in either
+  file or in Claude's settings, report as outdated rather than missing, and launch
+  or refresh rewrites them without showing Action needed.
+
+## Antigravity
+
+- Config: `~/.gemini/config/hooks.json`, which the Antigravity CLI (`agy`), app,
+  and IDE all read. Its top-level keys are named hook bundles. Snoozy writes and
+  owns only the `snoozy` bundle and keeps every other key. Antigravity rejects a
+  malformed file whole, so Snoozy writes it atomically and refuses a file that
+  does not parse, or a `snoozy` key it did not write. Removing the bundle deletes
+  the file if nothing else is left. Source: https://antigravity.google/docs/hooks.
+- Gemini CLI also uses `~/.gemini`, so the Welcome flow suggests Antigravity only
+  when `~/.gemini/antigravity-cli` or `agy` exists.
+- Installed: `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`,
+  `PostToolUse`, and `Stop`, which is every event Antigravity has. Tool events are
+  `{"matcher":"*","hooks":[…]}` and the others list their handlers directly.
+  Timeouts are in seconds. There is no `SessionEnd`, `UserPromptSubmit`, or
+  `Notification`.
+- Each command starts with `/bin/sh -c`, because hosts that split it into arguments
+  need an executable first. `PreToolUse` prints nothing, because any JSON, even
+  `{}`, is a decision that overrides Antigravity's own reviewer. `Stop` prints
+  `{"decision":""}` and the others print `{}`. Every command exits 0.
+- The session is `conversationId`. An event whose `rootConversationId` names
+  another conversation comes from a child conversation and is ignored; the parent
+  stays Working while it runs. The project is `cwd`, or the first `workspacePaths`
+  when `cwd` is empty.
+- `SessionStart` is Idle outside a turn and keeps a turn in progress.
+  `PreInvocation`, `PostInvocation`, `PreToolUse`, and `PostToolUse` are Working.
+  `Stop` is Idle, unless `fullyIdle` is false or `continuationActive` is true, which
+  stay Working (background agent) until a later `Stop`. A `PostToolUse` or
+  `PostInvocation` that lands after `Stop` cannot reopen the turn.
+- Waits, observed on agy 1.5.30 on 2026-12-13:
+  - A question is the `ask_question` tool. Its `PreToolUse` is Waiting (question)
+    and its `PostToolUse` ends the wait.
+  - An approval sends nothing between the command's `PreToolUse` and its
+    `PostToolUse`, so it cannot be told apart from a running command. Like Codex,
+    it keeps the session Working and the Mac awake.
+- Observed on agy 1.5.30 on 2026-12-13: a one-tool turn sent `SessionStart`,
+  `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, a second
+  `PreInvocation` and `PostInvocation`, then `Stop` with `fullyIdle: true`.
 
 ## Qwen Code
 
 - Config: `~/.qwen/settings.json`, or `$QWEN_HOME/settings.json`. Settings with
-  comments are refused, as for Gemini. Timeouts are in seconds.
+  comments are refused, because rewriting them would lose the comments. Timeouts
+  are in seconds.
 - Observed on 0.26.7 against a local fake model. Hooks are shaped like Claude's,
   and `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
   `PostToolUseFailure`, `Notification`, `Stop`, `StopFailure`, and `SessionEnd` are

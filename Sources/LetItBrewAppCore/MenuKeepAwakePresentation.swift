@@ -12,8 +12,18 @@ public struct MenuKeepAwakeRunningPresentation: Equatable, Sendable {
     }
 }
 
+public enum MenuKeepAwakeEntry: Equatable, Sendable {
+    case presets
+    case menu(title: String)
+}
+
 public enum MenuKeepAwakePresentationPolicy {
-    public static let pausedCaption = "Starting one turns Let It Brew back on."
+    public static let pausedCaption = "Starting one turns Snoozy back on."
+
+    public static func entry(surface: MenuSurface, keepsAwake: Bool, showsSessions: Bool) -> MenuKeepAwakeEntry {
+        if surface == .menu, !showsSessions { return .presets }
+        return .menu(title: keepsAwake ? "Keep awake longer" : "Keep awake")
+    }
 
     public static func running(
         _ session: ManualSessionRecord,

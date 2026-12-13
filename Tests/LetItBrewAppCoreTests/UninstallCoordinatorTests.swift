@@ -19,6 +19,7 @@ final class RecordingUninstallEnvironment: UninstallEnvironment, @unchecked Send
     }
 
     func releaseHolds() async -> Result<Void, UninstallFailure> { await perform(.releaseHolds) }
+    func checkDaemon() async -> Result<Void, UninstallFailure> { await perform(.checkDaemon) }
     func reconcileDaemon() async -> Result<UninstallDaemonReconciliation, UninstallFailure> {
         calls.append(.reconcileDaemon)
         await onCall?(.reconcileDaemon)
@@ -37,7 +38,7 @@ final class RecordingUninstallEnvironment: UninstallEnvironment, @unchecked Send
     func removeCopilotHooks() async -> Result<Void, UninstallFailure> { await perform(.removeCopilotHooks) }
     func removePiHooks() async -> Result<Void, UninstallFailure> { await perform(.removePiHooks) }
     func removeCursorHooks() async -> Result<Void, UninstallFailure> { await perform(.removeCursorHooks) }
-    func removeGeminiHooks() async -> Result<Void, UninstallFailure> { await perform(.removeGeminiHooks) }
+    func removeAntigravityHooks() async -> Result<Void, UninstallFailure> { await perform(.removeAntigravityHooks) }
     func removeQwenHooks() async -> Result<Void, UninstallFailure> { await perform(.removeQwenHooks) }
     func removeKimiHooks() async -> Result<Void, UninstallFailure> { await perform(.removeKimiHooks) }
     func disableLaunchAtLogin() async -> Result<Void, UninstallFailure> { await perform(.disableLaunchAtLogin) }
@@ -49,7 +50,7 @@ final class RecordingUninstallEnvironment: UninstallEnvironment, @unchecked Send
 func makeFailure(_ step: UninstallStep) -> UninstallFailure {
     UninstallFailure(
         step: step,
-        message: "Let It Brew could not complete \(step.rawValue).",
+        message: "Snoozy could not complete \(step.rawValue).",
         diagnostic: "diagnostic for \(step.rawValue)"
     )
 }
@@ -61,36 +62,48 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
     await coordinator.beginPrecheck()
 
     #expect(coordinator.state == .awaitingConfirmation)
-    #expect(environment.calls == [.releaseHolds, .reconcileDaemon])
+    #expect(environment.calls == [.releaseHolds, .checkDaemon])
+}
+
+@Test @MainActor func cancellingAfterThePrecheckLeavesTheClosedLidServiceUntouched() async {
+    let environment = RecordingUninstallEnvironment()
+    let coordinator = UninstallCoordinator(environment: environment)
+
+    await coordinator.beginPrecheck()
+    coordinator.cancel()
+
+    #expect(coordinator.state == .idle)
+    #expect(!environment.calls.contains(.reconcileDaemon))
+    #expect(!environment.calls.contains(.unregisterDaemon))
 }
 
 @Test @MainActor func aTransientReconciliationFailureIsRetriedExactlyOnceAndSucceeds() async {
     let environment = RecordingUninstallEnvironment()
-    environment.failures[.reconcileDaemon] = makeFailure(.reconcileDaemon)
-    environment.failuresClearedAfterFirstCall = [.reconcileDaemon]
+    environment.failures[.checkDaemon] = makeFailure(.checkDaemon)
+    environment.failuresClearedAfterFirstCall = [.checkDaemon]
     let coordinator = UninstallCoordinator(environment: environment)
 
     await coordinator.beginPrecheck()
 
     #expect(coordinator.state == .awaitingConfirmation)
     #expect(environment.calls == [
-        .releaseHolds, .reconcileDaemon,
-        .releaseHolds, .reconcileDaemon,
+        .releaseHolds, .checkDaemon,
+        .releaseHolds, .checkDaemon,
     ])
 }
 
 @Test @MainActor func aPersistentGateFailureBlocksWithoutRemovingAnything() async {
     let environment = RecordingUninstallEnvironment()
-    environment.failures[.reconcileDaemon] = makeFailure(.reconcileDaemon)
+    environment.failures[.checkDaemon] = makeFailure(.checkDaemon)
     let coordinator = UninstallCoordinator(environment: environment)
 
     await coordinator.beginPrecheck()
 
-    #expect(coordinator.state == .blocked(makeFailure(.reconcileDaemon), offersDiagnostic: false))
+    #expect(coordinator.state == .blocked(makeFailure(.checkDaemon), offersDiagnostic: false))
     let removalSteps: Set<UninstallStep> = [
-        .unregisterDaemon, .removeClaudeHooks, .removeCodexHooks,
+        .reconcileDaemon, .unregisterDaemon, .removeClaudeHooks, .removeCodexHooks,
         .removeOpenCodeHooks, .removeCopilotHooks, .removePiHooks,
-        .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
         .disableLaunchAtLogin, .deleteUserData, .clearPreferences, .trashBundle,
     ]
     #expect(environment.calls.allSatisfy { !removalSteps.contains($0) })
@@ -99,14 +112,14 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
 @Test @MainActor func aSecondUserRetryOffersTheDiagnostic() async {
     let environment = RecordingUninstallEnvironment()
     environment.failures[.unregisterDaemon] = makeFailure(.unregisterDaemon)
-    environment.failures[.reconcileDaemon] = makeFailure(.reconcileDaemon)
+    environment.failures[.checkDaemon] = makeFailure(.checkDaemon)
     let coordinator = UninstallCoordinator(environment: environment)
 
     await coordinator.beginPrecheck()
-    #expect(coordinator.state == .blocked(makeFailure(.reconcileDaemon), offersDiagnostic: false))
+    #expect(coordinator.state == .blocked(makeFailure(.checkDaemon), offersDiagnostic: false))
 
     await coordinator.retryPrecheck()
-    #expect(coordinator.state == .blocked(makeFailure(.reconcileDaemon), offersDiagnostic: true))
+    #expect(coordinator.state == .blocked(makeFailure(.checkDaemon), offersDiagnostic: true))
 }
 
 @Test @MainActor func cancellingFromBlockedReturnsToIdle() async {
@@ -137,7 +150,7 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
         .removeCodexHooks,
         .removeOpenCodeHooks,
         .removeCopilotHooks, .removePiHooks,
-        .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
         .disableLaunchAtLogin,
         .deleteUserData,
         .clearPreferences,
@@ -162,7 +175,7 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
         .removeCodexHooks,
         .removeOpenCodeHooks,
         .removeCopilotHooks, .removePiHooks,
-        .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
         .disableLaunchAtLogin,
         .deleteUserData,
         .clearPreferences,
@@ -232,7 +245,7 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
         .removeCodexHooks,
         .removeOpenCodeHooks,
         .removeCopilotHooks, .removePiHooks,
-        .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
+        .removeCursorHooks, .removeAntigravityHooks, .removeQwenHooks, .removeKimiHooks,
         .disableLaunchAtLogin,
         .deleteUserData,
         .clearPreferences,
@@ -310,7 +323,7 @@ func makeFailure(_ step: UninstallStep) -> UninstallFailure {
     #expect(coordinator.state == .report(leftovers: [
         makeFailure(.removePiHooks),
         UninstallFailure(step: .retainBundleForHookRetry,
-                         message: "Let It Brew was kept installed so hook removal can be retried.",
+                         message: "Snoozy was kept installed so hook removal can be retried.",
                          diagnostic: "Application bundle retained because one or more agent hooks could not be removed.")
     ]))
     #expect(!environment.calls.contains(.deleteUserData))

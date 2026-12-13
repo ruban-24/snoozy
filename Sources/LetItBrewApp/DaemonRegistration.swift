@@ -5,17 +5,14 @@ import LetItBrewDaemonCore
 
 enum DaemonRegistrationFailure: LocalizedError {
     case ineligibleLocation
-    case missingBundleIdentifier
     case invalidSigningIdentity(String)
 
     var errorDescription: String? {
         switch self {
         case .ineligibleLocation:
-            "Refusing to manage the daemon unless this signed app is installed directly in /Applications."
-        case .missingBundleIdentifier:
-            "The app bundle identifier is missing."
+            "Refusing to manage the closed-lid service unless this signed app is installed directly in /Applications."
         case .invalidSigningIdentity(let message):
-            "Let It Brew's signing identity could not be verified: \(message)"
+            "Snoozy's signing identity could not be verified: \(message)"
         }
     }
 }
@@ -30,17 +27,6 @@ enum DaemonRegistration {
             bundleIdentifier: bundleIdentifier
         )
         try service.register()
-    }
-
-    static func unregister(
-        bundleURL: URL = Bundle.main.bundleURL,
-        bundleIdentifier: String? = Bundle.main.bundleIdentifier
-    ) throws {
-        let service = try eligibleService(
-            bundleURL: bundleURL,
-            bundleIdentifier: bundleIdentifier
-        )
-        try service.unregister()
     }
 
     static func unregisterAndWait(
@@ -61,20 +47,6 @@ enum DaemonRegistration {
                 }
             }
         }
-    }
-
-    static func refresh(
-        bundleURL: URL = Bundle.main.bundleURL,
-        bundleIdentifier: String? = Bundle.main.bundleIdentifier
-    ) async throws {
-        do {
-            try await unregisterAndWait(
-                bundleURL: bundleURL,
-                bundleIdentifier: bundleIdentifier
-            )
-        } catch where disposition(of: error) == .alreadyUnregistered {
-        }
-        try register(bundleURL: bundleURL, bundleIdentifier: bundleIdentifier)
     }
 
     static func disposition(of error: Error) -> DaemonRegistrationErrorDisposition {
@@ -100,15 +72,12 @@ enum DaemonRegistration {
                 error.localizedDescription
             )
         }
-        guard BackgroundServiceEligibility.mayManageBackgroundServices(
+        guard let bundleIdentifier, BackgroundServiceEligibility.mayManageBackgroundServices(
             bundleURL: bundleURL,
             bundleIdentifier: bundleIdentifier,
             signingIdentity: signingIdentity
         ) else {
             throw DaemonRegistrationFailure.ineligibleLocation
-        }
-        guard let bundleIdentifier else {
-            throw DaemonRegistrationFailure.missingBundleIdentifier
         }
 
         return SMAppService.daemon(

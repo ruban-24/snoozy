@@ -1,17 +1,17 @@
 import Foundation
 
 public enum ClaudeHooks {
-    public static let marker = "__letitbrew_hook"
+    public static let marker = "__snoozy_hook"
 
     public static let events = [
         "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
-        "PermissionRequest", "Notification", "PreCompact", "PostCompact",
+        "PostToolUseFailure", "PermissionRequest", "Notification", "PreCompact", "PostCompact",
         "SubagentStart", "SubagentStop", "Stop", "StopFailure", "SessionEnd",
     ]
 
-    static let matcherEvents: Set<String> = ["PreToolUse", "PostToolUse"]
+    static let matcherEvents: Set<String> = ["PreToolUse", "PostToolUse", "PostToolUseFailure"]
 
-    public static let fallbackCLIPath = "/Applications/Let It Brew.app/Contents/Helpers/letitbrew"
+    public static let fallbackCLIPath = "/Applications/Snoozy.app/Contents/Helpers/snoozy"
 
     public static func settingsURL(
         home: URL = FileManager.default.homeDirectoryForCurrentUser
@@ -33,6 +33,7 @@ public enum ClaudeHooks {
         guard cliPath.hasPrefix("/") else { throw RelativeCLIPath(cliPath) }
         return "[ -n \"$CURSOR_VERSION\" ] && [ -n \"$CURSOR_PROJECT_DIR\" ] "
             + "&& /usr/bin/grep -qs \(CursorHooks.marker) \"$HOME/.cursor/hooks.json\" && exit 0; "
+            + GrokHooks.replayGuard
             + "c=\(shellSingleQuoted(cliPath)); [ -x \"$c\" ] || c=\(shellSingleQuoted(fallbackCLIPath)); "
             + "\"$c\" hook claude \(event) >/dev/null 2>&1; \(HookFile.ownershipComment(marker: marker))"
     }

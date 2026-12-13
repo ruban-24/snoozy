@@ -1,7 +1,7 @@
 # Release and acceptance scripts
 
 These scripts are release gates for the production app installed directly at
-`/Applications/Let It Brew.app`. They never read `SMAppService.status`. Service
+`/Applications/Snoozy.app`. They never read `SMAppService.status`. Service
 Management is performed only by command modes of that signed installed app.
 
 An unreadable or ambiguous power value, unsigned/misidentified bundle, command
@@ -23,7 +23,8 @@ The upgrade and acceptance scripts expect the app to provide:
 - `--prepare-daemon-upgrade --json`: refuse active hold owners, reconcile durable
   debt, and emit the same strict identity fields plus
   `sleepDisabledBaseline` (`0` or `1`). Success means the baseline is readable,
-  exact, and no restore is owed.
+  exact, and no restore is owed. The daemon then refuses new holds for 10
+  minutes, or until it is replaced.
 - `--prepare-update --json`: classify actual service presence without reading a
   preference or `SMAppService.status`. A registered service is reconciled and
   emits `daemonState=registered`, strict identity fields, and the exact
@@ -33,11 +34,8 @@ The upgrade and acceptance scripts expect the app to provide:
 The expected identity is obtained from `codesign -dvvv` on the verified embedded
 daemon after signing. It is not a source or Info.plist version string.
 
-An installed pre-identity candidate is supported only as the *old* side of the
-first migration: its exact legacy authenticated
-`Let It Brew daemon protocol vN ready.` probe may establish preflight and rollback
-health for that restored old bundle. Legacy output can never validate the new
-candidate.
+The installed old bundle must also answer the strict JSON probe. Every Snoozy
+build does, so there is no protocol-only fallback for the old side.
 
 ## `lib-power-baseline.sh`
 
@@ -46,7 +44,7 @@ candidate.
 duplicated, conflicting, or malformed entries are refusals. Every live operation
 records and compares the exact value; a user baseline of `1` remains `1`.
 
-## `verify-artifact.sh <Let It Brew.app> [--release|--restored]`
+## `verify-artifact.sh <Snoozy.app> [--release|--restored]`
 
 Verifies the production product before installation:
 
@@ -64,7 +62,7 @@ Verifies the production product before installation:
   version consistency, and no UserNotifications linkage in the main executable,
   daemon, or helper (the same check Let It Brew 1.0.x runs on an update);
 - `Contents/Frameworks` holding exactly `LetItBrewAlerts.framework`, an ordinary
-  directory signed with identifier `com.ruban24.letitbrew.alerts`, Team ID,
+  directory signed with identifier `com.ruban24.snoozy.alerts`, Team ID,
   hardened runtime, no entitlements, `arm64` and `x86_64`, and the app's version
   and build; and no file other
   than that framework's binary linking UserNotifications.
@@ -106,13 +104,13 @@ The script:
    version, build, full commit, identity, per-slice CDHashes, and SHA-256s.
 
 The default workspace is
-`/private/tmp/LetItBrewRelease-<version>-<build>-<12-char-commit>`. Any explicit
+`/private/tmp/SnoozyRelease-<version>-<build>-<12-char-commit>`. Any explicit
 workspace must be new, non-symlinked, and beneath `/private/tmp`.
 
 ### `create-release-dmg.sh <release-root>`
 
-Creates the marketing-version filename `LetItBrew-<version>.dmg`. The
-compressed HFS+ image contains exactly a release-verified `Let It Brew.app` and an
+Creates the marketing-version filename `Snoozy-<version>.dmg`. The
+compressed HFS+ image contains exactly a release-verified `Snoozy.app` and an
 `Applications -> /Applications` symlink; `.pkg` content is refused. The DMG is
 signed with the exact manifest identity, signature/image-verified, mounted
 read-only, and its contained app is release-verified again.
@@ -120,6 +118,13 @@ read-only, and its contained app is release-verified again.
 The first call creates pre-notarization evidence. The notarization script alone
 uses the guarded `--replace-after-app-staple` mode to rebuild the final signed
 DMG from the validated stapled app.
+
+### `assets/dmg-background.png`
+
+The install-window background: finished art, one 1320 × 800 PNG marked 144 dpi,
+so Finder shows it at 660 × 400 pt. Nothing generates it; to change it, replace
+the file. Its arrow sits on the icon row set in
+`configure-release-dmg.applescript`; change both together.
 
 ### `notarize-release.sh <release-root> --keychain-profile <name> [--timeout 30m]`
 
@@ -133,12 +138,15 @@ retained submitted-DMG copy, DMG submit, journal UUID/hash, bounded wait/log,
 then final DMG staple and full validation. Apple logs must explicitly have no
 issues. A timed-out invocation resumes its saved UUID on rerun; it never blindly
 resubmits. The final manifest distinguishes submitted hashes from post-staple
-hashes and `LetItBrew-<version>-SHA256SUMS` contains exactly the final DMG and
+hashes and `Snoozy-<version>-SHA256SUMS` contains exactly the final DMG and
 manifest, one per line as `64 lowercase hex`, two spaces, and the basename. The
 in-app updater parses that exact DMG entry. Successful notarization also creates
-`LetItBrew.dmg` as a byte-identical, mode-0600 alias for the website's permanent
-`/releases/latest/download/LetItBrew.dmg` URL. The alias is not added to the
-checksum file and does not change the updater's versioned asset contract.
+`Snoozy.dmg` and `LetItBrew.dmg` as byte-identical, mode-0600 aliases for the
+permanent `/releases/latest/download/` URLs; `LetItBrew.dmg` keeps old Let It
+Brew download links working. The aliases are not added to the checksum file and
+do not change the updater's versioned asset contract. The scripts never produce
+an asset named `LetItBrew-<version>.dmg`: Let It Brew 1.0.x's updater installs
+exactly that name, so publishing one would replace Let It Brew with Snoozy.
 DMG and notarization transactions use an atomic per-release-root directory lock;
 concurrent use refuses, and cleanup removes only its matching owner token.
 
@@ -149,55 +157,63 @@ quarantine, offline staple, download-channel, and publication checks remain
 manual and out of scope.
 
 ```bash
-letitbrew_version="$(awk -F': ' '/^[[:space:]]+MARKETING_VERSION:/ { gsub(/\"/, \"\", $2); print $2; exit }' project.yml)"
-letitbrew_build="$(awk -F': ' '/^[[:space:]]+CURRENT_PROJECT_VERSION:/ { gsub(/\"/, \"\", $2); print $2; exit }' project.yml)"
-letitbrew_release_root="/private/tmp/LetItBrewRelease-${letitbrew_version}-${letitbrew_build}-$(git rev-parse --short=12 HEAD)"
+snoozy_version="$(awk -F': ' '/^[[:space:]]+MARKETING_VERSION:/ { gsub(/\"/, \"\", $2); print $2; exit }' project.yml)"
+snoozy_build="$(awk -F': ' '/^[[:space:]]+CURRENT_PROJECT_VERSION:/ { gsub(/\"/, \"\", $2); print $2; exit }' project.yml)"
+snoozy_release_root="/private/tmp/SnoozyRelease-${snoozy_version}-${snoozy_build}-$(git rev-parse --short=12 HEAD)"
 
-scripts/build-release-artifact.sh --output-root "$letitbrew_release_root"
-scripts/create-release-dmg.sh "$letitbrew_release_root"
-scripts/notarize-release.sh "$letitbrew_release_root" \
+scripts/build-release-artifact.sh --output-root "$snoozy_release_root"
+scripts/create-release-dmg.sh "$snoozy_release_root"
+scripts/notarize-release.sh "$snoozy_release_root" \
   --keychain-profile letitbrew-release --timeout 30m
 ```
 
-When publishing the GitHub release, upload all three public assets from that
-workspace: `LetItBrew-<version>.dmg`,
-`LetItBrew-<version>-SHA256SUMS`, and `LetItBrew.dmg`. GitHub's latest-release
-redirect then gives the website a permanent direct download while the in-app
-updater continues to select and verify the two versioned assets.
+When publishing the GitHub release, upload all four public assets from that
+workspace: `Snoozy-<version>.dmg`, `Snoozy-<version>-SHA256SUMS`, `Snoozy.dmg`
+and `LetItBrew.dmg`. GitHub's latest-release redirect then gives the website a
+permanent direct download while the in-app updater continues to select and
+verify the two versioned assets.
 
 Right after the release is published, point the Homebrew cask at it. Preview
 the change first, then run it for real:
 
 ```bash
-scripts/update-homebrew-tap.sh "$letitbrew_version" --dry-run
-scripts/update-homebrew-tap.sh "$letitbrew_version"
+scripts/update-homebrew-tap.sh "$snoozy_version" --dry-run
+scripts/update-homebrew-tap.sh "$snoozy_version"
 ```
 
 ## `update-homebrew-tap.sh <version> [--dry-run]`
 
-Updates `Casks/letitbrew.rb` in `ruban-24/homebrew-tap` after GitHub release
-`v<version>` is published. Unlike the direct-distribution scripts it does
-publish, but only to the tap; it never creates, edits, uploads to, or deletes a
-GitHub release. Needs `gh` signed in, and git able to push to the tap over
-HTTPS (for example after `gh auth setup-git`).
+Updates `Casks/snoozy.rb` in `ruban-24/homebrew-tap` after GitHub release
+`v<version>` of `ruban-24/snoozy` is published, so it works only after the
+repository rename. Unlike the direct-distribution scripts it does publish, but
+only to the tap; it never creates, edits, uploads to, or deletes a GitHub
+release. Needs `gh` signed in, and git able to push to the tap over HTTPS (for
+example after `gh auth setup-git`).
 
 The script:
 
 1. reads the release with `gh release view` and refuses a draft, a
-   pre-release, or a release without `LetItBrew-<version>.dmg` and
-   `LetItBrew-<version>-SHA256SUMS`;
+   pre-release, or a release without `Snoozy-<version>.dmg` and
+   `Snoozy-<version>-SHA256SUMS`;
 2. downloads both assets, hashes the DMG with `shasum -a 256`, and refuses it
    unless the hash matches the DMG's line in the published checksum file;
 3. clones the tap into a temporary directory and rewrites only the cask's
    top-level `version` and `sha256` lines, refusing a cask without exactly one
    of each;
 4. prints the cask diff; with `--dry-run` it stops there; and
-5. commits `letitbrew <version>` and pushes to the tap's default branch.
+5. commits `snoozy <version>` and pushes to the tap's default branch.
 
 A tap already at that version and SHA-256 is a no-op, so a rerun is safe. Any
 failure names the failed step, says the GitHub release was not changed, and
 prints the command to finish by hand. If only the push fails, the temporary
 clone is kept and the message gives its `git -C <clone> push origin HEAD`.
+
+The first Snoozy release is special. The tap's `snoozy` cask arrives on its own
+branch with version `2.0.0` and a placeholder `sha256` of 64 zeros, and the old
+`letitbrew` cask is deprecated there, pointing to `snoozy`. Publish v2.0.0,
+merge that tap branch, then run this script for 2.0.0 straight away: it replaces
+the placeholder with the real hash. Until then, `brew install --cask snoozy`
+fails its checksum check. The script never edits `Casks/letitbrew.rb`.
 
 ## In-app updater transaction
 
@@ -224,9 +240,9 @@ transaction and any rollback handlers finish does it publish a new 0600
 that record for up to 60 seconds, removes a proven-success download workspace,
 and preserves failure diagnostics until the user dismisses them.
 
-## `upgrade-installed-app.sh <new-Let It Brew.app> [--relaunch] [--preserve-daemon-state]`
+## `upgrade-installed-app.sh <new-Snoozy.app> [--relaunch] [--preserve-daemon-state]`
 
-The only destination is `/Applications/Let It Brew.app`. Run as the logged-in user,
+The only destination is `/Applications/Snoozy.app`. Run as the logged-in user,
 never root. The ordinary app and command-mode processes must already be stopped.
 `--relaunch` is the only permission to start one ordinary instance afterwards.
 
@@ -265,20 +281,19 @@ are preserved.
 The EXIT trap never unconditionally deletes a backup.
 
 ```bash
-scripts/upgrade-installed-app.sh '/path/to/verified/Let It Brew.app'
-scripts/upgrade-installed-app.sh '/path/to/verified/Let It Brew.app' --relaunch
+scripts/upgrade-installed-app.sh '/path/to/verified/Snoozy.app'
+scripts/upgrade-installed-app.sh '/path/to/verified/Snoozy.app' --relaunch
 ```
 
 ## `verify-installed-app.sh`
 
-Runs only against `/Applications/Let It Brew.app` and requires exactly one ordinary
+Runs only against `/Applications/Snoozy.app` and requires exactly one ordinary
 app plus one current daemon. It verifies artifact identity, strict JSON handshake
 against the installed native CDHash/version/build, diagnostic process isolation,
-bounded command completion, hold acquire/release, and exact final baseline.
+bounded command completion, and exact final baseline.
 
-The hold client has EXIT/INT/TERM/HUP cleanup. If entry `SleepDisabled` is `1`,
-the transition is unobservable: non-mutating gates still run, but the script
-prints `INCOMPLETE` and exits `2`, never `0`.
+It takes no sleep hold: the `--hold-daemon` probe exists only in Debug builds.
+Check closed-lid hold and release on the installed app by hand.
 
 ```bash
 scripts/verify-installed-app.sh
@@ -308,7 +323,7 @@ the wrapper refuses before constructing cache paths or invoking Swift.
 ## `test-uninstall-safety.sh [cli]`
 
 Exercises the filesystem effects of the in-app uninstall against a throwaway
-`LETITBREW_TEST_HOME`: Let It Brew-owned hook entries removed, the user's own
+`LETITBREW_TEST_HOME`: Snoozy-owned hook entries removed, the user's own
 configuration preserved semantically, and a malformed file left byte-identical.
 It must not touch live agent configuration or move the exact power
 baseline.
@@ -319,11 +334,11 @@ are attended procedures and are out of scope here. A no-op helper stub
 confirmed the hook-presence and malformed-refusal checks fail when nothing is
 installed.
 
-## `check-approval-hold.py <claude|copilot|gemini|qwen> [cli]`
+## `check-approval-hold.py <claude|copilot|qwen> [cli]`
 
 Runs a real, signed-in agent in a hidden tmux window in a new temporary folder
-and checks the approval hold with `letitbrew status --json` (default
-`.build/debug/letitbrew`): an unanswered approval holds nothing, an approved
+and checks the approval hold with `snoozy status --json` (default
+`.build/debug/snoozy`): an unanswered approval holds nothing, an approved
 `ping` holds while it runs, and a denied one holds nothing. The agent must be
 connected in Settings → Agents. Each run costs three short model turns. Re-run it
 when an agent updates, because the hold depends on the agent starting approved
@@ -355,9 +370,10 @@ stapling, Gatekeeper, installed-app, service, or power commands.
 
 `scripts/tests/homebrew-tap-update-tests.sh` runs the tap update against a local
 bare repository seeded with a copy of the real cask
-(`scripts/tests/fixtures/homebrew-tap-letitbrew.rb`) and a stand-in for `gh`
-that serves a fake release and DMG. It proves the pushed cask changes only
-`version` and `sha256` to the downloaded DMG's hash, dry run leaves the tap
+(`scripts/tests/fixtures/homebrew-tap-snoozy.rb`) and a stand-in for `gh`
+that serves a fake release and DMG. It proves the first run replaces the
+placeholder `sha256`, a later release changes only `version` and `sha256` to the
+downloaded DMG's hash, the release is read from `ruban-24/snoozy`, dry run leaves the tap
 unchanged, a rerun is a no-op, a rejected push reports the manual push command
 that then finishes the update, and checksum mismatch, draft, pre-release,
 missing-asset, and unpublished releases are refused. It never contacts GitHub,

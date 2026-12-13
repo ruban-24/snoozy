@@ -51,7 +51,7 @@ struct UserDefaultsDaemonRecoveryPersistence:
                 defaults.removeObject(forKey: Keys.automaticAttempt)
                 return defaults.synchronize()
                     ? .succeeded
-                    : .failed(message: "Could not persist the healthy daemon build.")
+                    : .failed(message: "Could not record the healthy closed-lid service build.")
             } catch {
                 return .failed(message: error.localizedDescription)
             }
@@ -67,7 +67,7 @@ struct UserDefaultsDaemonRecoveryPersistence:
                 defaults.set(try PropertyListEncoder().encode(identity), forKey: key)
                 return defaults.synchronize()
                     ? .succeeded
-                    : .failed(message: "Could not persist the daemon recovery guard.")
+                    : .failed(message: "Could not record the closed-lid service recovery guard.")
             } catch {
                 return .failed(message: error.localizedDescription)
             }
@@ -89,6 +89,11 @@ struct UserDefaultsDaemonRecoveryPersistence:
 final class LiveDaemonHandshakeChecker: DaemonHandshakeChecking, @unchecked Sendable {
     private let lock = NSLock()
     private var preparableConnection: DaemonConnection?
+    private let retainsHealthyConnection: Bool
+
+    init(retainsHealthyConnection: Bool = false) {
+        self.retainsHealthyConnection = retainsHealthyConnection
+    }
 
     deinit {
         takePreparableConnection()?.invalidate()
@@ -109,7 +114,7 @@ final class LiveDaemonHandshakeChecker: DaemonHandshakeChecking, @unchecked Send
                 let retainForPreparation: Bool
                 switch result {
                 case .success(let identity):
-                    retainForPreparation = false
+                    retainForPreparation = self.retainsHealthyConnection
                     evidence = .responded(DaemonHandshakeEvidence(
                         protocolVersion: LetItBrewDaemonProtocolVersion.current,
                         daemonBuild: identity.codeDirectoryHash,
@@ -137,7 +142,7 @@ final class LiveDaemonHandshakeChecker: DaemonHandshakeChecking, @unchecked Send
     func prepareForRefresh() async -> DaemonRecoveryPreparationResult {
         guard let connection = takePreparableConnection() else {
             return .failed(message:
-                "No authenticated stale-daemon session is available for safe preparation."
+                "No authenticated session with the old closed-lid service is available for safe preparation."
             )
         }
         return await withCheckedContinuation { continuation in
@@ -204,11 +209,14 @@ final class LiveDaemonHandshakeChecker: DaemonHandshakeChecking, @unchecked Send
                 protocolVersion: received ?? LetItBrewDaemonProtocolVersion.current,
                 daemonBuild: "legacy-unidentified",
                 reconciliation: .blocked(message:
-                    "The running legacy service cannot prove that its prior power state is reconciled. Use Let It Brew’s supported upgrade workflow before replacing it."
+                    "The running legacy service cannot prove that its prior power state is reconciled. Use Snoozy’s supported upgrade workflow before replacing it."
                 )
             ))
         case .handshakeTimedOut:
             return .timedOut
+        case .transportUnreachable(let domain, let code, let message)
+            where DaemonPeerVerificationClassifier.cannotVerify(domain: domain, code: code):
+            return .peerUnverifiable(message: message)
         default:
             return .failed(message: failure.localizedDescription)
         }
@@ -216,11 +224,7 @@ final class LiveDaemonHandshakeChecker: DaemonHandshakeChecking, @unchecked Send
 }
 
 struct LiveDaemonServiceController: DaemonServiceControlling {
-    private static let approvalInstructions =
-        "Open System Settings → General → Login Items & Extensions. "
-        + "Under App Background Activity, turn on Let It Brew. "
-        + "macOS may ask for an administrator password or Touch ID. "
-        + "Return to Let It Brew when you’re done; it will check automatically."
+    private static let approvalInstructions = LoginItemsWording.current.approvalInstructions
 
     func stopServiceForRefresh() async -> DaemonServiceOperationResult {
         do {
@@ -266,7 +270,7 @@ struct LiveDaemonServiceController: DaemonServiceControlling {
 }
 
 enum LiveDaemonRecoveryContext {
-    static func make(closedLidEnabled: Bool) throws -> DaemonRecoveryContext {
+    static func make(closedLidEnabled: Bool, holdRefused: Bool) throws -> DaemonRecoveryContext {
         let build = try DaemonConnection.expectedBuildIdentity()
         let identity = DaemonRecoveryIdentity(
             protocolVersion: LetItBrewDaemonProtocolVersion.current,
@@ -281,7 +285,8 @@ enum LiveDaemonRecoveryContext {
         return DaemonRecoveryContext(
             expectedIdentity: identity,
             closedLidEnabled: closedLidEnabled,
-            mayManageService: mayManage
+            mayManageService: mayManage,
+            holdRefused: holdRefused
         )
     }
 }
@@ -295,12 +300,13 @@ enum DaemonUninstallReconciliationOutcome {
         sleepDisabledBaseline: Bool,
         buildIdentity: LetItBrewDaemonBuildIdentity
     )
+    case answered
     case absent
     case failed(DaemonUninstallPreparationFailure)
 }
 
 enum LiveDaemonUninstallPreparer {
-    static func reconcile() async -> DaemonUninstallReconciliationOutcome {
+    static func reconcile(prepare: Bool = true) async -> DaemonUninstallReconciliationOutcome {
         let connection: DaemonConnection
         do {
             connection = try DaemonConnection()
@@ -349,8 +355,12 @@ enum LiveDaemonUninstallPreparer {
         }
         guard case .success(let buildIdentity) = handshake else {
             return .failed(DaemonUninstallPreparationFailure(
-                message: "The daemon handshake returned no build identity."
+                message: "The closed-lid service handshake returned no build identity."
             ))
+        }
+        guard prepare else {
+            connection.invalidate()
+            return .answered
         }
 
         return await withCheckedContinuation { continuation in

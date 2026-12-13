@@ -7,11 +7,26 @@ import LetItBrewCore
 import LetItBrewDaemonCore
 import SwiftUI
 
+#if DEBUG
+@MainActor
+enum DesignPreviewFocus {
+    static let staysInBackground =
+        ProcessInfo.processInfo.environment["LETITBREW_DESIGN_PREVIEW_BACKGROUND"] == "1"
+
+    static func take() {
+        guard !staysInBackground else { return }
+        NSApplication.shared.setActivationPolicy(.regular)
+        NSApplication.shared.activate(ignoringOtherApps: true)
+    }
+}
+#endif
+
 final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Sendable {
-    private static let logger = Logger(subsystem: "com.ruban24.letitbrew", category: "bootstrap")
+    private static let logger = Logger(subsystem: "com.ruban24.snoozy", category: "bootstrap")
     private var daemonConnection: DaemonConnection?
 #if DEBUG
     private var designPreviewWindow: NSWindow?
+    private var designPreviewModel: LetItBrewAppModel?
 #endif
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -22,8 +37,10 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
 
     func applicationDidFinishLaunching(_ notification: Notification) {
 #if DEBUG
-        if ProcessInfo.processInfo.environment["LETITBREW_DESIGN_PREVIEW_APPEARANCE"] == "dark" {
-            NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        switch ProcessInfo.processInfo.environment["LETITBREW_DESIGN_PREVIEW_APPEARANCE"] {
+        case "dark": NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        case "light": NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        default: break
         }
 #endif
         switch LetItBrewRuntimeLaunchMode.current {
@@ -38,13 +55,20 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
         case .prepareDaemonUpgrade:
             beginDaemonUpgradePreparation()
         case .holdDaemon:
+#if DEBUG
             beginDaemonProbe(hold: true)
+#else
+            Self.fail(DaemonConnectionFailure.unavailable(
+                "The daemon hold probe is available only in Debug builds."
+            ))
+#endif
         case .probeLidDisplay:
             finishLidDisplayProbe()
-        case .designPreview:
+        case .designPreview, .designPreviewWelcome, .designPreviewNotch, .designPreviewIcons:
 #if DEBUG
+            let mode = LetItBrewRuntimeLaunchMode.current
             Task { @MainActor [weak self] in
-                self?.showDesignPreview()
+                self?.showDesignPreview(mode)
             }
 #else
             Self.fail(DaemonConnectionFailure.unavailable(
@@ -59,49 +83,104 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
                 "Design preview is available only in Debug builds."
             ))
 #endif
+        case .moveToApplications:
+            Self.logger.notice("Running outside Applications; showing only the move screen")
+            MainActor.assumeIsolated {
+                WelcomeFlowPresenter.shared.showMoveToApplicationsOnly()
+            }
         case .ordinary:
             let installed = BackgroundServiceEligibility.mayManageBackgroundServices(
                 bundleURL: Bundle.main.bundleURL,
                 bundleIdentifier: Bundle.main.bundleIdentifier
             )
             Self.logger.notice("Menu-bar app ready; BTM-eligible location: \(installed)")
+            let launchEvent = NSAppleEventManager.shared().currentAppleEvent
+            let isLoginLaunch = launchEvent?.eventID == AEEventID(kAEOpenApplication)
+                && launchEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue
+                    == OSType(keyAELaunchedAsLogInItem)
+            MainActor.assumeIsolated {
+                WelcomeFlowPresenter.shared.launched(
+                    isLoginLaunch: isLoginLaunch,
+                    runsFromApplications: installed
+                )
+            }
         }
     }
 
 #if DEBUG
     @MainActor
-    private func showDesignPreview() {
-        let model = LetItBrewAppModel.designPreview()
-        let content = MenuBarContentView()
-            .environmentObject(model)
-            .frame(width: 380, height: 570, alignment: .top)
-        showDesignPreviewWindow(
-            rootView: content,
-            size: NSSize(width: 380, height: 570),
-            title: "Let It Brew Design Preview"
-        )
+    private func showDesignPreview(_ mode: LetItBrewLaunchMode) {
+        switch mode {
+        case .designPreviewWelcome:
+            let step = DesignPreviewWelcomeStep.requested
+            designPreviewModel = LetItBrewAppModel.designPreview(welcome: step)
+            showDesignPreviewWindow(
+                rootView: WelcomeDesignPreview(step: step, model: designPreviewModel!),
+                size: WelcomeStyle.windowSize,
+                title: "Welcome to Snoozy",
+                fullSizeContent: true
+            )
+        case .designPreviewNotch:
+            designPreviewModel = LetItBrewAppModel.designPreview(
+                menu: DesignPreviewMenuState.requested ?? .working,
+                closedLidSetup: DesignPreviewNotchState.requested == .openSetup || DesignPreviewClosedLid.requestsSetup
+            )
+            showDesignPreviewWindow(
+                rootView: NotchDesignPreview(state: .requested, model: designPreviewModel!),
+                size: NSSize(width: 720, height: 540),
+                title: "Snoozy Notch Preview"
+            )
+        case .designPreviewIcons:
+            showDesignPreviewWindow(
+                rootView: IconGridDesignPreview(),
+                size: NSSize(width: 1040, height: 607),
+                title: "Snoozy Icon Preview"
+            )
+        default:
+            designPreviewModel = LetItBrewAppModel.designPreview(menu: DesignPreviewMenuState.requested)
+            let content = MenuBarContentView()
+                .environmentObject(designPreviewModel!)
+                .frame(width: 340, height: 520, alignment: .top)
+                .background(DesignPreviewMenuMaterial())
+            showDesignPreviewWindow(
+                rootView: content,
+                size: NSSize(width: 340, height: 520),
+                title: "Snoozy Design Preview"
+            )
+        }
     }
 
     @MainActor
     private func showDesignPreviewWindow<Content: View>(
         rootView: Content,
         size: NSSize,
-        title: String
+        title: String,
+        fullSizeContent: Bool = false
     ) {
         let hostingView = NSHostingView(rootView: rootView)
+        hostingView.sizingOptions = []
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable, .miniaturizable],
+            styleMask: fullSizeContent
+                ? [.titled, .closable, .fullSizeContentView]
+                : [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
         window.title = title
+        if fullSizeContent {
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+        }
         window.contentView = hostingView
         window.center()
         designPreviewWindow = window
-        NSApplication.shared.setActivationPolicy(.regular)
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        DesignPreviewFocus.take()
+        if DesignPreviewFocus.staysInBackground {
+            window.orderFrontRegardless()
+        } else {
+            window.makeKeyAndOrderFront(nil)
+        }
     }
 #endif
 
@@ -109,7 +188,7 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
         if register {
             do {
                 try DaemonRegistration.register()
-                print("Let It Brew development daemon submitted for approval.")
+                print("Snoozy development daemon submitted for approval.")
                 fflush(stdout)
                 exit(EXIT_SUCCESS)
             } catch {
@@ -121,7 +200,7 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
         Task {
             do {
                 try await DaemonRegistration.unregisterAndWait()
-                print("Let It Brew development daemon unregistered and stopped.")
+                print("Snoozy development daemon unregistered and stopped.")
                 fflush(stdout)
                 exit(EXIT_SUCCESS)
             } catch {
@@ -165,7 +244,7 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
                         case .failure(let error):
                             Self.fail(error)
                         case .success:
-                            print("Let It Brew daemon hold active for client pid \(getpid()).")
+                            print("Snoozy daemon hold active for client pid \(getpid()).")
                             fflush(stdout)
                         }
                     }
@@ -202,7 +281,7 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
                                 ])
                             } else {
                                 print(
-                                    "Let It Brew daemon prepared for upgrade; SleepDisabled baseline \(value)."
+                                    "Snoozy daemon prepared for upgrade; SleepDisabled baseline \(value)."
                                 )
                             }
                             fflush(stdout)
@@ -232,6 +311,10 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
                 ])
                 fflush(stdout)
                 exit(EXIT_SUCCESS)
+            case .answered:
+                Self.fail(DaemonUninstallPreparationFailure(
+                    message: "The closed-lid service answered but was not prepared."
+                ))
             case .absent:
                 Self.printJSON([
                     "daemonState": "absent",
@@ -258,7 +341,7 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
             ])
         } else {
             print(
-                "Let It Brew daemon protocol v\(LetItBrewDaemonProtocolVersion.current) build \(buildIdentity.versionDescription) cdhash \(buildIdentity.codeDirectoryHash) ready."
+                "Snoozy daemon protocol v\(LetItBrewDaemonProtocolVersion.current) build \(buildIdentity.versionDescription) cdhash \(buildIdentity.codeDirectoryHash) ready."
             )
         }
     }
@@ -298,13 +381,13 @@ extension LetItBrewAppModel {
         return LetItBrewAppModel.preview(sessions: [
             SessionRecord(
                 id: "newest-codex", tool: "codex", state: .working,
-                detail: "running-command", cwd: "/Projects/letitbrew", pid: nil,
+                detail: "running-command", cwd: "/Projects/snoozy", pid: nil,
                 updatedAt: now, lastEvent: "PreToolUse",
                 startedAt: now.addingTimeInterval(-3_800), accumulatedWorkingTime: 3_800
             ),
             SessionRecord(
                 id: "newest-claude", tool: "claude", state: .working,
-                detail: "editing-file", cwd: "/Projects/letitbrew", pid: nil,
+                detail: "editing-file", cwd: "/Projects/snoozy", pid: nil,
                 updatedAt: now.addingTimeInterval(-5), lastEvent: "PreToolUse",
                 startedAt: now.addingTimeInterval(-2_400), accumulatedWorkingTime: 2_395
             ),

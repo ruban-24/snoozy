@@ -2,6 +2,7 @@ import Foundation
 
 public enum UninstallStep: String, CaseIterable, Equatable, Sendable {
     case releaseHolds
+    case checkDaemon
     case reconcileDaemon
     case unregisterDaemon
     case removeClaudeHooks
@@ -10,7 +11,7 @@ public enum UninstallStep: String, CaseIterable, Equatable, Sendable {
     case removeCopilotHooks
     case removePiHooks
     case removeCursorHooks
-    case removeGeminiHooks
+    case removeAntigravityHooks
     case removeQwenHooks
     case removeKimiHooks
     case retainBundleForHookRetry
@@ -18,20 +19,6 @@ public enum UninstallStep: String, CaseIterable, Equatable, Sendable {
     case deleteUserData
     case clearPreferences
     case trashBundle
-
-    public var isGate: Bool {
-        switch self {
-        case .releaseHolds, .reconcileDaemon, .unregisterDaemon:
-            true
-        case .removeClaudeHooks, .removeCodexHooks,
-             .removeOpenCodeHooks, .removeCopilotHooks, .removePiHooks,
-             .removeCursorHooks, .removeGeminiHooks, .removeQwenHooks, .removeKimiHooks,
-             .retainBundleForHookRetry,
-             .disableLaunchAtLogin,
-             .deleteUserData, .clearPreferences, .trashBundle:
-            false
-        }
-    }
 
     public var retainsBundleWhenReported: Bool {
         self == .retainBundleForHookRetry || self == .trashBundle
@@ -65,6 +52,7 @@ public enum UninstallDaemonReconciliation: Equatable, Sendable {
 
 public protocol UninstallEnvironment: AnyObject, Sendable {
     func releaseHolds() async -> Result<Void, UninstallFailure>
+    func checkDaemon() async -> Result<Void, UninstallFailure>
     func reconcileDaemon() async -> Result<UninstallDaemonReconciliation, UninstallFailure>
     func unregisterDaemon() async -> Result<Void, UninstallFailure>
     func removeClaudeHooks() async -> Result<Void, UninstallFailure>
@@ -73,7 +61,7 @@ public protocol UninstallEnvironment: AnyObject, Sendable {
     func removeCopilotHooks() async -> Result<Void, UninstallFailure>
     func removePiHooks() async -> Result<Void, UninstallFailure>
     func removeCursorHooks() async -> Result<Void, UninstallFailure>
-    func removeGeminiHooks() async -> Result<Void, UninstallFailure>
+    func removeAntigravityHooks() async -> Result<Void, UninstallFailure>
     func removeQwenHooks() async -> Result<Void, UninstallFailure>
     func removeKimiHooks() async -> Result<Void, UninstallFailure>
     func disableLaunchAtLogin() async -> Result<Void, UninstallFailure>
@@ -142,7 +130,7 @@ public final class UninstallCoordinator {
             environment.removeCopilotHooks,
             environment.removePiHooks,
             environment.removeCursorHooks,
-            environment.removeGeminiHooks,
+            environment.removeAntigravityHooks,
             environment.removeQwenHooks,
             environment.removeKimiHooks,
         ]
@@ -156,7 +144,7 @@ public final class UninstallCoordinator {
         if !leftovers.isEmpty {
             leftovers.append(UninstallFailure(
                 step: .retainBundleForHookRetry,
-                message: "Let It Brew was kept installed so hook removal can be retried.",
+                message: "Snoozy was kept installed so hook removal can be retried.",
                 diagnostic: "Application bundle retained because one or more agent hooks could not be removed."
             ))
             state = .report(leftovers: leftovers)
@@ -200,7 +188,7 @@ public final class UninstallCoordinator {
         if case .failure(let failure) = await environment.releaseHolds() {
             return failure
         }
-        if case .failure(let failure) = await environment.reconcileDaemon() {
+        if case .failure(let failure) = await environment.checkDaemon() {
             return failure
         }
         return nil

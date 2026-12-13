@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import LetItBrewCore
 
-private let cli = "/opt/letitbrew"
+private let cli = "/opt/snoozy"
 
 private func jsonObject(_ data: Data) throws -> [String: Any] {
     try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -39,32 +39,10 @@ private func makeHelper() throws -> (url: URL, log: URL, directory: URL) {
     return (helper, log, directory)
 }
 
-@Test func geminiAndQwenPathsFollowTheirHomeOverrides() {
+@Test func qwenPathFollowsItsHomeOverride() {
     let home = URL(fileURLWithPath: "/Users/me")
-    #expect(GeminiHooks.settingsURL(home: home, environment: [:]).path == "/Users/me/.gemini/settings.json")
-    #expect(GeminiHooks.settingsURL(home: home, environment: ["GEMINI_CLI_HOME": "/alt"]).path
-        == "/alt/.gemini/settings.json")
     #expect(QwenHooks.settingsURL(home: home, environment: [:]).path == "/Users/me/.qwen/settings.json")
     #expect(QwenHooks.settingsURL(home: home, environment: ["QWEN_HOME": "/alt/q"]).path == "/alt/q/settings.json")
-}
-
-@Test func geminiEventsReachTheReducerUnderItsNames() throws {
-    let root = try jsonObject(try GeminiHooks.adapter.install(into: nil, cliPath: cli))
-    let hooks = try #require(root["hooks"] as? [String: Any])
-    #expect(Set(hooks.keys) == [
-        "SessionStart", "BeforeAgent", "BeforeTool", "AfterTool", "Notification", "AfterAgent", "SessionEnd",
-    ])
-    let groups = try #require(hooks["AfterAgent"] as? [[String: Any]])
-    #expect(groups.count == 1)
-    #expect(groups[0]["matcher"] == nil)
-    let entry = try #require((groups[0]["hooks"] as? [[String: Any]])?.first)
-    #expect(entry["timeout"] as? Int == 5_000)
-    #expect(entry["name"] as? String == "Let It Brew")
-    let command = try #require(entry["command"] as? String)
-    #expect(command.contains("hook gemini Stop >/dev/null 2>&1"))
-    #expect(command.hasSuffix(HookFile.ownershipComment(marker: GeminiHooks.marker)))
-    #expect(try GeminiHooks.adapter.hookCommand(event: "BeforeAgent", cliPath: cli)
-        .contains("hook gemini UserPromptSubmit "))
 }
 
 @Test func qwenInstallsNoEventThatFiresBeforeItDecides() throws {
@@ -74,7 +52,7 @@ private func makeHelper() throws -> (url: URL, log: URL, directory: URL) {
     #expect((stop[0]["hooks"] as? [[String: Any]])?.first?["timeout"] as? Int == 5)
 }
 
-@Test(arguments: [GeminiHooks.adapter, QwenHooks.adapter])
+@Test(arguments: [QwenHooks.adapter])
 func claudeStyleAdaptersKeepForeignSettingsAndRoundTrip(adapter: ClaudeStyleHooks) throws {
     let foreign = Data("""
     {"theme":"dark","hooks":{"AfterAgent":[{"hooks":[{"type":"command","command":"mine"}]}],
@@ -84,14 +62,14 @@ func claudeStyleAdaptersKeepForeignSettingsAndRoundTrip(adapter: ClaudeStyleHook
     let twice = try adapter.install(into: once, cliPath: cli)
     #expect(try jsonObject(once) as NSDictionary == jsonObject(twice) as NSDictionary)
     #expect(adapter.report(for: once, cliPath: cli).isHealthy)
-    #expect(!adapter.report(for: once, cliPath: "/moved/letitbrew").isHealthy)
+    #expect(!adapter.report(for: once, cliPath: "/moved/snoozy").isHealthy)
 
     let removed = try adapter.remove(from: twice)
     #expect(try jsonObject(removed) as NSDictionary == jsonObject(foreign) as NSDictionary)
     #expect(adapter.report(for: removed, cliPath: cli).isAbsent)
 }
 
-@Test(arguments: [GeminiHooks.adapter, QwenHooks.adapter])
+@Test(arguments: [QwenHooks.adapter])
 func claudeStyleAdaptersRefuseWhatTheyCannotRoundTrip(adapter: ClaudeStyleHooks) {
     for bytes in ["", "[]", "{\"hooks\":3}", "{\"hooks\":{\"Stop\":{}}}", "// note\n{}"] {
         #expect(throws: ClaudeHooks.SettingsUnreadable.self) {
@@ -99,11 +77,11 @@ func claudeStyleAdaptersRefuseWhatTheyCannotRoundTrip(adapter: ClaudeStyleHooks)
         }
     }
     #expect(throws: ClaudeHooks.RelativeCLIPath.self) {
-        try adapter.install(into: nil, cliPath: "relative/letitbrew")
+        try adapter.install(into: nil, cliPath: "relative/snoozy")
     }
 }
 
-@Test(arguments: [GeminiHooks.adapter, QwenHooks.adapter])
+@Test(arguments: [QwenHooks.adapter])
 func claudeStyleCommandsAreSilentAndFailOpen(adapter: ClaudeStyleHooks) throws {
     let helper = try makeHelper()
     defer { try? FileManager.default.removeItem(at: helper.directory) }
@@ -135,7 +113,7 @@ func claudeStyleCommandsAreSilentAndFailOpen(adapter: ClaudeStyleHooks) throws {
 }
 
 @Test func cursorPromptStillRepliesWhenTheHelperIsGone() throws {
-    let result = try run(try CursorHooks.hookCommand(event: "beforeSubmitPrompt", cliPath: "/nonexistent/letitbrew"))
+    let result = try run(try CursorHooks.hookCommand(event: "beforeSubmitPrompt", cliPath: "/nonexistent/snoozy"))
     #expect(result.status == 0)
     #expect(result.stdout == "{\"continue\":true}\n")
 }
@@ -152,7 +130,7 @@ func claudeStyleCommandsAreSilentAndFailOpen(adapter: ClaudeStyleHooks) throws {
     #expect((hooks["stop"] as? [Any])?.count == 2)
     #expect((hooks["preToolUse"] as? [Any])?.count == 1)
     #expect(CursorHooks.report(for: once, cliPath: cli).isHealthy)
-    #expect(!CursorHooks.report(for: once, cliPath: "/moved/letitbrew").isHealthy)
+    #expect(!CursorHooks.report(for: once, cliPath: "/moved/snoozy").isHealthy)
 
     let removed = try CursorHooks.remove(from: twice)
     #expect(try jsonObject(removed) as NSDictionary == jsonObject(foreign) as NSDictionary)
@@ -355,7 +333,6 @@ private final class Replay {
         let canonical: String
         switch agent {
         case .cursor: canonical = CursorHooks.events[event] ?? event
-        case .gemini: canonical = GeminiHooks.adapter.events[event] ?? event
         case .qwen: canonical = QwenHooks.adapter.events[event] ?? event
         case .kimi: canonical = KimiHooks.events[event] ?? event
         default: canonical = event
@@ -403,39 +380,6 @@ private final class Replay {
     #expect(replay.record?.state == .working)
     try replay.send("sessionEnd")
     #expect(replay.record == nil)
-}
-
-@Test func geminiApprovalReleasesUntilInputSuggestsAnAnswer() throws {
-    let replay = Replay(.gemini)
-    try replay.send("SessionStart", source: "startup")
-    #expect(replay.record?.state == .idle)
-    try replay.send("BeforeAgent")
-    #expect(replay.record?.state == .working)
-    try replay.send("SessionStart", source: "resume")
-    #expect(replay.record?.state == .working)
-    try replay.send("BeforeTool", tool: "run_shell_command")
-    #expect(replay.record?.state == .working)
-    try replay.send("Notification", notification: "ToolPermission")
-    #expect(replay.record?.state == .waiting)
-    #expect(try !replay.holds(commandStartedAfter: nil))
-    #expect(try replay.holds(commandStartedAfter: 1))
-    try replay.send("AfterTool", tool: "run_shell_command")
-    #expect(replay.record?.state == .working)
-    try replay.send("AfterAgent")
-    #expect(replay.record?.state == .idle)
-    try replay.send("SessionEnd")
-    #expect(replay.record == nil)
-}
-
-@Test func geminiQuestionToolWaitsWithoutApprovalDetection() throws {
-    let replay = Replay(.gemini)
-    try replay.send("BeforeAgent")
-    try replay.send("BeforeTool", tool: "ask_user")
-    try replay.send("Notification", notification: "ToolPermission")
-    #expect(replay.record?.detail == SessionWaitDetail.question)
-    #expect(try !replay.holds(commandStartedAfter: 1))
-    try replay.send("AfterTool", tool: "ask_user")
-    #expect(replay.record?.state == .working)
 }
 
 @Test func qwenIdlePromptDoesNotEndATurnWhileAToolRuns() throws {

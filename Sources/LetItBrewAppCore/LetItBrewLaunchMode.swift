@@ -9,10 +9,17 @@ public enum LetItBrewLaunchMode: String, CaseIterable, Equatable, Sendable {
     case probeLidDisplay
     case designPreview
     case designPreviewSettings
+    case designPreviewWelcome
+    case designPreviewNotch
+    case designPreviewIcons
+    case moveToApplications
 
     public init(
         arguments: [String],
-        allowsDesignPreview: Bool
+        allowsDesignPreview: Bool,
+        allowsHoldDaemon: Bool = false,
+        runsFromApplications: Bool = true,
+        requiresApplications: Bool = false
     ) {
         if arguments.contains("--register-daemon") {
             self = .registerDaemon
@@ -24,7 +31,7 @@ public enum LetItBrewLaunchMode: String, CaseIterable, Equatable, Sendable {
             self = .prepareUpdate
         } else if arguments.contains("--prepare-daemon-upgrade") {
             self = .prepareDaemonUpgrade
-        } else if arguments.contains("--hold-daemon") {
+        } else if allowsHoldDaemon, arguments.contains("--hold-daemon") {
             self = .holdDaemon
         } else if arguments.contains("--probe-lid-display") {
             self = .probeLidDisplay
@@ -32,8 +39,19 @@ public enum LetItBrewLaunchMode: String, CaseIterable, Equatable, Sendable {
                   arguments.contains("--design-preview-settings") {
             self = .designPreviewSettings
         } else if allowsDesignPreview,
+                  arguments.contains("--design-preview-welcome") {
+            self = .designPreviewWelcome
+        } else if allowsDesignPreview,
+                  arguments.contains("--design-preview-notch") {
+            self = .designPreviewNotch
+        } else if allowsDesignPreview,
+                  arguments.contains("--design-preview-icons") {
+            self = .designPreviewIcons
+        } else if allowsDesignPreview,
                   arguments.contains("--design-preview") {
             self = .designPreview
+        } else if requiresApplications, !runsFromApplications {
+            self = .moveToApplications
         } else {
             self = .ordinary
         }

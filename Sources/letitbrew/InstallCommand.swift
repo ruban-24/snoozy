@@ -14,7 +14,7 @@ private func throwTestFault(_ name: String, filesystem: CommandFilesystem) throw
     if hasTestFault(name, filesystem: filesystem) { throw TestFault(name: name) }
 }
 
-private enum Operation { case install, uninstall, doctor }
+private enum Operation { case install, uninstall }
 
 func resolvedCLIPath() -> String {
     var size: UInt32 = 0; _NSGetExecutablePath(nil, &size)
@@ -35,7 +35,7 @@ private final class CommandFilesystem {
 
     init(environment: [String: String] = ProcessInfo.processInfo.environment) throws {
         if let raw = environment["LETITBREW_TEST_HOME"] {
-            guard !raw.isEmpty, raw.hasPrefix("/") else { throw UnsafeTarget(path: "LETITBREW_TEST_HOME must be an absolute path") }
+            guard !raw.isEmpty, raw.hasPrefix("/") else { throw UnsafeTarget(path: "the test home must be an absolute path") }
             let anchor = try DirectoryAnchor.openNoFollow(at: URL(fileURLWithPath: raw).standardizedFileURL)
             self.anchor = anchor; testHome = anchor; homeURL = anchor.displayURL; adapterEnvironment = [:]
         } else {
@@ -52,7 +52,7 @@ private final class CommandFilesystem {
     }
 
     func registryTarget() throws -> ExactFileTarget {
-        try target(at: homeURL.appendingPathComponent("Library/Application Support/LetItBrew/agent-hook-targets.json"), resolvingParentSymlinks: true)
+        try target(at: homeURL.appendingPathComponent("Library/Application Support/Snoozy/agent-hook-targets.json"), resolvingParentSymlinks: true)
     }
 
     func recordedTarget(_ path: String) throws -> ExactFileTarget {
@@ -68,7 +68,7 @@ private final class CommandFilesystem {
         case .pi: url = PiExtension.extensionURL(home: homeURL, environment: adapterEnvironment)
         case .copilot: url = CopilotHooks.hooksURL(home: homeURL, environment: adapterEnvironment)
         case .cursor: url = CursorHooks.hooksURL(home: homeURL)
-        case .gemini: url = GeminiHooks.settingsURL(home: homeURL, environment: adapterEnvironment)
+        case .antigravity: url = AntigravityHooks.hooksURL(home: homeURL)
         case .qwen: url = QwenHooks.settingsURL(home: homeURL, environment: adapterEnvironment)
         case .kimi: url = KimiHooks.configURL(home: homeURL, environment: adapterEnvironment)
         }
@@ -110,7 +110,7 @@ private func replacement(agent: AgentID, data: Data?, cli: String, removing: Boo
     case .pi: return removing ? try PiExtension.remove(from: data) : try PiExtension.install(into: data, cliPath: cli)
     case .opencode: return removing ? try OpenCodePlugin.remove(from: data) : try OpenCodePlugin.install(into: data, cliPath: cli)
     case .cursor: return removing ? try CursorHooks.remove(from: data) : try CursorHooks.install(into: data, cliPath: cli)
-    case .gemini: return removing ? try GeminiHooks.adapter.remove(from: data) : try GeminiHooks.adapter.install(into: data, cliPath: cli)
+    case .antigravity: return removing ? try AntigravityHooks.remove(from: data) : try AntigravityHooks.install(into: data, cliPath: cli)
     case .qwen: return removing ? try QwenHooks.adapter.remove(from: data) : try QwenHooks.adapter.install(into: data, cliPath: cli)
     case .kimi: return removing ? try KimiHooks.remove(from: data) : try KimiHooks.install(into: data, cliPath: cli)
     }
@@ -124,7 +124,7 @@ private func report(agent: AgentID, data: Data?, cli: String) -> HookInstallRepo
     case .pi: PiExtension.report(for: data, cliPath: cli)
     case .opencode: OpenCodePlugin.report(for: data, cliPath: cli)
     case .cursor: CursorHooks.report(for: data, cliPath: cli)
-    case .gemini: GeminiHooks.adapter.report(for: data, cliPath: cli)
+    case .antigravity: AntigravityHooks.report(for: data, cliPath: cli)
     case .qwen: QwenHooks.adapter.report(for: data, cliPath: cli)
     case .kimi: KimiHooks.report(for: data, cliPath: cli)
     }
@@ -135,8 +135,39 @@ private func validate(agent: AgentID, data: Data?, cli: String) throws -> HookIn
     return report(agent: agent, data: data, cli: cli)
 }
 
+private func grokTarget(_ filesystem: CommandFilesystem) throws -> ExactFileTarget {
+    try filesystem.target(at: GrokHooks.hooksURL(home: filesystem.homeURL, environment: filesystem.adapterEnvironment), resolvingParentSymlinks: true)
+}
+
+private func grokIsPresent(_ filesystem: CommandFilesystem) -> Bool {
+    var isDirectory: ObjCBool = false
+    let home = GrokHooks.homeURL(home: filesystem.homeURL, environment: filesystem.adapterEnvironment)
+    return FileManager.default.fileExists(atPath: home.path, isDirectory: &isDirectory) && isDirectory.boolValue
+}
+
+private func connectionReport(agent: AgentID, data: Data?, cli: String, filesystem: CommandFilesystem) throws -> HookInstallReport {
+    guard agent == .cursor else { return try validate(agent: agent, data: data, cli: cli) }
+    let companion = GrokHooks.Companion(grokIsPresent: grokIsPresent(filesystem), data: try grokTarget(filesystem).capture().data)
+    return try GrokHooks.connectionReport(desktop: data, grok: companion, cliPath: cli)
+}
+
+private func installGrokHooks(cli: String, filesystem: CommandFilesystem, desktopBefore: Data?) throws {
+    let capture = try grokTarget(filesystem).capture()
+    let connecting = CursorHooks.report(for: desktopBefore, cliPath: cli).isAbsent
+    guard capture.data != nil || connecting || grokIsPresent(filesystem) else { return }
+    let bytes = try GrokHooks.install(into: capture.data, cliPath: cli)
+    guard bytes != capture.data else { return }
+    _ = try AtomicFile.write(bytes, replacing: capture)
+}
+
+private func removeGrokHooks(filesystem: CommandFilesystem) throws {
+    let observed = try grokTarget(filesystem).capture()
+    guard let existing = observed.data, GrokHooks.remove(from: existing) == nil else { return }
+    try AtomicFile.remove(observed, expectedData: existing)
+}
+
 private func failure(_ agent: AgentID, _ target: ExactFileTarget, _ error: Error, _ operation: Operation) {
-    let verb = operation == .install ? "installed" : operation == .uninstall ? "removed" : "inspected"
+    let verb = operation == .install ? "installed" : "removed"
     FileHandle.standardError.write(Data("\(agent.displayName): could not be \(verb) at \(target.displayPath); file was left unchanged (\(error)).\n".utf8))
 }
 
@@ -154,10 +185,11 @@ func runInstall(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
                 loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
                 try throwTestFault("vendor-commit", filesystem: filesystem)
                 _ = try AtomicFile.write(bytes, replacing: observed)
+                if agent == .cursor { try installGrokHooks(cli: cli, filesystem: filesystem, desktopBefore: observed.data) }
                 print("\(agent.displayName): installed")
             } catch { failure(agent, target, error, .install); failures += 1 }
         }
-    } catch { FileHandle.standardError.write(Data("Let It Brew: registry refused before configuration mutation (\(error)).\n".utf8)); return 1 }
+    } catch { FileHandle.standardError.write(Data("snoozy: registry refused before configuration mutation (\(error)).\n".utf8)); return 1 }
     return failures == 0 ? 0 : 1
 }
 
@@ -181,17 +213,21 @@ func runUninstall(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
                         try AtomicFile.remove(observed, expectedData: existing, hooks: hooks)
                     } else if !(try validate(agent: agent, data: existing, cli: cli)).isAbsent {
                         try throwTestFault("vendor-remove", filesystem: filesystem)
-                        let output = try replacement(agent: agent, data: existing, cli: cli, removing: true)!
-                        _ = try AtomicFile.write(output, replacing: observed)
+                        if let output = try replacement(agent: agent, data: existing, cli: cli, removing: true) {
+                            _ = try AtomicFile.write(output, replacing: observed)
+                        } else {
+                            try AtomicFile.remove(observed, expectedData: existing)
+                        }
                     }
                 }
                 try throwTestFault("registry-clear", filesystem: filesystem)
                 registry.targets.removeValue(forKey: agent)
                 loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
+                if agent == .cursor { try removeGrokHooks(filesystem: filesystem) }
                 print("\(agent.displayName): hooks removed")
             } catch { failure(agent, target, error, .uninstall); failures += 1 }
         }
-    } catch { FileHandle.standardError.write(Data("Let It Brew: registry refused before configuration mutation (\(error)).\n".utf8)); return 1 }
+    } catch { FileHandle.standardError.write(Data("snoozy: registry refused before configuration mutation (\(error)).\n".utf8)); return 1 }
     return failures == 0 ? 0 : 1
 }
 
@@ -200,7 +236,7 @@ private func doctorAgent(_ agent: AgentID, registry: AgentInstallRegistry, cli: 
         let target = try selectedTarget(agent, registry: registry, connect: false, filesystem: filesystem)
         let data = try target.capture().data
         guard data != nil else { print("\(agent.displayName): not installed"); return false }
-        let state = try validate(agent: agent, data: data, cli: cli)
+        let state = try connectionReport(agent: agent, data: data, cli: cli, filesystem: filesystem)
         if state.isHealthy { print("\(agent.displayName): healthy"); return true }
         if state.isAbsent { print("\(agent.displayName): not installed"); return false }
         print("\(agent.displayName): needs repair"); return false
@@ -217,8 +253,7 @@ func runDoctor(agents: Set<AgentID> = Set(AgentID.allCases)) -> Int32 {
         for agent in AgentID.allCases where agents.contains(agent) { print("\(agent.displayName): configuration invalid") }
         agentsHealthy = false
     }
-    let leaseHealthy = doctorLease()
-    return agentsHealthy && leaseHealthy ? 0 : 1
+    return agentsHealthy ? 0 : 1
 }
 
 func runPrepareExact(agent: AgentID, input: Data) -> Int32 {
@@ -232,7 +267,7 @@ func runPrepareExact(agent: AgentID, input: Data) -> Int32 {
         let capture = try target.capture()
         guard capture.snapshot == preparation.snapshot else { throw UnsafeTarget(path: target.displayPath) }
         let cli = resolvedCLIPath(); let current = capture.data
-        let currentReport = try validate(agent: agent, data: current, cli: cli)
+        let currentReport = try connectionReport(agent: agent, data: current, cli: cli, filesystem: filesystem)
         let observed: ExactTargetExpectedState = current == nil ? .absent : currentReport.isHealthy ? .healthyOwned : currentReport.isAbsent ? .absent : .repairableOwned
         guard observed == preparation.expectedState else { throw UnsafeTarget(path: target.displayPath) }
         if observed == .healthyOwned { registry.targets[agent] = target.displayPath; _ = try saveRegistry(registry, basedOn: loadedRegistry.capture); return 0 }
@@ -240,15 +275,7 @@ func runPrepareExact(agent: AgentID, input: Data) -> Int32 {
         registry.targets[agent] = capture.target.displayPath
         loadedRegistry.capture = try saveRegistry(registry, basedOn: loadedRegistry.capture)
         _ = try AtomicFile.write(bytes, replacing: capture)
+        if agent == .cursor { try installGrokHooks(cli: cli, filesystem: filesystem, desktopBefore: current) }
         return 0
     } catch { FileHandle.standardError.write(Data("prepare-exact refused: \(error)\n".utf8)); return 1 }
-}
-
-private func doctorLease() -> Bool {
-    switch SleepWatchdogDebtCheck.status(at: OsascriptSleepWatchdog.defaultLeaseURL) {
-    case .none: print("Lid-closed watchdog: no active lease"); return true
-    case .held(let debt): print("Lid-closed watchdog: held (watchdog pid \(debt.watchdogPID), armed by app pid \(debt.appPID))"); return true
-    case .orphaned: print("Lid-closed watchdog: ORPHANED — run `letitbrew repair` to fix."); return false
-    case .unreadable: print("Lid-closed watchdog: UNREADABLE lease — run `letitbrew repair`."); return false
-    }
 }

@@ -49,7 +49,8 @@ public enum AgentExactDiskInspection {
         agent: AgentID,
         snapshot: ExactFileSnapshot,
         data: Data?,
-        helperPath: String
+        helperPath: String,
+        grok: GrokHooks.Companion = .none
     ) -> Result {
         guard snapshot.exists == (data != nil) else {
             return Result(snapshot: snapshot, inspection: .invalid, report: nil)
@@ -61,7 +62,8 @@ public enum AgentExactDiskInspection {
             let report = try AgentDiskInspection.report(
                 agent: agent,
                 data: data,
-                helperPath: helperPath
+                helperPath: helperPath,
+                grok: grok
             )
             let inspection: AgentExactPreparation.Inspection = report.isAbsent
                 ? .absent : report.isHealthy ? .healthyOwned : .repairableOwned
@@ -78,13 +80,14 @@ public enum AgentDiskInspection {
         registry: AgentDiskRegistry,
         defaultTarget: URL,
         helperPath: String,
+        grok: GrokHooks.Companion = .none,
         readExactTarget: (URL, Bool) -> AgentExactTargetRead
     ) -> AgentDiskInspectionResult {
         let recorded: String?
         switch registry {
         case .invalid(let message):
             return .init(target: nil, snapshot: nil, state: .invalid,
-                         diagnostic: "Let It Brew could not safely read its recorded agent target: \(message)",
+                         diagnostic: "Snoozy could not safely read its recorded agent target: \(message)",
                          usedRecordedTarget: false)
         case .valid(let value):
             recorded = value?.targets[agent]
@@ -95,7 +98,7 @@ public enum AgentDiskInspection {
         switch readExactTarget(target, usedRecordedTarget) {
         case .absent(let snapshot):
             return .init(target: URL(fileURLWithPath: snapshot.path), snapshot: snapshot, state: .absent,
-                         diagnostic: "No Let It Brew connection is installed.",
+                         diagnostic: "No Snoozy connection is installed.",
                          usedRecordedTarget: usedRecordedTarget)
         case .invalid(let resolvedURL, let reason):
             return .init(target: resolvedURL, snapshot: nil, state: .invalid,
@@ -103,20 +106,22 @@ public enum AgentDiskInspection {
         case .regular(let snapshot, let data):
             let resolvedTarget = URL(fileURLWithPath: snapshot.path)
             do {
-                let report = try report(agent: agent, data: data, helperPath: helperPath)
+                let report = try report(agent: agent, data: data, helperPath: helperPath, grok: grok)
                 let state: AgentConfigurationInspectionState = report.isAbsent
                     ? .absent : report.isHealthy ? .healthyOwned : .repairableOwned
                 return .init(target: resolvedTarget, snapshot: snapshot, state: state,
                              diagnostic: details(report), usedRecordedTarget: usedRecordedTarget)
             } catch {
                 return .init(target: resolvedTarget, snapshot: snapshot, state: .invalid,
-                             diagnostic: "Let It Brew will not change this unreadable or unowned configuration: \(error)",
+                             diagnostic: "Snoozy will not change this unreadable or unowned configuration: \(error)",
                              usedRecordedTarget: usedRecordedTarget)
             }
         }
     }
 
-    fileprivate static func report(agent: AgentID, data: Data, helperPath: String) throws -> HookInstallReport {
+    fileprivate static func report(
+        agent: AgentID, data: Data, helperPath: String, grok: GrokHooks.Companion
+    ) throws -> HookInstallReport {
         switch agent {
         case .claude:
             _ = try ClaudeHooks.install(into: data, cliPath: helperPath)
@@ -134,11 +139,10 @@ public enum AgentDiskInspection {
             _ = try CopilotHooks.install(into: data, cliPath: helperPath)
             return CopilotHooks.report(for: data, cliPath: helperPath)
         case .cursor:
-            _ = try CursorHooks.install(into: data, cliPath: helperPath)
-            return CursorHooks.report(for: data, cliPath: helperPath)
-        case .gemini:
-            _ = try GeminiHooks.adapter.install(into: data, cliPath: helperPath)
-            return GeminiHooks.adapter.report(for: data, cliPath: helperPath)
+            return try GrokHooks.connectionReport(desktop: data, grok: grok, cliPath: helperPath)
+        case .antigravity:
+            _ = try AntigravityHooks.install(into: data, cliPath: helperPath)
+            return AntigravityHooks.report(for: data, cliPath: helperPath)
         case .qwen:
             _ = try QwenHooks.adapter.install(into: data, cliPath: helperPath)
             return QwenHooks.adapter.report(for: data, cliPath: helperPath)
@@ -149,8 +153,8 @@ public enum AgentDiskInspection {
     }
 
     private static func details(_ report: HookInstallReport) -> String {
-        if report.isHealthy { return "Let It Brew’s connection is healthy." }
-        if report.isAbsent { return "No Let It Brew connection is installed." }
-        return "Let It Brew’s connection needs repair."
+        if report.isHealthy { return "Snoozy’s connection is healthy." }
+        if report.isAbsent { return "No Snoozy connection is installed." }
+        return "Snoozy’s connection needs repair."
     }
 }

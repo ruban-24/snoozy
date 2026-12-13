@@ -178,7 +178,7 @@ private final class FakeSleepControl: DaemonSleepSettingControlling {
     }
 }
 
-@Test func successfulUpgradePreparationQuiescesAllFutureAcquisitionsUntilExit() {
+@Test func successfulUpgradePreparationQuiescesAllFutureAcquisitionsUntilTheLeaseLapses() {
     let store = FakeDebtStore()
     let sleep = FakeSleepControl(live: false)
     let coordinator = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep)
@@ -191,7 +191,7 @@ private final class FakeSleepControl: DaemonSleepSettingControlling {
         Issue.record("Expected a prepared daemon to refuse every new hold")
         return
     }
-    #expect(message.contains("quiescing"))
+    #expect(message.contains("updating"))
     #expect(coordinator.holdCount == 0)
     #expect(store.events == storeEvents)
     #expect(sleep.events == sleepEvents)
@@ -475,4 +475,127 @@ private final class FakeSleepControl: DaemonSleepSettingControlling {
             == "anchor apple generic and certificate leaf[subject.OU] = \"MV2UL94MDC\""
                 + " and identifier \"com.ruban24.letitbrew.dev\""
     )
+}
+
+private final class Clock: @unchecked Sendable {
+    var now = Date(timeIntervalSince1970: 1_000)
+}
+
+@Test func anUpgradePreparationThatIsNeverFollowedThroughLapsesAndHoldsWorkAgain() {
+    let store = FakeDebtStore()
+    let sleep = FakeSleepControl(live: false)
+    let clock = Clock()
+    let coordinator = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep, now: { clock.now })
+
+    #expect(coordinator.prepareForUpgrade() == .ready(baseline: false))
+    clock.now += DaemonHoldCoordinator.upgradePreparationLease - 1
+    guard case .failed = coordinator.setHold(true, for: UUID()) else {
+        Issue.record("Expected the daemon to stay quiesced inside the lease")
+        return
+    }
+
+    clock.now += 1
+    #expect(coordinator.setHold(true, for: UUID()) == .applied)
+    #expect(coordinator.holdCount == 1)
+    #expect(sleep.live == true)
+}
+
+@Test func preparingAgainInsideTheLeaseRenewsIt() {
+    let store = FakeDebtStore()
+    let sleep = FakeSleepControl(live: false)
+    let clock = Clock()
+    let coordinator = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep, now: { clock.now })
+
+    #expect(coordinator.prepareForUpgrade() == .ready(baseline: false))
+    clock.now += DaemonHoldCoordinator.upgradePreparationLease - 1
+    #expect(coordinator.prepareForUpgrade() == .ready(baseline: false))
+    clock.now += DaemonHoldCoordinator.upgradePreparationLease - 1
+
+    guard case .failed = coordinator.setHold(true, for: UUID()) else {
+        Issue.record("Expected a renewed preparation to keep refusing holds")
+        return
+    }
+}
+
+@Test func preparingAfterTheLeaseLapsedReadsTheBaselineAgain() {
+    let store = FakeDebtStore()
+    let sleep = FakeSleepControl(live: false)
+    let clock = Clock()
+    let coordinator = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep, now: { clock.now })
+
+    #expect(coordinator.prepareForUpgrade() == .ready(baseline: false))
+    clock.now += DaemonHoldCoordinator.upgradePreparationLease
+    sleep.live = true
+
+    #expect(coordinator.prepareForUpgrade() == .ready(baseline: true))
+}
+
+@Test func theUpgradePreparationLeaseOutlastsAScriptedUpgrade() {
+    #expect(DaemonHoldCoordinator.upgradePreparationLease >= 5 * 60)
+}
+
+@Test func aServiceKilledWhileHoldingIsRestoredByTheNextServiceAtLaunch() {
+    let store = FakeDebtStore()
+    let sleep = FakeSleepControl(live: false)
+    let killed = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep)
+    #expect(killed.setHold(true, for: UUID()) == .applied)
+    #expect(sleep.live == true)
+
+    let next = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep)
+
+    #expect(next.reconcileAtLaunch() == .restored(priorValue: false))
+    #expect(sleep.live == false)
+    #expect(store.state == .none)
+}
+
+@Test func releaseNeverTurnsSleepDisabledBackOnWhenSnoozyDidNotSetIt() {
+    let store = FakeDebtStore()
+    let sleep = FakeSleepControl(live: true)
+    let coordinator = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep)
+    let id = UUID()
+
+    #expect(coordinator.setHold(true, for: id) == .applied)
+    sleep.live = false
+    #expect(coordinator.setHold(false, for: id) == .applied)
+
+    #expect(sleep.live == false)
+    #expect(sleep.events == ["read", "read"])
+    #expect(store.state == .none)
+}
+
+@Test func launchNeverTurnsSleepDisabledBackOnFromARecordedOne() {
+    let debt = DaemonSleepDebt(priorValue: true, setAt: Date(timeIntervalSince1970: 10))
+    let store = FakeDebtStore(state: .valid(debt))
+    let sleep = FakeSleepControl(live: false)
+    let coordinator = DaemonHoldCoordinator(debtStore: store, sleepControl: sleep)
+
+    #expect(coordinator.reconcileAtLaunch() == .clearedAlreadyRestored(priorValue: true))
+    #expect(sleep.live == false)
+    #expect(sleep.events == ["read"])
+    #expect(store.state == .none)
+}
+
+@Test(arguments: [true, false])
+func overlappingServicesLeaveSleepEnabledInEitherReleaseOrder(firstHolderReleasesFirst: Bool) {
+    let sleep = FakeSleepControl(live: false)
+    let firstStore = FakeDebtStore()
+    let secondStore = FakeDebtStore()
+    let first = DaemonHoldCoordinator(debtStore: firstStore, sleepControl: sleep)
+    let second = DaemonHoldCoordinator(debtStore: secondStore, sleepControl: sleep)
+    let firstID = UUID()
+    let secondID = UUID()
+
+    #expect(first.setHold(true, for: firstID) == .applied)
+    #expect(second.setHold(true, for: secondID) == .applied)
+    if firstHolderReleasesFirst {
+        #expect(first.setHold(false, for: firstID) == .applied)
+        #expect(second.setHold(false, for: secondID) == .applied)
+    } else {
+        #expect(second.setHold(false, for: secondID) == .applied)
+        #expect(first.setHold(false, for: firstID) == .applied)
+    }
+
+    #expect(sleep.live == false)
+    #expect(firstStore.state == .none)
+    #expect(secondStore.state == .none)
 }

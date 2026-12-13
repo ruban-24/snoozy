@@ -1,7 +1,7 @@
 import Foundation
 
 public enum CodexHooks {
-    public static let marker = "__letitbrew_codex_hook"
+    public static let marker = "__snoozy_codex_hook"
 
     public static let events = [
         "SessionStart", "UserPromptSubmit", "PreToolUse",
@@ -23,10 +23,7 @@ public enum CodexHooks {
 
     public static let fallbackCLIPath = ClaudeHooks.fallbackCLIPath
 
-    public static let needsUserApprovalNote =
-        "Codex installs new hooks untrusted. Approve Let It Brew's hooks in Codex to activate them."
-
-    private static let defaultDescription = "Let It Brew keep-awake hooks"
+    private static let defaultDescription = "Snoozy keep-awake hooks"
 
     public static func hooksURL(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -35,6 +32,18 @@ public enum CodexHooks {
         let base = environment["CODEX_HOME"].map { URL(fileURLWithPath: $0) }
             ?? home.appendingPathComponent(".codex", isDirectory: true)
         return base.appendingPathComponent("hooks.json")
+    }
+
+    public static func isMemoryWork(
+        cwd: String?,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Bool {
+        guard let cwd, !cwd.isEmpty else { return false }
+        let memories = hooksURL(home: home, environment: environment)
+            .deletingLastPathComponent()
+            .appendingPathComponent("memories", isDirectory: true)
+        return URL(fileURLWithPath: cwd).standardizedFileURL.path == memories.standardizedFileURL.path
     }
 
     public struct RelativeCLIPath: Error, Equatable {
@@ -52,7 +61,6 @@ public enum CodexHooks {
     public struct HooksUnreadable: Error, Equatable {
         public enum Reason: Equatable, Sendable {
             case unparseable
-            case ioFailure(description: String)
             case invalidTopLevelKey
             case malformedEventValue
         }
@@ -62,16 +70,6 @@ public enum CodexHooks {
         public init(key: String? = nil, reason: Reason) {
             self.key = key
             self.reason = reason
-        }
-    }
-
-    public static func read(at url: URL) throws -> Data? {
-        do {
-            return try Data(contentsOf: url)
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return nil
-        } catch {
-            throw HooksUnreadable(reason: .ioFailure(description: "\(error)"))
         }
     }
 

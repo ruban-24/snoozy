@@ -12,12 +12,16 @@ import Testing
         ("--probe-lid-display", .probeLidDisplay),
         ("--design-preview", .designPreview),
         ("--design-preview-settings", .designPreviewSettings),
+        ("--design-preview-welcome", .designPreviewWelcome),
+        ("--design-preview-notch", .designPreviewNotch),
+        ("--design-preview-icons", .designPreviewIcons),
     ]
 
     for (argument, expected) in cases {
         let mode = LetItBrewLaunchMode(
-            arguments: ["Let It Brew", argument],
-            allowsDesignPreview: true
+            arguments: ["Snoozy", argument],
+            allowsDesignPreview: true,
+            allowsHoldDaemon: true
         )
 
         #expect(mode == expected)
@@ -27,7 +31,7 @@ import Testing
 
 @Test func anOrdinaryLaunchConstructsTheOnlyMenuBarScene() {
     let mode = LetItBrewLaunchMode(
-        arguments: ["Let It Brew"],
+        arguments: ["Snoozy"],
         allowsDesignPreview: true
     )
 
@@ -37,7 +41,7 @@ import Testing
 
 @Test func releaseBuildsDoNotRecognizeTheDebugDesignPreviewFlag() {
     let mode = LetItBrewLaunchMode(
-        arguments: ["Let It Brew", "--design-preview"],
+        arguments: ["Snoozy", "--design-preview"],
         allowsDesignPreview: false
     )
 
@@ -47,7 +51,7 @@ import Testing
 
 @Test func releaseBuildsDoNotRecognizeTheSettingsPreviewFlag() {
     let mode = LetItBrewLaunchMode(
-        arguments: ["Let It Brew", "--design-preview-settings"],
+        arguments: ["Snoozy", "--design-preview-settings"],
         allowsDesignPreview: false
     )
 
@@ -55,12 +59,76 @@ import Testing
     #expect(mode.constructsOrdinaryScenes)
 }
 
+@Test(arguments: ["--design-preview-welcome", "--design-preview-notch", "--design-preview-icons"])
+func releaseBuildsDoNotRecognizeTheNewPreviewFlags(flag: String) {
+    let mode = LetItBrewLaunchMode(
+        arguments: ["Snoozy", flag],
+        allowsDesignPreview: false
+    )
+
+    #expect(mode == .ordinary)
+}
+
+@Test func releaseBuildsDoNotRecognizeTheHoldDaemonFlag() {
+    let mode = LetItBrewLaunchMode(
+        arguments: ["Snoozy", "--hold-daemon"],
+        allowsDesignPreview: false
+    )
+
+    #expect(mode == .ordinary)
+}
+
 @Test func aDiagnosticCommandWinsOverUnrelatedArguments() {
     let mode = LetItBrewLaunchMode(
-        arguments: ["Let It Brew", "--unknown", "--probe-daemon"],
+        arguments: ["Snoozy", "--unknown", "--probe-daemon"],
         allowsDesignPreview: true
     )
 
     #expect(mode == .probeDaemon)
     #expect(!mode.constructsOrdinaryScenes)
+}
+
+@Test func aReleaseCopyOutsideApplicationsOnlyAsksToBeMoved() {
+    let mode = LetItBrewLaunchMode(
+        arguments: ["Snoozy"],
+        allowsDesignPreview: false,
+        runsFromApplications: false,
+        requiresApplications: true
+    )
+
+    #expect(mode == .moveToApplications)
+    #expect(!mode.constructsOrdinaryScenes)
+}
+
+@Test func aReleaseCopyInApplicationsStartsNormally() {
+    let mode = LetItBrewLaunchMode(
+        arguments: ["Snoozy"],
+        allowsDesignPreview: false,
+        runsFromApplications: true,
+        requiresApplications: true
+    )
+
+    #expect(mode == .ordinary)
+}
+
+@Test func aDebugBuildOutsideApplicationsStillStartsForLocalDevelopment() {
+    let mode = LetItBrewLaunchMode(
+        arguments: ["Snoozy"],
+        allowsDesignPreview: true,
+        runsFromApplications: false,
+        requiresApplications: false
+    )
+
+    #expect(mode == .ordinary)
+}
+
+@Test func commandModesRunFromWhereverTheAppIs() {
+    let mode = LetItBrewLaunchMode(
+        arguments: ["Snoozy", "--probe-daemon"],
+        allowsDesignPreview: false,
+        runsFromApplications: false,
+        requiresApplications: true
+    )
+
+    #expect(mode == .probeDaemon)
 }

@@ -1,0 +1,104 @@
+import LetItBrewAppCore
+import LetItBrewCore
+import SwiftUI
+
+struct AgentsSettingsPane: View {
+    @EnvironmentObject private var model: LetItBrewAppModel
+    @State private var settledHookMessage: String?
+    @State private var connectionCheckIsSlow = false
+
+    private var shelf: [AgentShelfItem] {
+        model.agentHooks.compactMap { health in
+            guard let agent = AgentID(rawValue: health.id) else { return nil }
+            return .watching(
+                agent,
+                isWatched: model.isAgentWatched(health.id),
+                state: health.state,
+                disposition: health.disposition,
+                details: health.details
+            )
+        }
+    }
+
+    var body: some View {
+        SettingsPaneScroll {
+            AgentShelf(items: shelf, variant: .settings) {
+                model.setAgent($0.id.rawValue, watched: !model.isAgentWatched($0.id.rawValue))
+            }
+            .disabled(model.uninstallInProgress || model.updateBlocksOtherActions)
+
+            footer
+        }
+        .onAppear {
+            settledHookMessage = displayedHookMessage
+            model.refreshCodexTrustIfNeeded()
+        }
+        .onChange(of: displayedHookMessage) { _, message in
+            if !model.hookActionInProgress { settledHookMessage = message }
+        }
+        .onChange(of: model.hookActionInProgress) { _, inProgress in
+            if !inProgress { settledHookMessage = displayedHookMessage }
+        }
+        .task(id: model.hookActionInProgress) {
+            connectionCheckIsSlow = false
+            guard model.hookActionInProgress else { return }
+            try? await Task.sleep(for: AgentShelf.slowCheckDelay)
+            if !Task.isCancelled { connectionCheckIsSlow = true }
+        }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(shelf.filter(\.needsAttention)) { item in
+                if let detail = item.recoveryDetail {
+                    SettingsWarning(text: "\(item.agent.displayName): \(detail)")
+                }
+            }
+
+            if let message = settledHookMessage {
+                Text(message)
+                    .settingsType(12)
+                    .foregroundStyle(SnoozyColors.ink)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+            }
+
+            HStack(alignment: .top, spacing: 16) {
+                SettingsNote(text: "Click an agent to connect or disconnect. Disconnected agents stay hidden and cannot keep your Mac awake. Snoozy changes only its own hooks and never reads prompts.")
+                Button {
+                    model.refreshAgentConnections()
+                } label: {
+                    Label("Refresh Connections", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.bordered)
+                .fixedSize()
+                .disabled(
+                    connectionCheckIsSlow
+                        || model.uninstallInProgress
+                        || model.updateBlocksOtherActions
+                        || !model.agentHooks.contains {
+                            model.isAgentWatched($0.id) || $0.disposition == .disconnectFailed
+                        }
+                )
+                .help("Check watched agent connections again")
+                .accessibilityHint("Retry failed cleanup and check watched agent connections again")
+            }
+        }
+        .padding(.horizontal, 2)
+        .animation(.easeInOut(duration: 0.15), value: settledHookMessage)
+    }
+
+    private var displayedHookMessage: String? {
+        AgentConnectionMessagePolicy.displayedMessage(
+            operationMessage: model.hookMessage,
+            connections: model.agentHooks.map {
+                AgentConnectionMessageInput(
+                    name: $0.name,
+                    state: $0.state,
+                    disposition: $0.disposition
+                )
+            }
+        )
+    }
+}

@@ -56,13 +56,23 @@ final class PhoneAlerts: ObservableObject {
     }
 
     func setUp() {
-        if topic == nil {
-            let topic = NtfyTopic.generate()
-            self.topic = topic
-            defaults.set(topic, forKey: Keys.topic)
+        var generator = SystemRandomNumberGenerator()
+        let resolved = NtfyTopic.resolve(existing: topic, using: &generator)
+        if resolved != topic {
+            topic = resolved
+            defaults.set(resolved, forKey: Keys.topic)
             setTestSent(nil)
         }
         setOn(true)
+    }
+
+    func replaceTopic() {
+        guard let topic else { return }
+        var generator = SystemRandomNumberGenerator()
+        let replaced = NtfyTopic.replacement(for: topic, using: &generator)
+        self.topic = replaced
+        defaults.set(replaced, forKey: Keys.topic)
+        setTestSent(nil)
     }
 
     func turnOff() {
@@ -84,26 +94,34 @@ final class PhoneAlerts: ObservableObject {
 
     @discardableResult
     func setServer(_ text: String) -> Bool {
-        var access = NtfyServerAccess(server: server, token: token)
-        guard access.setServer(text) else { return false }
-        guard access.server != server else { return true }
-        server = access.server
-        defaults.set(access.server.absoluteString, forKey: Keys.server)
-        if access.token != token {
-            token = access.token
-            keychain.delete()
-        }
-        setTestSent(nil)
-        return true
+        changeAccess { $0.setServer(text) }
     }
 
     func setToken(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let newToken = trimmed.isEmpty ? nil : trimmed
-        guard newToken != token else { return }
-        token = newToken
-        if let newToken { keychain.save(newToken) } else { keychain.delete() }
+        changeAccess { $0.setToken(text); return true }
+    }
+
+    @discardableResult
+    func setFields(server serverText: String, token tokenText: String) -> Bool {
+        changeAccess { $0.setFields(server: serverText, token: tokenText) }
+    }
+
+    @discardableResult
+    private func changeAccess(_ change: (inout NtfyServerAccess) -> Bool) -> Bool {
+        let current = NtfyServerAccess(server: server, token: token)
+        var access = current
+        let accepted = change(&access)
+        guard access != current else { return accepted }
+        if access.server != server {
+            server = access.server
+            defaults.set(access.server.absoluteString, forKey: Keys.server)
+        }
+        if access.token != token {
+            token = access.token
+            if let token = access.token { keychain.save(token) } else { keychain.delete() }
+        }
         setTestSent(nil)
+        return accepted
     }
 
     func sendTest() {
@@ -172,7 +190,7 @@ final class PhoneAlerts: ObservableObject {
 }
 
 struct NtfyTokenKeychain {
-    private let service = (Bundle.main.bundleIdentifier ?? "com.ruban24.letitbrew") + ".ntfy"
+    private let service = (Bundle.main.bundleIdentifier ?? "com.ruban24.snoozy") + ".ntfy"
     private let account = "access-token"
 
     private var query: [String: Any] {
@@ -198,7 +216,7 @@ struct NtfyTokenKeychain {
         delete()
         var item = query
         item[kSecValueData as String] = Data(token.utf8)
-        item[kSecAttrLabel as String] = "Let It Brew ntfy access token"
+        item[kSecAttrLabel as String] = "Snoozy ntfy access token"
         SecItemAdd(item as CFDictionary, nil)
     }
 

@@ -1,6 +1,14 @@
 import Foundation
 
 public enum HookSessionUpdater {
+    public static func lockWaitBudget(agent: AgentID, event: String) -> Duration {
+        switch agent {
+        case .opencode, .pi: .milliseconds(500)
+        case .codex where event == "Interrupt": .milliseconds(1_500)
+        default: .milliseconds(2_500)
+        }
+    }
+
     public static func apply(
         event: String,
         payload: HookPayload,
@@ -136,6 +144,11 @@ public enum HookSessionUpdater {
                 }
             }
         } else {
+            if agent == .cursor,
+               !["SessionStart", "UserPromptSubmit", "SessionEnd"].contains(event),
+               try storage.terminalObservation(id: sessionID) != nil {
+                return
+            }
             try applyRecord(
                 id: sessionID, effect: effect, event: event, payload: payload,
                 agent: agent, agentPID: agentPID, observedAt: observedAt, storage: storage
@@ -214,7 +227,7 @@ public enum HookSessionUpdater {
                 return .keep
             }
 
-            if [.copilot, .gemini, .qwen, .kimi].contains(agent),
+            if [.copilot, .cursor, .antigravity, .qwen, .kimi].contains(agent),
                event == "SessionStart",
                previous?.state.isInTurn == true {
                 return .keep
@@ -222,7 +235,8 @@ public enum HookSessionUpdater {
 
             if previous?.state == .idle,
                (agent == .kimi && event == "UserInputResolved")
-                || (agent == .cursor && event == "PostToolUse") {
+                || (agent == .cursor && ["PostToolUse", "PostToolUseFailure"].contains(event))
+                || (agent == .antigravity && ["PostToolUse", "PostInvocation"].contains(event)) {
                 return .keep
             }
 

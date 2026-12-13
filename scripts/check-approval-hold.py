@@ -2,12 +2,12 @@
 """Checks with a real agent that an approved command holds and nothing else does.
 
 usage: scripts/check-approval-hold.py AGENT [LETITBREW_CLI]
-AGENT is claude, copilot, gemini, or qwen. LETITBREW_CLI defaults to
-.build/debug/letitbrew, so run `swift build` first.
+AGENT is claude, copilot, or qwen. LETITBREW_CLI defaults to
+.build/debug/snoozy, so run `swift build` first.
 
 The agent must be installed, signed in, and connected in Settings → Agents. The
 script runs it in a hidden tmux window in a new temporary folder, asks it to run
-`ping`, and reads `letitbrew status --json` for that session:
+`ping`, and reads `snoozy status --json` for that session:
 
 1. While the approval prompt waits, no approved command is running.
 2. After approving, the approved command is running.
@@ -30,8 +30,6 @@ AGENTS = {
                r"manual mode|for shortcuts", r"Do you want to proceed", ["1"]),
     "copilot": ("copilot", r"Do you trust the files", ["1"],
                 r"Manual Approval", r"Do you want to run", ["1"]),
-    "gemini": ("gemini --approval-mode default", r"Do you trust the files", ["Enter"],
-               r"Type your message", r"Allow execution", ["Enter"]),
     "qwen": ("qwen --approval-mode default", r"Do you trust the files", ["Enter"],
              r"Type your message", r"Allow execution", ["Enter"]),
 }
@@ -42,7 +40,7 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1] not in AGENTS:
         sys.exit(__doc__)
     agent = sys.argv[1]
-    cli = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else ".build/debug/letitbrew")
+    cli = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else ".build/debug/snoozy")
     launch, trust, trust_keys, ready, approval, approve_keys = AGENTS[agent]
     for tool in ("tmux", launch.split()[0], cli):
         if not shutil.which(tool):

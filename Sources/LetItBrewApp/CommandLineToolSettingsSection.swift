@@ -9,32 +9,42 @@ struct CommandLineToolSettingsSection: View {
     @State private var failureMessage: String?
 
     private static let locations = CommandLineToolLocations(
-        bundledCLI: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/letitbrew").path
+        bundledCLI: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/snoozy").path
     )
 
     var body: some View {
         let presentation = CommandLineToolPresentation(state: state)
-        Section {
-            LabeledContent {
-                if isWorking {
-                    ProgressView()
-                        .controlSize(.small)
-                } else if let action = presentation.action {
-                    Button(action.title) { perform(action) }
-                        .disabled(actionsBlocked)
+        VStack(alignment: .leading, spacing: 6) {
+            SettingsGroup(title: "Command-line tool") {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(Text("snoozy").font(.system(size: 12, design: .monospaced))) command")
+                            .settingsType(13)
+                            .foregroundStyle(SnoozyColors.ink)
+                        detail(presentation)
+                            .settingsType(11.5)
+                            .foregroundStyle(SnoozyColors.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if isWorking {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else if let action = presentation.action {
+                        Button(action.title) { perform(action) }
+                            .buttonStyle(.bordered)
+                            .disabled(actionsBlocked)
+                    }
                 }
-            } label: {
-                Text("\(Text("letitbrew").monospaced()) command")
-                detail(presentation)
+                .settingsRowPadding()
+                .onAppear(perform: refresh)
             }
-            .onAppear(perform: refresh)
-        } header: {
-            Text("Command-line tool")
-        } footer: {
             if let footer = presentation.footer {
-                Text(LocalizedStringKey(footer))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                note(footer)
+                    .settingsType(11.5)
+                    .foregroundStyle(SnoozyColors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 2)
             }
         }
         .alert(
@@ -52,8 +62,16 @@ struct CommandLineToolSettingsSection: View {
 
     private func detail(_ presentation: CommandLineToolPresentation) -> Text {
         guard presentation.showsInstalledDot else { return Text(presentation.detail) }
-        return Text("\(Text("●").foregroundStyle(.green)) \(presentation.detail)")
+        return Text("\(Text("●").foregroundStyle(SnoozyColors.connected)) \(presentation.detail)")
             .accessibilityLabel(presentation.detail)
+    }
+
+    private func note(_ markdown: String) -> Text {
+        var note = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+        for run in note.runs where run.inlinePresentationIntent == .code {
+            note[run.range].font = .system(size: 11.5, design: .monospaced)
+        }
+        return Text(note)
     }
 
     private func refresh() {

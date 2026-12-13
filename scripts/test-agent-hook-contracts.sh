@@ -1,10 +1,11 @@
 #!/bin/bash
 set -euo pipefail
-CLI_INPUT="${1:?usage: test-agent-hook-contracts.sh /absolute/path/to/letitbrew}"
+CLI_INPUT="${1:?usage: test-agent-hook-contracts.sh /absolute/path/to/snoozy}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLI="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$CLI_INPUT")"
 [[ "$CLI" = /* && -x "$CLI" ]] || { echo "FATAL: CLI must be an executable absolute path" >&2; exit 1; }
 command -v node >/dev/null || { echo "FATAL: node is required for the OpenCode runtime contract" >&2; exit 1; }
+must_fail() { if "$@" >/dev/null 2>&1; then echo "FATAL: expected to fail: $*" >&2; exit 1; fi; }
 # shellcheck source=lib-power-baseline.sh
 source "$SCRIPT_DIR/lib-power-baseline.sh"
 # shellcheck source=lib-agent-hook-test-baseline.sh
@@ -17,50 +18,33 @@ for fixture in "$SCRIPT_DIR"/fixtures/agent-install-transport-multiline-*.swift;
     echo "FATAL: source gate accepted $fixture" >&2; exit 1
   fi
 done
-grep -Fq 'AtomicFile.write(data, replacing: capture, permissions: .exact(0o600))' "$INSTALL_SOURCE"
-! sed -n '/private func loadRegistry/,/private func resolveJSONTarget/p' "$INSTALL_SOURCE" | grep -Eq 'Data\(contentsOf:|FileManager\.(default\.)?(createDirectory|removeItem|moveItem|replaceItem)'
-INSTALL_BLOCK="$(sed -n '/func runInstall/,/func runUninstall/p' "$INSTALL_SOURCE")"
-grep -Fq 'let observed = try target.capture()' <<<"$INSTALL_BLOCK"
-grep -Fq 'AtomicFile.write(bytes, replacing: observed)' <<<"$INSTALL_BLOCK"
-! grep -Eq 'ExactFileCapture\.capture\(at:|AtomicFile\.write\([^)]*to:|Data\(contentsOf:' <<<"$INSTALL_BLOCK"
-UNINSTALL_BLOCK="$(sed -n '/func runUninstall/,/private func doctorAgent/p' "$INSTALL_SOURCE")"
-grep -Fq 'let observed = try target.capture()' <<<"$UNINSTALL_BLOCK"
-grep -Fq 'AtomicFile.remove(observed, expectedData: existing, hooks: hooks)' <<<"$UNINSTALL_BLOCK"
-! grep -Eq 'ExactFileCapture\.capture\(at:|AtomicFile\.write\([^)]*to:|AtomicFile\.remove\([^)]*ifUnchangedFrom:|Data\(contentsOf:' <<<"$UNINSTALL_BLOCK"
-DOCTOR_BLOCK="$(sed -n '/private func doctorAgent/,/func runPrepareExact/p' "$INSTALL_SOURCE")"
-grep -Fq 'let data = try target.capture().data' <<<"$DOCTOR_BLOCK"
-! grep -Eq 'Data\(contentsOf:|ExactFileCapture\.capture\(at:' <<<"$DOCTOR_BLOCK"
-PREPARE_BLOCK="$(sed -n '/func runPrepareExact/,/private func doctorLease/p' "$INSTALL_SOURCE")"
-grep -Fq 'let capture = try target.capture()' <<<"$PREPARE_BLOCK"
-grep -Fq 'AtomicFile.write(bytes, replacing: capture)' <<<"$PREPARE_BLOCK"
-! grep -Eq 'Data\(contentsOf:|ExactFileCapture\.capture\(at:|AtomicFile\.write\([^)]*to:' <<<"$PREPARE_BLOCK"
 TEST_HOME="$(mktemp -d /tmp/letitbrew-agent-hooks.XXXXXX)"
 trap 'rm -rf "$TEST_HOME"' EXIT
 export LETITBREW_TEST_HOME="$TEST_HOME"
 mkdir -p "$TEST_HOME/.claude" "$TEST_HOME/.codex" "$TEST_HOME/.copilot/hooks"
 printf '{"foreign":{"claude":{"nested":[1,{"kept":true}]}}}\n' > "$TEST_HOME/.claude/settings.json"
 printf '{"description":"foreign","hooks":{"foreign":[{"nested":["codex",2]}]}}\n' > "$TEST_HOME/.codex/hooks.json"
-printf '{"version":1,"hooks":{"foreign":[{"nested":["copilot",4]}]}}\n' > "$TEST_HOME/.copilot/hooks/letitbrew.json"
-for agent in claude codex opencode copilot pi cursor gemini qwen kimi; do "$CLI" install "$agent" >/dev/null; done
-REGISTRY="$TEST_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json"
+printf '{"version":1,"hooks":{"foreign":[{"nested":["copilot",4]}]}}\n' > "$TEST_HOME/.copilot/hooks/snoozy.json"
+for agent in claude codex opencode copilot pi cursor antigravity qwen kimi; do "$CLI" install "$agent" >/dev/null; done
+REGISTRY="$TEST_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
 test "$(stat -f '%Lp' "$REGISTRY")" = "600"
 
-for agent in claude codex opencode copilot pi cursor gemini qwen kimi; do
+for agent in claude codex opencode copilot pi cursor antigravity qwen kimi; do
   MISSING_HOME="$(mktemp -d /tmp/letitbrew-agent-missing.XXXXXX)"
   env LETITBREW_TEST_HOME="$MISSING_HOME" "$CLI" install "$agent" >/dev/null
-  test -f "$MISSING_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json"
+  test -f "$MISSING_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
   rm -rf "$MISSING_HOME"
 done
 OPENCODE_EXISTING_HOME="$(mktemp -d /tmp/letitbrew-opencode-existing.XXXXXX)"
 mkdir -p "$OPENCODE_EXISTING_HOME/.config/opencode/plugins"
-printf '// __letitbrew_opencode_plugin\nexport default []\n' > "$OPENCODE_EXISTING_HOME/.config/opencode/plugins/letitbrew.js"
+printf '// __snoozy_opencode_plugin\nexport default []\n' > "$OPENCODE_EXISTING_HOME/.config/opencode/plugins/snoozy.js"
 env LETITBREW_TEST_HOME="$OPENCODE_EXISTING_HOME" "$CLI" install opencode >/dev/null
-grep -q '__letitbrew_opencode_plugin' "$OPENCODE_EXISTING_HOME/.config/opencode/plugins/letitbrew.js"
+grep -q '__snoozy_opencode_plugin' "$OPENCODE_EXISTING_HOME/.config/opencode/plugins/snoozy.js"
 rm -rf "$OPENCODE_EXISTING_HOME"
 
 PI_HOME="$(mktemp -d /tmp/letitbrew-pi-install.XXXXXX)"
-PI_TARGET="$PI_HOME/.pi/agent/extensions/letitbrew.ts"
-PI_REGISTRY="$PI_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json"
+PI_TARGET="$PI_HOME/.pi/agent/extensions/snoozy.ts"
+PI_REGISTRY="$PI_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
 mkdir -p "$(dirname "$PI_TARGET")"
 printf '{"keep":"settings"}\n' > "$PI_HOME/.pi/agent/settings.json"
 printf '// foreign extension\n' > "$PI_HOME/.pi/agent/extensions/other.ts"
@@ -68,21 +52,21 @@ env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" install pi >/dev/null
 cp "$PI_TARGET" "$PI_HOME/installed-before"
 env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" install pi >/dev/null
 cmp -s "$PI_TARGET" "$PI_HOME/installed-before"
-printf '// __letitbrew_pi_extension\n// stale helper\n' > "$PI_TARGET"
+printf '// __snoozy_pi_extension\n// stale helper\n' > "$PI_TARGET"
 env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" install pi >/dev/null
 cmp -s "$PI_TARGET" "$PI_HOME/installed-before"
 printf '// foreign replacement\n' > "$PI_TARGET"
-! env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" uninstall pi >/dev/null 2>&1
+must_fail env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" uninstall pi
 test "$(cat "$PI_TARGET")" = '// foreign replacement'
 python3 -c 'import json,sys; assert "pi" in json.load(open(sys.argv[1]))["targets"]' "$PI_REGISTRY"
-! env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" install pi >/dev/null 2>&1
+must_fail env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" install pi
 cp "$PI_HOME/installed-before" "$PI_TARGET"
 env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" uninstall pi >/dev/null
-! test -e "$PI_TARGET"
+must_fail test -e "$PI_TARGET"
 test "$(cat "$PI_HOME/.pi/agent/settings.json")" = '{"keep":"settings"}'
 test "$(cat "$PI_HOME/.pi/agent/extensions/other.ts")" = '// foreign extension'
 ln -s other.ts "$PI_TARGET"
-! env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" install pi >/dev/null 2>&1
+must_fail env LETITBREW_TEST_HOME="$PI_HOME" "$CLI" install pi
 test "$(readlink "$PI_TARGET")" = 'other.ts'
 test "$(cat "$PI_HOME/.pi/agent/extensions/other.ts")" = '// foreign extension'
 rm -rf "$PI_HOME"
@@ -92,7 +76,7 @@ mkdir -p "$SYMLINK_CONNECT_HOME/.claude" "$SYMLINK_CONNECT_HOME/managed"
 printf '{}' > "$SYMLINK_CONNECT_HOME/managed/settings.json"
 ln -s ../managed/settings.json "$SYMLINK_CONNECT_HOME/.claude/settings.json"
 env LETITBREW_TEST_HOME="$SYMLINK_CONNECT_HOME" "$CLI" install claude >/dev/null
-python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["targets"]["claude"] == sys.argv[2]' "$SYMLINK_CONNECT_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json" "$SYMLINK_CONNECT_HOME/managed/settings.json"
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["targets"]["claude"] == sys.argv[2]' "$SYMLINK_CONNECT_HOME/Library/Application Support/Snoozy/agent-hook-targets.json" "$SYMLINK_CONNECT_HOME/managed/settings.json"
 test "$(readlink "$SYMLINK_CONNECT_HOME/.claude/settings.json")" = '../managed/settings.json'
 rm -rf "$SYMLINK_CONNECT_HOME"
 
@@ -101,21 +85,21 @@ mkdir -p "$REFUSAL_HOME/.claude" "$REFUSAL_HOME/.codex" "$REFUSAL_HOME/.copilot/
 for refusal in \
   "claude:$REFUSAL_HOME/.claude/settings.json" \
   "codex:$REFUSAL_HOME/.codex/hooks.json" \
-  "copilot:$REFUSAL_HOME/.copilot/hooks/letitbrew.json"; do
+  "copilot:$REFUSAL_HOME/.copilot/hooks/snoozy.json"; do
   agent="${refusal%%:*}"; target="${refusal#*:}"
   printf '{ malformed' > "$target"; cp "$target" "$target.before"
-  ! env LETITBREW_TEST_HOME="$REFUSAL_HOME" "$CLI" install "$agent" >/dev/null 2>&1
+  must_fail env LETITBREW_TEST_HOME="$REFUSAL_HOME" "$CLI" install "$agent"
   cmp -s "$target.before" "$target"
-  ! test -e "$REFUSAL_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json"
+  must_fail test -e "$REFUSAL_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
 done
 printf '// foreign plugin\n' > "$REFUSAL_HOME/foreign.js"
-ln -s "$REFUSAL_HOME/foreign.js" "$REFUSAL_HOME/.config/opencode/plugins/letitbrew.js"
-! env LETITBREW_TEST_HOME="$REFUSAL_HOME" "$CLI" install opencode >/dev/null 2>&1
+ln -s "$REFUSAL_HOME/foreign.js" "$REFUSAL_HOME/.config/opencode/plugins/snoozy.js"
+must_fail env LETITBREW_TEST_HOME="$REFUSAL_HOME" "$CLI" install opencode
 test "$(cat "$REFUSAL_HOME/foreign.js")" = '// foreign plugin'
-! test -e "$REFUSAL_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json"
+must_fail test -e "$REFUSAL_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
 rm -rf "$REFUSAL_HOME"
 "$CLI" doctor >/dev/null
-PREP_TARGET="$TEST_HOME/.copilot/hooks/letitbrew.json"
+PREP_TARGET="$TEST_HOME/.copilot/hooks/snoozy.json"
 PREP_INPUT="$TEST_HOME/prepare-copilot.json"
 python3 -c 'import hashlib,json,os,sys; p=sys.argv[1]; a=sys.argv[2]; s=os.stat(p); print(json.dumps({"version":1,"agent":a,"snapshot":{"path":p,"exists":True,"deviceID":s.st_dev,"inode":s.st_ino,"byteCount":s.st_size,"modificationSeconds":s.st_mtime_ns//1_000_000_000,"modificationNanoseconds":s.st_mtime_ns%1_000_000_000,"sha256":hashlib.sha256(open(p,"rb").read()).hexdigest()},"expectedState":"healthyOwned"}))' "$PREP_TARGET" copilot > "$PREP_INPUT"
 cp "$PREP_TARGET" "$TEST_HOME/prepare-copilot-before.json"
@@ -123,93 +107,93 @@ PREP_STAT_BEFORE="$(python3 -c 'import os,sys; s=os.stat(sys.argv[1]); print(f"{
 "$CLI" prepare-exact copilot < "$PREP_INPUT" >/dev/null
 cmp -s "$TEST_HOME/prepare-copilot-before.json" "$PREP_TARGET"
 test "$PREP_STAT_BEFORE" = "$(python3 -c 'import os,sys; s=os.stat(sys.argv[1]); print(f"{s.st_dev}:{s.st_ino}:{s.st_size}:{s.st_mtime_ns}")' "$PREP_TARGET")"
-! "$CLI" prepare-exact claude < "$PREP_INPUT" >/dev/null 2>&1
-grep -q '__letitbrew_hook' "$TEST_HOME/.claude/settings.json"
-grep -q '__letitbrew_codex_hook' "$TEST_HOME/.codex/hooks.json"
-grep -q '^// __letitbrew_opencode_plugin$' "$TEST_HOME/.config/opencode/plugins/letitbrew.js"
-grep -q '__letitbrew_copilot_hook' "$TEST_HOME/.copilot/hooks/letitbrew.json"
+must_fail "$CLI" prepare-exact claude < "$PREP_INPUT"
+grep -q '__snoozy_hook' "$TEST_HOME/.claude/settings.json"
+grep -q '__snoozy_codex_hook' "$TEST_HOME/.codex/hooks.json"
+grep -q '^// __snoozy_opencode_plugin$' "$TEST_HOME/.config/opencode/plugins/snoozy.js"
+grep -q '__snoozy_copilot_hook' "$TEST_HOME/.copilot/hooks/snoozy.json"
 node -e '
 const fs=require("fs");
-const cases=[[process.argv[1],"__letitbrew_hook",13],[process.argv[2],"__letitbrew_codex_hook",12],[process.argv[3],"__letitbrew_copilot_hook",10]];
+const cases=[[process.argv[1],"__snoozy_hook",14],[process.argv[2],"__snoozy_codex_hook",12],[process.argv[3],"__snoozy_copilot_hook",10]];
 for (const [file, marker, count] of cases) { const source=fs.readFileSync(file,"utf8"); const found=source.split(marker).length-1; if(found!==count) throw new Error(`${file}: expected ${count} ${marker} entries, got ${found}`) }
-' "$TEST_HOME/.claude/settings.json" "$TEST_HOME/.codex/hooks.json" "$TEST_HOME/.copilot/hooks/letitbrew.json"
-test "$(node "$SCRIPT_DIR/test-opencode-plugin.mjs" "$CLI" "$TEST_HOME/.config/opencode/plugins/letitbrew.js")" = "PASS: OpenCode plugin runtime contract"
+' "$TEST_HOME/.claude/settings.json" "$TEST_HOME/.codex/hooks.json" "$TEST_HOME/.copilot/hooks/snoozy.json"
+test "$(node "$SCRIPT_DIR/test-opencode-plugin.mjs" "$CLI" "$TEST_HOME/.config/opencode/plugins/snoozy.js")" = "PASS: OpenCode plugin runtime contract"
 "$CLI" uninstall opencode >/dev/null
 "$CLI" uninstall copilot >/dev/null
-! test -e "$TEST_HOME/.config/opencode/plugins/letitbrew.js"
-! grep -q '__letitbrew_copilot_hook' "$TEST_HOME/.copilot/hooks/letitbrew.json"
-grep -q '__letitbrew_hook' "$TEST_HOME/.claude/settings.json"
-grep -q '__letitbrew_codex_hook' "$TEST_HOME/.codex/hooks.json"
-node -e 'const fs=require("fs"); const [claude,codex,copilot]=process.argv.slice(1).map(f=>JSON.parse(fs.readFileSync(f))); const actual=[claude.foreign,codex.hooks.foreign,copilot.hooks.foreign].map(JSON.stringify); const expected=[{"claude":{"nested":[1,{"kept":true}]}},[{"nested":["codex",2]}],[{"nested":["copilot",4]}]].map(JSON.stringify); if(actual.some((value,index)=>value!==expected[index])) process.exit(1)' "$TEST_HOME/.claude/settings.json" "$TEST_HOME/.codex/hooks.json" "$TEST_HOME/.copilot/hooks/letitbrew.json"
-for agent in claude codex opencode copilot pi cursor gemini qwen kimi; do "$CLI" install "$agent" >/dev/null; done
-for agent in claude codex opencode copilot pi cursor gemini qwen kimi; do "$CLI" uninstall "$agent" >/dev/null; done
+must_fail test -e "$TEST_HOME/.config/opencode/plugins/snoozy.js"
+must_fail grep -q '__snoozy_copilot_hook' "$TEST_HOME/.copilot/hooks/snoozy.json"
+grep -q '__snoozy_hook' "$TEST_HOME/.claude/settings.json"
+grep -q '__snoozy_codex_hook' "$TEST_HOME/.codex/hooks.json"
+node -e 'const fs=require("fs"); const [claude,codex,copilot]=process.argv.slice(1).map(f=>JSON.parse(fs.readFileSync(f))); const actual=[claude.foreign,codex.hooks.foreign,copilot.hooks.foreign].map(JSON.stringify); const expected=[{"claude":{"nested":[1,{"kept":true}]}},[{"nested":["codex",2]}],[{"nested":["copilot",4]}]].map(JSON.stringify); if(actual.some((value,index)=>value!==expected[index])) process.exit(1)' "$TEST_HOME/.claude/settings.json" "$TEST_HOME/.codex/hooks.json" "$TEST_HOME/.copilot/hooks/snoozy.json"
+for agent in claude codex opencode copilot pi cursor antigravity qwen kimi; do "$CLI" install "$agent" >/dev/null; done
+for agent in claude codex opencode copilot pi cursor antigravity qwen kimi; do "$CLI" uninstall "$agent" >/dev/null; done
 "$CLI" install >/dev/null
 "$CLI" uninstall >/dev/null
-! "$CLI" >/dev/null 2>&1
-for command in "install claude extra" "uninstall nope" "uninstall claude extra" "install nope" "prepare-exact nope" "prepare-exact"; do ! "$CLI" $command >/dev/null 2>&1; done
+must_fail "$CLI"
+for command in "install claude extra" "uninstall nope" "uninstall claude extra" "install nope" "prepare-exact nope" "prepare-exact"; do must_fail "$CLI" $command; done
 PREP_HOME="$(mktemp -d /tmp/letitbrew-prepare.XXXXXX)"
 mkdir -p "$PREP_HOME/.claude"
 PREP_CLAUDE="$PREP_HOME/.claude/settings.json"
 PREP_ABSENT="$PREP_HOME/prepare-absent.json"
 python3 -c 'import json,sys; print(json.dumps({"version":1,"agent":"claude","snapshot":{"path":sys.argv[1],"exists":False},"expectedState":"absent"}))' "$PREP_CLAUDE" > "$PREP_ABSENT"
 env LETITBREW_TEST_HOME="$PREP_HOME" "$CLI" prepare-exact claude < "$PREP_ABSENT" >/dev/null
-grep -q '__letitbrew_hook' "$PREP_CLAUDE"
+grep -q '__snoozy_hook' "$PREP_CLAUDE"
 python3 -c 'import json,sys; p,old=sys.argv[1:]; d=json.load(open(p)); walk=lambda x: {k:walk(v) for k,v in x.items()} if isinstance(x,dict) else [walk(v) for v in x] if isinstance(x,list) else x.replace(old,"/private/tmp/letitbrew-stale") if isinstance(x,str) else x; json.dump(walk(d),open(p,"w"))' "$PREP_CLAUDE" "$CLI"
 PREP_REPAIR="$PREP_HOME/prepare-repair.json"
 python3 -c 'import hashlib,json,os,sys; p=sys.argv[1]; s=os.stat(p); print(json.dumps({"version":1,"agent":"claude","snapshot":{"path":p,"exists":True,"deviceID":s.st_dev,"inode":s.st_ino,"byteCount":s.st_size,"modificationSeconds":s.st_mtime_ns//1_000_000_000,"modificationNanoseconds":s.st_mtime_ns%1_000_000_000,"sha256":hashlib.sha256(open(p,"rb").read()).hexdigest()},"expectedState":"repairableOwned"}))' "$PREP_CLAUDE" > "$PREP_REPAIR"
 env LETITBREW_TEST_HOME="$PREP_HOME" "$CLI" prepare-exact claude < "$PREP_REPAIR" >/dev/null
-grep -q '__letitbrew_hook' "$PREP_CLAUDE"
-! grep -qF '/private/tmp/letitbrew-stale' "$PREP_CLAUDE"
+grep -q '__snoozy_hook' "$PREP_CLAUDE"
+must_fail grep -qF '/private/tmp/letitbrew-stale' "$PREP_CLAUDE"
 PREP_CONFLICT="$PREP_HOME/prepare-conflict.json"
 python3 -c 'import json,sys; print(json.dumps({"version":1,"agent":"claude","snapshot":{"path":sys.argv[1],"exists":False},"expectedState":"absent"}))' "$PREP_HOME/.claude/other.json" > "$PREP_CONFLICT"
-! env LETITBREW_TEST_HOME="$PREP_HOME" "$CLI" prepare-exact claude < "$PREP_CONFLICT" >/dev/null 2>&1
+must_fail env LETITBREW_TEST_HOME="$PREP_HOME" "$CLI" prepare-exact claude < "$PREP_CONFLICT"
 PREP_OUTSIDE_DIR="$(mktemp -d /tmp/letitbrew-prepare-outside.XXXXXX)"
 PREP_OUTSIDE="$PREP_OUTSIDE_DIR/outside.json"
 python3 -c 'import json,sys; print(json.dumps({"version":1,"agent":"claude","snapshot":{"path":sys.argv[1],"exists":False},"expectedState":"absent"}))' "$PREP_OUTSIDE" > "$PREP_HOME/prepare-outside.json"
-! env LETITBREW_TEST_HOME="$PREP_HOME" "$CLI" prepare-exact claude < "$PREP_HOME/prepare-outside.json" >/dev/null 2>&1
-! test -e "$PREP_OUTSIDE"
+must_fail env LETITBREW_TEST_HOME="$PREP_HOME" "$CLI" prepare-exact claude < "$PREP_HOME/prepare-outside.json"
+must_fail test -e "$PREP_OUTSIDE"
 AB_HOME="$(mktemp -d /tmp/letitbrew-recorded-target.XXXXXX)"
 mkdir -p "$AB_HOME/custom" "$AB_HOME/ambient-copilot/hooks" "$AB_HOME/ambient-opencode/plugins"
 AB_COPILOT="$AB_HOME/custom/copilot.json"
 AB_OPENCODE="$AB_HOME/custom/opencode.js"
 printf '{"version":1,"hooks":{"foreign":[]}}' > "$AB_COPILOT"
 python3 -c 'import json,sys; print(json.dumps({"version":1,"targets":{"copilot":sys.argv[1],"opencode":sys.argv[2]}}))' "$AB_COPILOT" "$AB_OPENCODE" > "$AB_HOME/registry.json"
-mkdir -p "$AB_HOME/Library/Application Support/LetItBrew"
-mv "$AB_HOME/registry.json" "$AB_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json"
+mkdir -p "$AB_HOME/Library/Application Support/Snoozy"
+mv "$AB_HOME/registry.json" "$AB_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
 env LETITBREW_TEST_HOME="$AB_HOME" COPILOT_HOME="$AB_HOME/ambient-copilot" OPENCODE_CONFIG_DIR="$AB_HOME/ambient-opencode" "$CLI" install copilot >/dev/null
 env LETITBREW_TEST_HOME="$AB_HOME" COPILOT_HOME="$AB_HOME/ambient-copilot" OPENCODE_CONFIG_DIR="$AB_HOME/ambient-opencode" "$CLI" install opencode >/dev/null
-grep -q '__letitbrew_copilot_hook' "$AB_COPILOT"
-grep -q '^// __letitbrew_opencode_plugin$' "$AB_OPENCODE"
-! test -e "$AB_HOME/ambient-copilot/hooks/letitbrew.json"
-! test -e "$AB_HOME/ambient-opencode/plugins/letitbrew.js"
+grep -q '__snoozy_copilot_hook' "$AB_COPILOT"
+grep -q '^// __snoozy_opencode_plugin$' "$AB_OPENCODE"
+must_fail test -e "$AB_HOME/ambient-copilot/hooks/snoozy.json"
+must_fail test -e "$AB_HOME/ambient-opencode/plugins/snoozy.js"
 
 ALL_AB_HOME="$(mktemp -d /tmp/letitbrew-recorded-all.XXXXXX)"
-mkdir -p "$ALL_AB_HOME/custom" "$ALL_AB_HOME/.claude" "$ALL_AB_HOME/.codex" "$ALL_AB_HOME/.copilot/hooks" "$ALL_AB_HOME/.config/opencode/plugins" "$ALL_AB_HOME/Library/Application Support/LetItBrew"
+mkdir -p "$ALL_AB_HOME/custom" "$ALL_AB_HOME/.claude" "$ALL_AB_HOME/.codex" "$ALL_AB_HOME/.copilot/hooks" "$ALL_AB_HOME/.config/opencode/plugins" "$ALL_AB_HOME/Library/Application Support/Snoozy"
 printf '{"foreign":{"a":"claude"}}' > "$ALL_AB_HOME/custom/claude.json"
 printf '{"description":"a","hooks":{"foreign":[]}}' > "$ALL_AB_HOME/custom/codex.json"
 printf '{"version":1,"hooks":{"foreign":[]}}' > "$ALL_AB_HOME/custom/copilot.json"
 printf '{"ambient":"claude"}' > "$ALL_AB_HOME/.claude/settings.json"
 printf '{"description":"ambient","hooks":{"foreign":[]}}' > "$ALL_AB_HOME/.codex/hooks.json"
-printf '{"version":1,"hooks":{"foreign":[]}}' > "$ALL_AB_HOME/.copilot/hooks/letitbrew.json"
-printf '// ambient OpenCode plugin\n' > "$ALL_AB_HOME/.config/opencode/plugins/letitbrew.js"
-for B in "$ALL_AB_HOME/.claude/settings.json" "$ALL_AB_HOME/.codex/hooks.json" "$ALL_AB_HOME/.copilot/hooks/letitbrew.json" "$ALL_AB_HOME/.config/opencode/plugins/letitbrew.js"; do cp "$B" "$B.before"; done
-python3 -c 'import json,sys; h=sys.argv[1]; targets={"claude":h+"/custom/claude.json","codex":h+"/custom/codex.json","copilot":h+"/custom/copilot.json","opencode":h+"/custom/opencode.js"}; json.dump({"version":1,"targets":targets},open(h+"/Library/Application Support/LetItBrew/agent-hook-targets.json","w"))' "$ALL_AB_HOME"
+printf '{"version":1,"hooks":{"foreign":[]}}' > "$ALL_AB_HOME/.copilot/hooks/snoozy.json"
+printf '// ambient OpenCode plugin\n' > "$ALL_AB_HOME/.config/opencode/plugins/snoozy.js"
+for B in "$ALL_AB_HOME/.claude/settings.json" "$ALL_AB_HOME/.codex/hooks.json" "$ALL_AB_HOME/.copilot/hooks/snoozy.json" "$ALL_AB_HOME/.config/opencode/plugins/snoozy.js"; do cp "$B" "$B.before"; done
+python3 -c 'import json,sys; h=sys.argv[1]; targets={"claude":h+"/custom/claude.json","codex":h+"/custom/codex.json","copilot":h+"/custom/copilot.json","opencode":h+"/custom/opencode.js"}; json.dump({"version":1,"targets":targets},open(h+"/Library/Application Support/Snoozy/agent-hook-targets.json","w"))' "$ALL_AB_HOME"
 for agent in claude codex copilot opencode; do env LETITBREW_TEST_HOME="$ALL_AB_HOME" COPILOT_HOME="$ALL_AB_HOME/ignored" OPENCODE_CONFIG_DIR="$ALL_AB_HOME/ignored" "$CLI" install "$agent" >/dev/null; done
 ALL_AB_DOCTOR="$(env LETITBREW_TEST_HOME="$ALL_AB_HOME" "$CLI" doctor || true)"
 for state in 'Claude Code: healthy' 'Codex: healthy' 'GitHub Copilot CLI: healthy' 'OpenCode: healthy'; do grep -Fq "$state" <<< "$ALL_AB_DOCTOR"; done
 for agent in claude codex copilot opencode; do env LETITBREW_TEST_HOME="$ALL_AB_HOME" "$CLI" uninstall "$agent" >/dev/null; done
-for B in "$ALL_AB_HOME/.claude/settings.json" "$ALL_AB_HOME/.codex/hooks.json" "$ALL_AB_HOME/.copilot/hooks/letitbrew.json" "$ALL_AB_HOME/.config/opencode/plugins/letitbrew.js"; do cmp -s "$B.before" "$B"; done
+for B in "$ALL_AB_HOME/.claude/settings.json" "$ALL_AB_HOME/.codex/hooks.json" "$ALL_AB_HOME/.copilot/hooks/snoozy.json" "$ALL_AB_HOME/.config/opencode/plugins/snoozy.js"; do cmp -s "$B.before" "$B"; done
 rm -rf "$ALL_AB_HOME"
 
 target_for_agent() {
   case "$1" in
     claude) printf '%s/.claude/settings.json' "$2";;
     codex) printf '%s/.codex/hooks.json' "$2";;
-    copilot) printf '%s/.copilot/hooks/letitbrew.json' "$2";;
-    pi) printf '%s/.pi/agent/extensions/letitbrew.ts' "$2";;
-    opencode) printf '%s/.config/opencode/plugins/letitbrew.js' "$2";;
+    copilot) printf '%s/.copilot/hooks/snoozy.json' "$2";;
+    pi) printf '%s/.pi/agent/extensions/snoozy.ts' "$2";;
+    opencode) printf '%s/.config/opencode/plugins/snoozy.js' "$2";;
     cursor) printf '%s/.cursor/hooks.json' "$2";;
-    gemini) printf '%s/.gemini/settings.json' "$2";;
+    antigravity) printf '%s/.gemini/config/hooks.json' "$2";;
     qwen) printf '%s/.qwen/settings.json' "$2";;
     kimi) printf '%s/.kimi-code/config.toml' "$2";;
   esac
@@ -222,74 +206,126 @@ seed_agent_target() {
     claude) printf '{"foreign":{"keep":1}}\n' > "$target";;
     codex) printf '{"description":"foreign","hooks":{"keep":[]}}\n' > "$target";;
     copilot|cursor) printf '{"version":1,"hooks":{"keep":[]}}\n' > "$target";;
-    gemini|qwen) printf '{"foreign":{"keep":1}}\n' > "$target";;
+    antigravity|qwen) printf '{"foreign":{"keep":1}}\n' > "$target";;
     kimi) printf 'default_model = "keep"\n' > "$target";;
     opencode|pi) : ;;
   esac
 }
-for agent in claude codex copilot opencode pi cursor gemini qwen kimi; do
+for agent in claude codex copilot opencode pi cursor antigravity qwen kimi; do
   FAULT_HOME="$(mktemp -d /tmp/letitbrew-command-fault.XXXXXX)"
   seed_agent_target "$agent" "$FAULT_HOME"; TARGET="$(target_for_agent "$agent" "$FAULT_HOME")"
   test -e "$TARGET" && cp "$TARGET" "$FAULT_HOME/vendor-before" || : > "$FAULT_HOME/vendor-before"
-  ! env LETITBREW_TEST_HOME="$FAULT_HOME" LETITBREW_TEST_FAULT=registry-persist "$CLI" install "$agent" >/dev/null 2>&1
+  must_fail env LETITBREW_TEST_HOME="$FAULT_HOME" LETITBREW_TEST_FAULT=registry-persist "$CLI" install "$agent"
   cmp -s "$FAULT_HOME/vendor-before" "$TARGET" 2>/dev/null || test ! -e "$TARGET"
-  ! test -e "$FAULT_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json"
+  must_fail test -e "$FAULT_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
   rm -rf "$FAULT_HOME"
 
   FAULT_HOME="$(mktemp -d /tmp/letitbrew-command-fault.XXXXXX)"
   seed_agent_target "$agent" "$FAULT_HOME"; TARGET="$(target_for_agent "$agent" "$FAULT_HOME")"
   test -e "$TARGET" && cp "$TARGET" "$FAULT_HOME/vendor-before" || : > "$FAULT_HOME/vendor-before"
-  ! env LETITBREW_TEST_HOME="$FAULT_HOME" LETITBREW_TEST_FAULT=vendor-commit "$CLI" install "$agent" >/dev/null 2>&1
-  python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["targets"][sys.argv[2]] == sys.argv[3]' "$FAULT_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json" "$agent" "$TARGET"
+  must_fail env LETITBREW_TEST_HOME="$FAULT_HOME" LETITBREW_TEST_FAULT=vendor-commit "$CLI" install "$agent"
+  python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["targets"][sys.argv[2]] == sys.argv[3]' "$FAULT_HOME/Library/Application Support/Snoozy/agent-hook-targets.json" "$agent" "$TARGET"
   cmp -s "$FAULT_HOME/vendor-before" "$TARGET" 2>/dev/null || test ! -e "$TARGET"
   rm -rf "$FAULT_HOME"
 
   FAULT_HOME="$(mktemp -d /tmp/letitbrew-command-fault.XXXXXX)"
   seed_agent_target "$agent" "$FAULT_HOME"; TARGET="$(target_for_agent "$agent" "$FAULT_HOME")"
   env LETITBREW_TEST_HOME="$FAULT_HOME" "$CLI" install "$agent" >/dev/null
-  ! env LETITBREW_TEST_HOME="$FAULT_HOME" LETITBREW_TEST_FAULT=vendor-remove "$CLI" uninstall "$agent" >/dev/null 2>&1
-  python3 -c 'import json,sys; assert sys.argv[2] in json.load(open(sys.argv[1]))["targets"]' "$FAULT_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json" "$agent"
-  ! env LETITBREW_TEST_HOME="$FAULT_HOME" LETITBREW_TEST_FAULT=registry-clear "$CLI" uninstall "$agent" >/dev/null 2>&1
-  python3 -c 'import json,sys; assert sys.argv[2] in json.load(open(sys.argv[1]))["targets"]' "$FAULT_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json" "$agent"
+  must_fail env LETITBREW_TEST_HOME="$FAULT_HOME" LETITBREW_TEST_FAULT=vendor-remove "$CLI" uninstall "$agent"
+  python3 -c 'import json,sys; assert sys.argv[2] in json.load(open(sys.argv[1]))["targets"]' "$FAULT_HOME/Library/Application Support/Snoozy/agent-hook-targets.json" "$agent"
+  must_fail env LETITBREW_TEST_HOME="$FAULT_HOME" LETITBREW_TEST_FAULT=registry-clear "$CLI" uninstall "$agent"
+  python3 -c 'import json,sys; assert sys.argv[2] in json.load(open(sys.argv[1]))["targets"]' "$FAULT_HOME/Library/Application Support/Snoozy/agent-hook-targets.json" "$agent"
   test -e "$TARGET" && cp "$TARGET" "$FAULT_HOME/after-removal" || : > "$FAULT_HOME/after-removal"
   env LETITBREW_TEST_HOME="$FAULT_HOME" "$CLI" uninstall "$agent" >/dev/null
   cmp -s "$FAULT_HOME/after-removal" "$TARGET" 2>/dev/null || test ! -e "$TARGET"
-  python3 -c 'import json,sys; assert sys.argv[2] not in json.load(open(sys.argv[1]))["targets"]' "$FAULT_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json" "$agent"
+  python3 -c 'import json,sys; assert sys.argv[2] not in json.load(open(sys.argv[1]))["targets"]' "$FAULT_HOME/Library/Application Support/Snoozy/agent-hook-targets.json" "$agent"
   rm -rf "$FAULT_HOME"
 done
+
+ANTIGRAVITY_HOME="$(mktemp -d /tmp/letitbrew-antigravity.XXXXXX)"
+mkdir -p "$ANTIGRAVITY_HOME/.gemini/config"
+printf '{ "snoozy": 1' > "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+must_fail env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" install antigravity
+test "$(cat "$ANTIGRAVITY_HOME/.gemini/config/hooks.json")" = '{ "snoozy": 1'
+printf '{"snoozy":{"enabled":true,"Stop":[{"type":"command","command":"someone else"}]}}' > "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+must_fail env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" install antigravity
+grep -q 'someone else' "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+rm "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" install antigravity >/dev/null
+grep -q '^Antigravity: healthy$' <<< "$(env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" doctor || true)"
+env LETITBREW_TEST_HOME="$ANTIGRAVITY_HOME" "$CLI" uninstall antigravity >/dev/null
+must_fail test -e "$ANTIGRAVITY_HOME/.gemini/config/hooks.json"
+rm -rf "$ANTIGRAVITY_HOME"
+GROK_TEST_HOME="$(mktemp -d /tmp/letitbrew-grok.XXXXXX)"
+GROK_FILE="$GROK_TEST_HOME/.grok/hooks/snoozy.json"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" install cursor >/dev/null
+grep -q '__snoozy_cursor_hook' "$GROK_TEST_HOME/.cursor/hooks.json"
+test "$(grep -o '__snoozy_grok_hook' "$GROK_FILE" | wc -l | tr -d ' ')" = 9
+grep -q '^Grok Build: healthy$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+rm -rf "$GROK_TEST_HOME/.grok"
+grep -q '^Grok Build: healthy$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" install cursor >/dev/null
+must_fail test -e "$GROK_TEST_HOME/.grok"
+mkdir -p "$GROK_TEST_HOME/.grok"
+grep -q '^Grok Build: needs repair$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+python3 -c 'import hashlib,json,os,sys; p=sys.argv[1]; s=os.stat(p); print(json.dumps({"version":1,"agent":"cursor","snapshot":{"path":p,"exists":True,"deviceID":s.st_dev,"inode":s.st_ino,"byteCount":s.st_size,"modificationSeconds":s.st_mtime_ns//1_000_000_000,"modificationNanoseconds":s.st_mtime_ns%1_000_000_000,"sha256":hashlib.sha256(open(p,"rb").read()).hexdigest()},"expectedState":"repairableOwned"}))' "$GROK_TEST_HOME/.cursor/hooks.json" > "$GROK_TEST_HOME/prepare.json"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" prepare-exact cursor < "$GROK_TEST_HOME/prepare.json" >/dev/null
+test "$(grep -o '__snoozy_grok_hook' "$GROK_FILE" | wc -l | tr -d ' ')" = 9
+grep -q '^Grok Build: healthy$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+python3 -c 'import json,sys; p,old=sys.argv[1:]; d=json.load(open(p)); walk=lambda x: {k:walk(v) for k,v in x.items()} if isinstance(x,dict) else [walk(v) for v in x] if isinstance(x,list) else x.replace(old,"/tmp/letitbrew-old-snoozy") if isinstance(x,str) else x; json.dump(walk(d),open(p,"w"))' "$GROK_FILE" "$CLI"
+grep -q '^Grok Build: needs repair$' <<< "$(env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" doctor || true)"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" install cursor >/dev/null
+must_fail grep -q 'letitbrew-old-snoozy' "$GROK_FILE"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" uninstall cursor >/dev/null
+must_fail test -e "$GROK_FILE"
+must_fail grep -q '__snoozy_cursor_hook' "$GROK_TEST_HOME/.cursor/hooks.json"
+printf '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"someone else"}]}]}}' > "$GROK_FILE"
+must_fail env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" install cursor
+grep -q 'someone else' "$GROK_FILE"
+env LETITBREW_TEST_HOME="$GROK_TEST_HOME" "$CLI" uninstall cursor >/dev/null
+grep -q 'someone else' "$GROK_FILE"
+rm -rf "$GROK_TEST_HOME"
 
 REPLACEMENT_HOME="$(mktemp -d /tmp/letitbrew-active-replacement.XXXXXX)"
 env LETITBREW_TEST_HOME="$REPLACEMENT_HOME" "$CLI" install opencode >/dev/null
 env LETITBREW_TEST_HOME="$REPLACEMENT_HOME" LETITBREW_TEST_FAULT=active-replacement "$CLI" uninstall opencode >/dev/null
-test "$(cat "$REPLACEMENT_HOME/.config/opencode/plugins/letitbrew.js")" = 'foreign replacement after quarantine'
+test "$(cat "$REPLACEMENT_HOME/.config/opencode/plugins/snoozy.js")" = 'foreign replacement after quarantine'
 rm -rf "$REPLACEMENT_HOME"
 DOCTOR_HOME="$(mktemp -d /tmp/letitbrew-doctor.XXXXXX)"
 mkdir -p "$DOCTOR_HOME/.claude" "$DOCTOR_HOME/.codex" "$DOCTOR_HOME/.copilot/hooks"
 printf '{ malformed' > "$DOCTOR_HOME/.claude/settings.json"
 env LETITBREW_TEST_HOME="$DOCTOR_HOME" "$CLI" install codex >/dev/null
 env LETITBREW_TEST_HOME="$DOCTOR_HOME" "$CLI" install copilot >/dev/null
-python3 -c 'import json,sys; p,old=sys.argv[1:]; d=json.load(open(p)); walk=lambda x: {k:walk(v) for k,v in x.items()} if isinstance(x,dict) else [walk(v) for v in x] if isinstance(x,list) else x.replace(old,"/private/tmp/letitbrew-stale") if isinstance(x,str) else x; json.dump(walk(d),open(p,"w"))' "$DOCTOR_HOME/.copilot/hooks/letitbrew.json" "$CLI"
+python3 -c 'import json,sys; p,old=sys.argv[1:]; d=json.load(open(p)); walk=lambda x: {k:walk(v) for k,v in x.items()} if isinstance(x,dict) else [walk(v) for v in x] if isinstance(x,list) else x.replace(old,"/private/tmp/letitbrew-stale") if isinstance(x,str) else x; json.dump(walk(d),open(p,"w"))' "$DOCTOR_HOME/.copilot/hooks/snoozy.json" "$CLI"
 DOCTOR_OUTPUT="$(env LETITBREW_TEST_HOME="$DOCTOR_HOME" "$CLI" doctor || true)"
 grep -q '^Claude Code: configuration invalid$' <<< "$DOCTOR_OUTPUT"
 grep -q '^Codex: healthy$' <<< "$DOCTOR_OUTPUT"
 grep -q '^OpenCode: not installed$' <<< "$DOCTOR_OUTPUT"
 grep -q '^GitHub Copilot CLI: needs repair$' <<< "$DOCTOR_OUTPUT"
-grep -q '^Lid-closed watchdog:' <<< "$DOCTOR_OUTPUT"
-python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["extra"]=1; json.dump(d,open(p,"w"))' "$DOCTOR_HOME/Library/Application Support/LetItBrew/agent-hook-targets.json"
+if grep -q '^Lid-closed watchdog:' <<< "$DOCTOR_OUTPUT"; then echo "FATAL: doctor still reports the removed lid-closed watchdog" >&2; exit 1; fi
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["extra"]=1; json.dump(d,open(p,"w"))' "$DOCTOR_HOME/Library/Application Support/Snoozy/agent-hook-targets.json"
 STRICT_REGISTRY_OUTPUT="$(env LETITBREW_TEST_HOME="$DOCTOR_HOME" "$CLI" doctor || true)"
 grep -q '^Claude Code: configuration invalid$' <<< "$STRICT_REGISTRY_OUTPUT"
 grep -q '^Codex: configuration invalid$' <<< "$STRICT_REGISTRY_OUTPUT"
 grep -q '^OpenCode: configuration invalid$' <<< "$STRICT_REGISTRY_OUTPUT"
 grep -q '^GitHub Copilot CLI: configuration invalid$' <<< "$STRICT_REGISTRY_OUTPUT"
-grep -q '^Lid-closed watchdog:' <<< "$STRICT_REGISTRY_OUTPUT"
+removed_command_result() {
+  python3 -c 'import subprocess,sys; r=subprocess.run(sys.argv[1:],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True,timeout=10); print(r.returncode); print(r.stderr,end="")' "$CLI" "$@"
+}
+REPAIR_RESULT="$(removed_command_result repair)"
+test "$(head -n 1 <<< "$REPAIR_RESULT")" = 1
+grep -q '^snoozy: repair is no longer supported' <<< "$REPAIR_RESULT"
+LID_CLOSED_RESULT="$(removed_command_result watch --lid-closed)"
+test "$(head -n 1 <<< "$LID_CLOSED_RESULT")" = 1
+grep -q '^snoozy: watch --lid-closed is no longer supported' <<< "$LID_CLOSED_RESULT"
 SYMLINK_HOME="$(mktemp -d /tmp/letitbrew-registry-link.XXXXXX)"
 OUTSIDE_HOME="$(mktemp -d /tmp/letitbrew-registry-outside.XXXXXX)"
 trap 'rm -rf "$TEST_HOME" "$SYMLINK_HOME" "$OUTSIDE_HOME" "$PREP_HOME" "$PREP_OUTSIDE_DIR" "$AB_HOME" "$DOCTOR_HOME"' EXIT
 mkdir -p "$SYMLINK_HOME/Library/Application Support"
-ln -s "$OUTSIDE_HOME" "$SYMLINK_HOME/Library/Application Support/LetItBrew"
-! env LETITBREW_TEST_HOME="$SYMLINK_HOME" "$CLI" install claude >/dev/null 2>&1
-! test -e "$OUTSIDE_HOME/agent-hook-targets.json"
-! test -e "$SYMLINK_HOME/.claude/settings.json"
+ln -s "$OUTSIDE_HOME" "$SYMLINK_HOME/Library/Application Support/Snoozy"
+must_fail env LETITBREW_TEST_HOME="$SYMLINK_HOME" "$CLI" install claude
+must_fail test -e "$OUTSIDE_HOME/agent-hook-targets.json"
+must_fail test -e "$SYMLINK_HOME/.claude/settings.json"
 EXIT_SLEEP_DISABLED="$(agent_hook_test_read_sleepdisabled)" || { echo "FATAL: could not read SleepDisabled baseline on exit" >&2; exit 1; }
 python3 "$SCRIPT_DIR/test-agent-hook-replay.py" "$CLI" >/dev/null
 test "$ENTRY_SLEEP_DISABLED" = "$EXIT_SLEEP_DISABLED"

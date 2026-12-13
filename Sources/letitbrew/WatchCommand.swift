@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import LetItBrewCore
 
@@ -105,53 +104,12 @@ func runStatus(json: Bool) -> Int32 {
     return decision.holdSystem ? 0 : 1
 }
 
-private func leaseRefusalMessage(for status: SleepWatchdogDebtStatus) -> String? {
-    switch status {
-    case .orphaned(let debt):
-        return """
-        Refusing to start lid-closed mode: a sleep watchdog (pid \(debt.watchdogPID)) engaged \
-        disablesleep and died before restoring it to \(debt.priorValue ? "1" : "0"). \
-        Run `letitbrew repair` to restore it and clear the lease, then try again.
-        """
-    case .unreadable:
-        return """
-        Refusing to start lid-closed mode: a sleep-watchdog lease exists but its record could \
-        not be read, so it's unknown whether disablesleep still needs restoring. \
-        Run `letitbrew repair` to clear it, then check `pmset -g | grep -i sleepdisabled` by hand.
-        """
-    case .held, .none:
-        return nil
-    }
-}
-
-func runWatch(lidClosed: Bool) -> Int32 {
+func runWatch() -> Int32 {
     let settings = Settings()
     let storage = SessionStorage()
     let assertion = IOKitPowerAssertion()
     let powerSource = IOKitPowerSource()
-    let watchdog = OsascriptSleepWatchdog()
-    let sleepSetting = PMSetSleepControl()
 
-    if lidClosed {
-        let leaseStatus = SleepWatchdogDebtCheck.status(at: OsascriptSleepWatchdog.defaultLeaseURL)
-        if let refusal = leaseRefusalMessage(for: leaseStatus) {
-            FileHandle.standardError.write(Data("\(refusal)\n".utf8))
-            return 1
-        }
-
-        switch watchdog.start(appPID: getpid()) {
-        case .applied:
-            print("Lid-closed mode armed.")
-        case .cancelled:
-            print("Lid-closed mode declined; system sleep only.")
-            return 1
-        case .failed(let message):
-            FileHandle.standardError.write(Data("Watchdog failed: \(message)\n".utf8))
-            return 1
-        }
-    }
-
-    var weOwnLidHold = false
     var lastLoggedReason: String?
     var lastLoggedAt = Date.distantPast
 
@@ -172,22 +130,6 @@ func runWatch(lidClosed: Bool) -> Int32 {
 
         assertion.setSystemHold(decision.holdSystem, reason: decision.reason)
 
-        if lidClosed {
-            let wanted = decision.holdSystem && decision.holdLidClosed
-            if let systemDisabled = sleepSetting.isSleepDisabled() {
-                switch LidHold.next(desired: wanted, systemDisabled: systemDisabled, weOwn: weOwnLidHold) {
-                case .take:
-                    if watchdog.createFlag() { weOwnLidHold = true }
-                case .release:
-                    if watchdog.removeFlag() {
-                        weOwnLidHold = false
-                    }
-                case .none:
-                    break
-                }
-            }
-        }
-
         if ReasonLog.shouldLog(reason: decision.reason, lastLogged: lastLoggedReason,
                                lastLoggedAt: lastLoggedAt, now: now) {
             let marker = decision.holdSystem ? "awake" : "idle "
@@ -197,50 +139,5 @@ func runWatch(lidClosed: Bool) -> Int32 {
         }
 
         Thread.sleep(forTimeInterval: 1)
-    }
-}
-
-func runRepair() -> Int32 {
-    let watchdog = OsascriptSleepWatchdog()
-    let status = SleepWatchdogDebtCheck.status(at: OsascriptSleepWatchdog.defaultLeaseURL)
-    let live = PMSetSleepControl().isSleepDisabled()
-
-    let outcome = SleepWatchdogRepair.run(
-        status: status, live: live,
-        unprivilegedDelete: clearLeaseUnprivileged,
-        escalate: { watchdog.repairOrphanedLease() })
-
-    switch outcome {
-    case .nothingToRepair:
-        print("No lease to repair.")
-        return 0
-    case .refused(let message):
-        FileHandle.standardError.write(Data("\(message)\n".utf8))
-        return 1
-    case .clearedWithoutPrivilege:
-        print("Lease cleared.")
-        return 0
-    case .escalated(let result):
-        return finishRepair(result)
-    }
-}
-
-private func clearLeaseUnprivileged() -> Bool {
-    let lease = OsascriptSleepWatchdog.defaultLeaseURL
-    try? FileManager.default.removeItem(at: lease)
-    return !FileManager.default.fileExists(atPath: lease.path)
-}
-
-private func finishRepair(_ result: SleepSettingResult) -> Int32 {
-    switch result {
-    case .applied:
-        print("Repaired: lease cleared.")
-        return 0
-    case .cancelled:
-        print("Repair declined.")
-        return 1
-    case .failed(let message):
-        FileHandle.standardError.write(Data("Repair failed: \(message)\n".utf8))
-        return 1
     }
 }

@@ -3,13 +3,13 @@ import Testing
 
 @Test func canonicalProductLinksAreExact() {
     #expect(ProductLinks.repository.absoluteString
-        == "https://github.com/ruban-24/letitbrew")
+        == "https://github.com/ruban-24/snoozy")
     #expect(ProductLinks.releases.absoluteString
-        == "https://github.com/ruban-24/letitbrew/releases")
+        == "https://github.com/ruban-24/snoozy/releases")
     #expect(ProductLinks.reportIssue.absoluteString
-        == "https://github.com/ruban-24/letitbrew/issues/new/choose")
+        == "https://github.com/ruban-24/snoozy/issues/new/choose")
     #expect(ProductLinks.privacy.absoluteString
-        == "https://github.com/ruban-24/letitbrew/blob/main/docs/PRIVACY.md")
+        == "https://github.com/ruban-24/snoozy/blob/main/docs/PRIVACY.md")
 }
 
 @Test func verificationFailureNeverSuggestsBypassingGatekeeper() {
@@ -74,6 +74,17 @@ import Testing
         diagnostic: "Finder refused"
     )
     let copy = ([guidance.summary] + guidance.steps.map(\.text)).joined(separator: " ")
-    #expect(copy.contains("Move only Let It Brew.app to the Trash."))
+    #expect(copy.contains("Move only Snoozy.app to the Trash."))
     #expect(guidance.actions.contains(.revealApplication))
+}
+
+@Test func leftoverHooksAreRemovedByDisconnectingTheAgentInSettings() {
+    let antigravity = OperationRecoveryCatalog.uninstall(step: .removeAntigravityHooks, diagnostic: "detail")
+    #expect(antigravity.steps.map(\.text).contains("In Settings → Agents, disconnect Antigravity."))
+
+    let grokBuild = OperationRecoveryCatalog.uninstall(step: .removeCursorHooks, diagnostic: "detail")
+    #expect(grokBuild.steps.map(\.text).contains("In Settings → Agents, disconnect Grok Build."))
+
+    let retained = OperationRecoveryCatalog.uninstall(step: .retainBundleForHookRetry, diagnostic: "detail")
+    #expect(retained.steps.map(\.text).contains("Open Settings → Agents and disconnect each affected agent."))
 }

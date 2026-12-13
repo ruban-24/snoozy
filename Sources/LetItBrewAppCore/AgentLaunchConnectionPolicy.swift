@@ -39,24 +39,13 @@ public struct AgentLaunchConnectionDecision: Equatable, Sendable {
 }
 
 public enum AgentLaunchConnectionPolicy {
-    public static func decision(persistedSelection: [String]?, legacyDisconnected: Set<String>, inspections: [AgentConnectionInspection], legacyMigratableAgentIDs: Set<String>) -> AgentLaunchConnectionDecision {
+    public static func decision(persistedSelection: [String], inspections: [AgentConnectionInspection]) -> AgentLaunchConnectionDecision {
         let supported = Set(AgentID.allCases.map(\.rawValue))
         var byID: [String: AgentConnectionInspection] = [:]
         for inspection in inspections where supported.contains(inspection.agentID) && byID[inspection.agentID] == nil {
             byID[inspection.agentID] = inspection
         }
-        let selected: Set<String>
-        if let persistedSelection {
-            selected = Set(persistedSelection).intersection(supported)
-        } else {
-            let legacy = legacyMigratableAgentIDs.intersection(["claude", "codex"]).intersection(supported)
-            selected = Set(byID.values.compactMap { inspection in
-                legacy.contains(inspection.agentID)
-                    && (inspection.state == .healthyOwned || inspection.state == .repairableOwned)
-                    && !legacyDisconnected.contains(inspection.agentID)
-                    ? inspection.agentID : nil
-            })
-        }
+        let selected = Set(persistedSelection).intersection(supported)
         let preparations = selected.sorted().compactMap { id -> AgentLaunchPreparation? in
             guard let inspection = byID[id], inspection.state != .invalid else { return nil }
             if inspection.hasRecordedTarget {

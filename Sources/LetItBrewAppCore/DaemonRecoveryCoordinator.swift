@@ -26,17 +26,20 @@ public struct DaemonRecoveryContext: Equatable, Sendable {
     public let closedLidEnabled: Bool
     public let mayManageService: Bool
     public let ineligibleMessage: String
+    public let holdRefused: Bool
 
     public init(
         expectedIdentity: DaemonRecoveryIdentity,
         closedLidEnabled: Bool,
         mayManageService: Bool,
-        ineligibleMessage: String = "Run the correctly signed Let It Brew app directly from /Applications."
+        ineligibleMessage: String = "Run the correctly signed Snoozy app directly from /Applications.",
+        holdRefused: Bool = false
     ) {
         self.expectedIdentity = expectedIdentity
         self.closedLidEnabled = closedLidEnabled
         self.mayManageService = mayManageService
         self.ineligibleMessage = ineligibleMessage
+        self.holdRefused = holdRefused
     }
 }
 
@@ -73,6 +76,11 @@ public actor DaemonRecoveryCoordinator {
         let initialHandshake = await handshakeChecker.checkHandshake()
 
         if isExactAndHealthy(initialHandshake, expected: context.expectedIdentity) {
+            if context.holdRefused,
+               context.closedLidEnabled,
+               trigger == .userRequestedRetry || trigger == .userRequestedSetup {
+                return await refresh(context: context)
+            }
             return finishHealthy(expected: context.expectedIdentity)
         }
 
@@ -118,9 +126,16 @@ public actor DaemonRecoveryCoordinator {
             }
         case .requestExplicitRefresh:
             return await refresh(context: context)
+        case .requestUnverifiedRestart:
+            return await restartUnverified(context: context)
         case .requestExplicitSetup:
             return await startAndVerify(context: context)
         }
+    }
+
+    private func restartUnverified(context: DaemonRecoveryContext) async -> DaemonRecoveryState {
+        emit(.finishingUpdate)
+        return await stopAndStart(context: context)
     }
 
     private func refresh(context: DaemonRecoveryContext) async -> DaemonRecoveryState {
@@ -133,9 +148,13 @@ public actor DaemonRecoveryCoordinator {
                 message: message
             )))
         }
+        return await stopAndStart(context: context)
+    }
+
+    private func stopAndStart(context: DaemonRecoveryContext) async -> DaemonRecoveryState {
         switch await serviceController.stopServiceForRefresh() {
         case .succeeded:
-            return await startAndVerify(context: context)
+            return await startAndVerify(context: context, registrations: 2)
         case .approvalRequired(let message):
             return emit(.approvalRequired(message: message))
         case .failed(let message):
@@ -145,12 +164,18 @@ public actor DaemonRecoveryCoordinator {
         }
     }
 
-    private func startAndVerify(context: DaemonRecoveryContext) async -> DaemonRecoveryState {
+    private func startAndVerify(
+        context: DaemonRecoveryContext,
+        registrations: Int = 1
+    ) async -> DaemonRecoveryState {
         emit(.restartingSupport)
         switch await serviceController.startService() {
         case .succeeded:
             break
         case .approvalRequired(let message):
+            if registrations > 1 {
+                _ = await serviceController.startService()
+            }
             return emit(.approvalRequired(message: message))
         case .failed(let message):
             return emit(.retryableFailure(.serviceStartFailed(message: message)))
@@ -162,6 +187,9 @@ public actor DaemonRecoveryCoordinator {
         guard isExactAndHealthy(verification, expected: context.expectedIdentity) else {
             if case .approvalRequired(let message) = verification {
                 return emit(.approvalRequired(message: message))
+            }
+            if registrations > 1, DaemonRecoveryPolicy.isSilent(verification) {
+                return await startAndVerify(context: context, registrations: registrations - 1)
             }
             return emit(.retryableFailure(DaemonRecoveryPolicy.failure(
                 for: verification,

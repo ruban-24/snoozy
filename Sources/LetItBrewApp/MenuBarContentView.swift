@@ -3,161 +3,37 @@ import LetItBrewAppCore
 import LetItBrewCore
 import SwiftUI
 
-struct MenuBarStatusIcon: View {
-    let icon: BrewIcon
-    let state: BrewIconState
-    let toolTip: String
-    private static let size: CGFloat = 18
-
-    @State private var frame = 0
-    @State private var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    @State private var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
-
-    private var frameCount: Int {
-        icon.frameCount(for: state, reduceMotion: reduceMotion, lowPowerMode: lowPowerMode)
-    }
-
-    var body: some View {
-        Image(nsImage: BrewIconImages.image(
-            icon: icon,
-            state: state,
-            frame: frameCount > 1 ? frame % frameCount : 0,
-            side: Self.size
-        ))
-        .task(id: frameCount) {
-            frame = 0
-            guard frameCount > 1 else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: BrewIcon.frameInterval)
-                frame = BrewIcon.frame(after: frame, count: frameCount)
-            }
-        }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(
-            for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification
+extension View {
+    @MainActor
+    func refreshesOnActivationAndPowerChanges(_ model: LetItBrewAppModel) -> some View {
+        onReceive(NotificationCenter.default.publisher(
+            for: NSApplication.didBecomeActiveNotification
         )) { _ in
-            reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            model.applicationDidBecomeActive()
         }
         .onReceive(NotificationCenter.default.publisher(
             for: Notification.Name.NSProcessInfoPowerStateDidChange
-        ).receive(on: RunLoop.main)) { _ in
-            lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
-        }
-        .onAppear { MenuBarStatusItemToolTip.apply(toolTip) }
-        .onChange(of: toolTip) { _, newValue in MenuBarStatusItemToolTip.apply(newValue) }
-    }
-}
-
-@MainActor
-enum BrewIconImages {
-    private struct Key: Hashable {
-        let icon: BrewIcon
-        let state: BrewIconState
-        let frame: Int
-        let side: CGFloat
-    }
-
-    private static var cache: [Key: NSImage] = [:]
-
-    static func image(icon: BrewIcon, state: BrewIconState, frame: Int, side: CGFloat) -> NSImage {
-        let key = Key(icon: icon, state: state, frame: frame, side: side)
-        if let image = cache[key] { return image }
-
-        let isTemplate = state != .needsYou
-        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { rect in
-            guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            icon.draw(
-                in: context,
-                state: state,
-                frame: frame,
-                scale: min(rect.width, rect.height) / FlaskGeometry.canvas,
-                ink: isTemplate ? NSColor.black.cgColor : NSColor.labelColor.cgColor,
-                dot: NSColor.systemOrange.cgColor
-            )
-            return true
-        }
-        image.isTemplate = isTemplate
-        if !isTemplate { image.cacheMode = .never }
-        cache[key] = image
-        return image
-    }
-}
-
-@MainActor
-private enum MenuBarStatusItemToolTip {
-    static func apply(_ text: String) {
-        DispatchQueue.main.async {
-            for window in NSApp.windows where window.className == "NSStatusBarWindow" {
-                guard let button = statusBarButton(in: window.contentView) else { continue }
-                button.toolTip = text
-            }
-        }
-    }
-
-    private static func statusBarButton(in view: NSView?) -> NSStatusBarButton? {
-        guard let view else { return nil }
-        if let button = view as? NSStatusBarButton { return button }
-        for subview in view.subviews {
-            if let button = statusBarButton(in: subview) { return button }
-        }
-        return nil
-    }
-}
-
-private struct PopoverHoverHighlight: ViewModifier {
-    let isEnabled: Bool
-    @State private var isHovered = false
-
-    func body(content: Content) -> some View {
-        content
-            .background(
-                isEnabled && isHovered ? Color.primary.opacity(0.08) : .clear,
-                in: RoundedRectangle(cornerRadius: 6)
-            )
-            .onHover { isHovered = $0 }
-    }
-}
-
-private struct MenuCard: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-
-    func body(content: Content) -> some View {
-        let isDark = colorScheme == .dark
-        let shape = RoundedRectangle(cornerRadius: 9)
-        content
-            .background(Color.white.opacity(isDark ? 0.07 : 0.78), in: shape)
-            .overlay(shape.strokeBorder(isDark ? Color.white.opacity(0.09) : Color.primary.opacity(0.1)))
-            .shadow(color: .black.opacity(isDark ? 0 : 0.05), radius: 1, y: 1)
-            .padding(.horizontal, 4)
-    }
-}
-
-private extension View {
-    func menuCard() -> some View {
-        modifier(MenuCard())
-    }
-
-    func popoverHoverHighlight(_ isEnabled: Bool = true) -> some View {
-        modifier(PopoverHoverHighlight(isEnabled: isEnabled))
-    }
-
-    @ViewBuilder
-    func accessibilityOpenAction(_ open: (() -> Void)?) -> some View {
-        if let open {
-            accessibilityAction(.default, open)
-        } else {
-            self
+        )) { _ in
+            model.refreshNow()
         }
     }
 }
-
-private typealias RowMetrics = MenuActivityViewportMetrics
 
 struct MenuBarContentView: View {
+    static let surfaceSpace = "menu-surface"
+    private static let menuWidth: CGFloat = 340
+    var surface: MenuSurface = .menu
     @EnvironmentObject private var model: LetItBrewAppModel
     @Environment(\.openSettings) private var openSettings
-    @State private var expandedRepositoryID: String?
-    @State private var initializedExpansion = false
-    @State private var hoveredFolderRows: [MenuRepositoryLayoutItem.ID: String] = [:]
+    @Environment(\.dismissMenuSurface) private var dismissSurface
+    @Environment(\.sessionCardHost) private var cardHost
+    @Environment(\.controlActiveState) private var controlActiveState
+    @StateObject private var card = SessionCardController()
+    @State private var openPlan: MenuBoardPlan?
+    @State private var showsUntil = false
+    @State private var keepAwakeAnchor = MenuAnchor()
+    @FocusState private var focus: MenuFocus?
+    @AccessibilityFocusState private var accessibilityFocus: MenuFocus?
 
     var body: some View {
         Group {
@@ -167,61 +43,40 @@ struct MenuBarContentView: View {
                 ordinaryContent
             }
         }
+        .environment(\.menuSurface, surface)
     }
 
+    private var isNotch: Bool { surface == .notch }
+
     private var ordinaryContent: some View {
-        VStack(spacing: 0) {
-            header
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 12)
-
-            KeepAwakeRowView()
-                .padding(.horizontal, 16)
-                .padding(.top, 2)
-                .padding(.bottom, 10)
-
-            if !boardItems.isEmpty {
-                sessionBoard
-                    .padding(.bottom, 4)
+        VStack(spacing: isNotch ? 10 : 0) {
+            ForEach(MenuSectionOrderPolicy.sections, id: \.self) { section in
+                sectionView(section)
             }
-
-            if !otherSupplementaryRows.isEmpty || setupAttention != nil || model.showsAlertsTip {
-                VStack(spacing: 6) {
-                    ForEach(Array(otherSupplementaryRows.enumerated()), id: \.offset) { _, row in
-                        supplementaryRow(row)
-                    }
-                    if let setupAttention {
-                        setupAttentionRow(setupAttention)
-                    }
-                    if model.showsAlertsTip {
-                        alertsTip
-                    }
-                }
-                .padding(.horizontal, 6)
-                .padding(.top, 4)
-                .padding(.bottom, 8)
-            }
-
-            menuDivider
-            footer
-                .padding(6)
         }
-        .frame(width: 344)
+        .padding(isNotch ? 0 : 5)
+        .frame(width: isNotch ? nil : Self.menuWidth)
+        .coordinateSpace(.named(Self.surfaceSpace))
+        .overlayPreferenceValue(SessionButtonAnchorKey.self, alignment: .topLeading) { sessionCard($0) }
+        .background(SurfaceVisibilityReader { $0 ? surfaceOpened() : surfaceClosed() })
         .onAppear {
-            updateExpansionState()
+            card.handlesEscape = !isNotch
+            cardHost?(card)
+            surfaceOpened()
         }
         .onDisappear {
-            expandedRepositoryID = nil
-            initializedExpansion = false
-            hoveredFolderRows = [:]
+            surfaceClosed()
+            cardHost?(nil)
             model.cancelUpdate(from: .menuBar)
         }
-        .onChange(of: model.hasLoadedSessionSnapshot) {
-            updateExpansionState()
+        .onChange(of: model.hasLoadedSessionSnapshot) { surfaceOpened() }
+        .onChange(of: boardContents) { boardContentsChanged() }
+        .onChange(of: controlActiveState) { _, state in
+            if state == .inactive { card.update { $0.dismiss() } }
         }
-        .onChange(of: repositoryStructure) {
-            updateExpansionState()
+        .onReceive(card.focusRequests) { target in
+            focus = target
+            if accessibilityFocus != nil { accessibilityFocus = target }
         }
         .task { model.refreshNow() }
         .confirmationDialog(
@@ -236,318 +91,643 @@ struct MenuBarContentView: View {
         }
     }
 
-    private var menuDivider: some View {
-        Divider()
-            .padding(.horizontal, 12)
+    @ViewBuilder
+    private func sectionView(_ section: MenuSection) -> some View {
+        switch section {
+        case .header:
+            if isNotch {
+                notchHeader
+            } else {
+                menuHeader
+            }
+        case .keepAwake:
+            if !isNotch {
+                MenuSeparator()
+                KeepAwakeRowView(entry: keepAwakeEntry, showsUntil: $showsUntil)
+            } else if model.keepAwakeRow != nil || showsUntil {
+                KeepAwakeRowView(entry: keepAwakeEntry, showsUntil: $showsUntil)
+            }
+        case .notices:
+            notices
+        case .board:
+            if let plan = boardPlan, !plan.rows.isEmpty {
+                if !isNotch { MenuSeparator() }
+                sessionBoard(plan)
+            }
+        case .alertsTip:
+            if model.showsAlertsTip {
+                if !isNotch { MenuSeparator() }
+                alertsTip
+            }
+        case .footer:
+            if isNotch {
+                notchFooter
+            } else {
+                MenuSeparator()
+                footer
+            }
+        }
+    }
+
+    private var keepAwakeEntry: MenuKeepAwakeEntry {
+        MenuKeepAwakePresentationPolicy.entry(
+            surface: surface,
+            keepsAwake: model.presentationState == .awake,
+            showsSessions: boardPlan.map { !$0.rows.isEmpty } ?? false
+        )
     }
 
     private var uninstallRecovery: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Uninstall needs attention", systemImage: "exclamationmark.circle.fill")
-                .font(.headline)
-                .foregroundStyle(.orange)
-            Text("Cleanup still needs your attention. Open the instructions to finish and quit Let It Brew.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                WarningSymbol()
+                Text("Uninstall needs attention")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(isNotch ? Color.white : Color.primary)
+            Text("Cleanup still needs your attention. Open the instructions to finish and quit Snoozy.")
+                .font(.system(size: 12))
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(mutedColor)
             Button("Show Cleanup Instructions") { showSettings() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SnoozyButtonStyle(kind: .primary, surface: surface))
         }
-        .padding(16)
-        .frame(width: 344, alignment: .leading)
+        .padding(isNotch ? 0 : 14)
+        .frame(width: isNotch ? nil : Self.menuWidth, alignment: .leading)
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 12) {
-                Text(model.reason)
-                    .font(.body.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .accessibilityAddTraits(.isHeader)
-
-                Spacer(minLength: 8)
-
-                Toggle("Let It Brew enabled", isOn: Binding(
-                    get: { model.isEnabled },
-                    set: { model.setEnabled($0) }
-                ))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .accessibilityHint("Controls whether working agents may keep this Mac awake")
-            }
-            Text(headerDetail)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if let batteryPresentation {
-                batteryLine(batteryPresentation)
-            }
+    private var header: MenuHeaderPresentation {
+        let state: MenuHeaderState = switch model.presentationState {
+        case .awake: .awake
+        case .idle: .idle
+        case .paused: .paused
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        return MenuHeaderPresentationPolicy.resolve(
+            MenuHeaderInput(
+                state: state,
+                awakeSince: model.awakeSince,
+                lastStretch: model.lastStretch,
+                rows: model.sessions,
+                holdCount: model.holdRows.count,
+                releaseConstraint: model.releaseConstraint,
+                manualSessionDetail: model.manualSessionHeaderDetail,
+                batteryPercentOnBattery: model.currentPower.onBattery ? model.currentPower.batteryPercent : nil,
+                systemSleepDisabled: model.systemSleepDisabled
+            ),
+            formatTime: { $0.formatted(date: .omitted, time: .shortened) }
+        )
     }
 
-    private func batteryLine(_ presentation: MenuBatteryPresentation) -> some View {
-        Label {
-            Text(presentation.text)
-        } icon: {
-            Image(systemName: presentation.isAttention
-                  ? "exclamationmark.triangle.fill"
-                  : MenuBatteryIconPolicy.systemImageName(
-                    percent: model.currentPower.batteryPercent
-                  ))
+    private var menuHeader: some View {
+        let header = header
+        return HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    if header.isLive {
+                        MoonDot(glows: true)
+                    } else {
+                        StatusDot(color: SnoozyColors.quietGrey.opacity(0.6))
+                    }
+                    switch header.headline {
+                    case .awakeFor(let since):
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("Awake for")
+                            AwakeDurationText(since: since)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    case .text(let title):
+                        Text(title)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                if let detail = header.detail {
+                    menuDetailLine(header, text: detail)
+                }
+                if let attention = batteryAttention {
+                    batteryAttentionLine(attention)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            enabledSwitch
+                .accessibilitySortPriority(-1)
+        }
+        .padding(EdgeInsets(top: 8, leading: 9, bottom: 9, trailing: 9))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func menuDetailLine(_ header: MenuHeaderPresentation, text: String) -> some View {
+        HStack(spacing: 6) {
+            if header.needsYou {
+                StatusDot(color: SnoozyColors.orange, size: 7)
+            } else if !header.agentToolIDs.isEmpty {
+                HStack(spacing: -2) {
+                    ForEach(header.agentToolIDs.prefix(3), id: \.self) { PillLogo(toolID: $0, side: 13) }
+                }
                 .accessibilityHidden(true)
+            }
+            Text(withBattery(text, header.batteryPercent, unit: "% battery"))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.subheadline)
-        .foregroundStyle(presentation.isAttention ? Color.orange : Color.secondary)
-        .padding(.top, 2)
+        .font(.system(size: 11.5))
+        .foregroundStyle(.secondary)
+        .help(batteryPresentation?.text ?? "")
+    }
+
+    private var notchHeader: some View {
+        let header = header
+        return HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(header.eyebrow)
+                    .font(.system(size: 10.5, weight: .bold))
+                    .tracking(1)
+                    .foregroundStyle(SnoozyColors.notchEyebrow)
+                    .accessibilityAddTraits(.isHeader)
+                switch header.headline {
+                case .awakeFor(let since):
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            notchTime(since)
+                            notchDetailText(header).fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            notchTime(since)
+                            notchDetailText(header)
+                        }
+                    }
+                case .text(let title):
+                    Text(title)
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    notchDetailText(header)
+                }
+                if let attention = batteryAttention {
+                    batteryAttentionLine(attention)
+                        .padding(.top, 3)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if model.keepAwakeRow == nil, case .menu(let title) = keepAwakeEntry {
+                notchKeepAwakeButton(title)
+            }
+            enabledSwitch
+        }
+    }
+
+    private func notchTime(_ since: Date) -> some View {
+        AwakeDurationText(since: since)
+            .font(.system(size: 28, weight: .bold))
+            .tracking(-0.8)
+            .foregroundStyle(SnoozyColors.moon)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    @ViewBuilder
+    private func notchDetailText(_ header: MenuHeaderPresentation) -> some View {
+        if let detail = header.notchDetail {
+            HStack(spacing: 6) {
+                if header.needsYou {
+                    StatusDot(color: SnoozyColors.orange, size: 7)
+                }
+                Text(withBattery(detail, header.batteryPercent, unit: "%"))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.system(size: 12.5, weight: .semibold))
+            .foregroundStyle(Color.white.opacity(0.8))
+            .help(batteryPresentation?.text ?? "")
+        }
+    }
+
+    private func withBattery(_ text: String, _ percent: Int?, unit: String) -> String {
+        percent.map { "\(text) · \($0)\(unit)" } ?? text
+    }
+
+    private func notchKeepAwakeButton(_ title: String) -> some View {
+        Button {
+            KeepAwakeMenu.open(from: keepAwakeAnchor, placement: .below, model: model) { showsUntil = true }
+        } label: {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, 12)
+            .padding(.trailing, 10)
+            .frame(height: 26)
+            .background(Color.white.opacity(0.12), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .modifier(SnoozyFocusRing(shape: Capsule(), color: SnoozyColors.moon))
+        .background(MenuAnchorReader(anchor: keepAwakeAnchor))
+        .accessibilityHint("Shows how long to keep your Mac awake")
+    }
+
+    private var mutedColor: Color {
+        isNotch ? SnoozyColors.notchMuted : Color.secondary
+    }
+
+    @ViewBuilder
+    private var enabledSwitch: some View {
+        let isOn = Binding(get: { model.isEnabled }, set: { model.setEnabled($0) })
+        if isNotch {
+            Toggle("Snoozy enabled", isOn: isOn)
+                .toggleStyle(SnoozySwitchStyle(surface: surface))
+                .accessibilityHint("Controls whether working agents may keep this Mac awake")
+        } else {
+            Toggle("Snoozy enabled", isOn: isOn)
+                .toggleStyle(.switch)
+                .tint(SnoozyColors.menuAccent)
+                .controlSize(.small)
+                .labelsHidden()
+                .accessibilityHint("Controls whether working agents may keep this Mac awake")
+        }
+    }
+
+    private var batteryAttention: MenuBatteryPresentation? {
+        batteryPresentation.flatMap { $0.isAttention ? $0 : nil }
+    }
+
+    private func batteryAttentionLine(_ presentation: MenuBatteryPresentation) -> some View {
+        HStack(spacing: 6) {
+            WarningSymbol()
+            Text(presentation.text)
+                .font(.system(size: 12))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(isNotch ? Color.white : Color.primary)
+    }
+
+    @ViewBuilder
+    private var notices: some View {
+        let rows = otherSupplementaryRows
+        let attention = visibleSetupAttention
+        if !rows.isEmpty || attention != nil {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    supplementaryRow(row)
+                }
+                if let attention {
+                    setupAttentionRow(attention)
+                }
+            }
+        }
     }
 
     @ViewBuilder
     private func supplementaryRow(_ row: MenuSupplementaryRow) -> some View {
         switch row {
         case .holdReleaseFailure(let message):
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                    .accessibilityHidden(true)
-
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                WarningSymbol()
                 Text(message)
-                    .font(.subheadline)
+                    .font(.system(size: 12))
+                    .lineSpacing(1)
                     .fixedSize(horizontal: false, vertical: true)
-
-                Spacer(minLength: 8)
-
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Retry") { model.setEnabled(false) }
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(actionColor)
                     .help("Try to release every sleep hold again")
             }
-            .padding(10)
-            .menuCard()
+            .foregroundStyle(isNotch ? Color.white : Color.primary)
+            .padding(.horizontal, rowInset)
+            .padding(.vertical, 5)
 
         case .battery(let presentation):
-            batteryLine(presentation)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 10)
+            batteryAttentionLine(presentation)
+                .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+                .padding(.horizontal, rowInset)
 
         case .update(let version):
-            Button {
+            noticeRow(
+                icon: { Image(systemName: "arrow.down.circle").font(.system(size: 12)).frame(width: 15) },
+                title: "Update \(version.description) available",
+                actionTitle: "Install"
+            ) {
                 model.presentAvailableUpdate(on: .menuBar)
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.down.circle.fill")
-                        .foregroundStyle(Color(.brewPurple))
-                        .accessibilityHidden(true)
-                    Text("Update \(version.description) available")
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .accessibilityHidden(true)
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .popoverHoverHighlight()
         }
     }
 
     private func setupAttentionRow(_ attention: MenuSetupAttentionPresentation) -> some View {
-        Button {
-            showSettings()
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: attention.systemImageName)
-                    .font(.system(size: 16))
-                    .foregroundStyle(.orange)
-                    .accessibilityHidden(true)
+        noticeRow(
+            icon: { attentionMark(attention.tone).frame(width: isNotch ? 15 : 7) },
+            title: attention.title,
+            actionTitle: attention.actionTitle
+        ) {
+            openSetup(attention)
+        }
+        .help(attention.detail)
+        .accessibilityLabel("\(attention.title), \(attention.detail)")
+        .accessibilityHint(attention.actionTitle)
+    }
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(attention.title)
-                        .fontWeight(.medium)
-                    Text(attention.detail)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
+    private func noticeRow<Icon: View>(
+        @ViewBuilder icon: () -> Icon,
+        title: String,
+        actionTitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                icon()
+                Text(title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(isNotch ? Color.white : Color.primary)
+                    .lineLimit(1)
                 Spacer(minLength: 8)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+                Text(actionTitle)
+                    .font(.system(size: 12.5, weight: isNotch ? .semibold : .regular))
+                    .foregroundStyle(isNotch ? SnoozyColors.moon : Color.secondary)
+                MenuChevron()
             }
-            .padding(10)
+            .padding(.horizontal, rowInset)
+            .frame(height: isNotch ? 28 : 26)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .menuCard()
+        .rowHoverHighlight(surface)
+    }
+
+    private var rowInset: CGFloat { isNotch ? 8 : 9 }
+
+    private var actionColor: Color { isNotch ? SnoozyColors.moon : SnoozyColors.menuAccent }
+
+    @ViewBuilder
+    private func attentionMark(_ tone: MenuSetupAttentionPresentation.Tone) -> some View {
+        switch tone {
+        case .setup: MoonDot()
+        case .attention: WarningSymbol()
+        }
+    }
+
+    private func openSetup(_ attention: MenuSetupAttentionPresentation) {
+        if attention.opensClosedLid {
+            model.requestedSettingsPane = .closedLid
+        }
+        showSettings()
     }
 
     private var alertsTip: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "bell.badge")
-                .font(.system(size: 15))
-                .foregroundStyle(Color(.brewPurple))
+        HStack(spacing: isNotch ? 6 : 5) {
+            Image(systemName: "bell")
+                .font(.system(size: 12))
+                .foregroundStyle(mutedColor)
+                .frame(width: 15)
                 .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(AlertsTipPolicy.title)
-                    .fontWeight(.medium)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(AlertsTipPolicy.detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Button("Turn On") { model.setDesktopAlerts(true) }
-                        .buttonStyle(.borderedProminent)
-                    Button("Not Now") { model.dismissAlertsTip() }
-                }
-                .controlSize(.small)
-                .padding(.top, 2)
-            }
-
+            Text(AlertsTipPolicy.title)
+                .font(.system(size: isNotch ? 12.5 : 12))
+                .foregroundStyle(isNotch ? Color.white : Color.primary)
+                .lineLimit(1)
+                .help(AlertsTipPolicy.detail)
             Spacer(minLength: 0)
+            turnOnAlertsButton
+            Button { model.dismissAlertsTip() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .frame(width: isNotch ? 16 : 14, height: 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(mutedColor)
+            .help("Not now")
+            .accessibilityLabel("Not now")
         }
-        .padding(10)
-        .menuCard()
+        .padding(.horizontal, rowInset)
+        .frame(height: 28)
     }
 
-    private var sessionBoard: some View {
-        let items = boardItems
-        return ScrollView {
-            VStack(spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    Group {
-                        switch item {
-                        case .section(let section):
-                            Text(section.title)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.top, 6)
-                                .frame(
-                                    maxWidth: .infinity,
-                                    minHeight: RowMetrics.sectionHeaderHeight,
-                                    maxHeight: RowMetrics.sectionHeaderHeight,
-                                    alignment: .leading
-                                )
-                                .accessibilityAddTraits(.isHeader)
+    @ViewBuilder
+    private var turnOnAlertsButton: some View {
+        let button = Button("Turn On") { model.setDesktopAlerts(true) }
+            .accessibilityHint(AlertsTipPolicy.detail)
+        if isNotch {
+            button
+                .buttonStyle(NotchTextButtonStyle())
+        } else {
+            button
+                .buttonStyle(DurationChipStyle(surface: .menu))
+                .fixedSize()
+        }
+    }
 
-                        case .header(let group):
-                            RepositoryGroupRowView(
-                                group: group,
-                                isExpanded: expandedRepositoryID == group.id,
-                                highlightsOnHover: expandedRepositoryID != group.id,
-                                onToggle: { toggle(group.id) }
-                            )
-
-                        case .session(let session, _, _):
-                            SessionRowView(
-                                session: session.session,
-                                isGrouped: item.isGroupedSession,
-                                shortID: item.shortSessionID,
-                                onOpen: session.session.agentPID.map { pid in
-                                    { model.bringSessionForward(agentPID: pid) }
-                                },
-                                onStopTracking: { stopTracking(session.session) }
-                            )
-
-                        case .hold(let hold):
-                            HoldRowView(hold: hold)
+    private func sessionBoard(_ plan: MenuBoardPlan) -> some View {
+        let contents = boardContents
+        let repeatedNames = plan.repeatedFolderNames
+        return ScrollViewReader { scroll in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(plan.rows) { row in
+                        boardRow(
+                            row.content,
+                            contents: contents,
+                            repeatedNames: repeatedNames
+                        )
+                        .frame(height: row.height)
+                        .overlay(alignment: .top) {
+                            if row.divider == .quiet {
+                                Divider().padding(.horizontal, 9).offset(y: -row.gap / 2)
+                            }
                         }
+                        .padding(.top, row.gap)
                     }
-                    .background { folderGroupBackground(at: index, in: items) }
-                    .onHover { hovering in
-                        if hovering, let folder = expandedFolderID(of: item) {
-                            hoveredFolderRows[item.id] = folder
-                        } else {
-                            hoveredFolderRows[item.id] = nil
-                        }
-                    }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
-            .padding(.horizontal, 6)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(height: MenuActivityViewportMetrics.height(for: items))
-        .onChange(of: items) { _, current in
-            hoveredFolderRows = hoveredFolderRows.filter { id, folder in
-                current.contains { $0.id == id && expandedFolderID(of: $0) == folder }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: plan.height)
+            .onChange(of: focus) { old, new in
+                focusChanged(to: new, scroll: scroll)
+                if new == nil, let target = focusTarget(afterRemoving: old?.sessionID) { focus = target }
             }
-        }
-    }
-
-    private func expandedFolderID(of item: MenuRepositoryLayoutItem) -> String? {
-        switch item {
-        case .header(let group):
-            expandedRepositoryID == group.id ? group.id : nil
-        case .session(let session, _, _):
-            item.isGroupedSession ? session.session.repositoryID : nil
-        case .section, .hold:
-            nil
+            .onChange(of: accessibilityFocus) { old, new in
+                focusChanged(to: new, scroll: scroll)
+                if new == nil, let target = focusTarget(afterRemoving: old?.sessionID) { accessibilityFocus = target }
+            }
         }
     }
 
     @ViewBuilder
-    private func folderGroupBackground(
-        at index: Int,
-        in items: [MenuRepositoryLayoutItem]
+    private func boardRow(
+        _ content: MenuBoardPlan.Content,
+        contents: MenuBoardContents,
+        repeatedNames: Set<String>
     ) -> some View {
-        let item = items[index]
-        if let folder = expandedFolderID(of: item) {
-            let isTop = if case .header = item { true } else { false }
-            let isBottom = index + 1 == items.count || !items[index + 1].isGroupedSession
-            let isHovered = hoveredFolderRows.values.contains(folder)
-            UnevenRoundedRectangle(
-                topLeadingRadius: isTop ? 8 : 0,
-                bottomLeadingRadius: isBottom ? 8 : 0,
-                bottomTrailingRadius: isBottom ? 8 : 0,
-                topTrailingRadius: isTop ? 8 : 0
+        switch content {
+        case .section(let section):
+            Text(isNotch ? section.title.uppercased() : section.title)
+                .font(.system(size: isNotch ? 10.5 : 11, weight: isNotch ? .bold : .semibold))
+                .tracking(isNotch ? 1 : 0)
+                .foregroundStyle(sectionColor(section))
+                .padding(.leading, rowInset)
+                .padding(.bottom, 3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .accessibilityLabel(section.title)
+                .accessibilityAddTraits(.isHeader)
+
+        case .waiting(let item):
+            if let session = contents.session(item.id) {
+                WaitingSessionRow(
+                    item: MenuRepositorySessionPresentation(session: session, shortID: item.shortID),
+                    focus: sessionFocus,
+                    actions: sessionActions
+                )
+            }
+
+        case .folder(let folder):
+            SessionFolderRow(
+                folder: folder,
+                repeatsName: repeatedNames.contains(folder.project),
+                contents: contents,
+                focus: sessionFocus,
+                actions: sessionActions,
+                card: card
             )
-            .fill(Color.primary.opacity(isHovered ? 0.1 : 0.05))
+
+        case .hold(let id):
+            if let hold = contents.hold(id) {
+                HoldRowView(hold: hold)
+            }
         }
     }
 
-    private var boardItems: [MenuRepositoryLayoutItem] {
-        MenuBoardLayoutPolicy.items(
-            waiting: model.sessions.filter(\.isWaiting),
-            groups: model.sessionGroups,
-            holds: model.holdRows,
-            expandedRepositoryID: expandedRepositoryID
+    private func sectionColor(_ section: MenuBoardSection) -> Color {
+        if section == .needsYou { return SnoozyColors.needsYouPillText }
+        return isNotch ? SnoozyColors.notchEyebrow : Color.secondary
+    }
+
+    @ViewBuilder
+    private func sessionCard(_ anchors: [String: Anchor<CGRect>]) -> some View {
+        GeometryReader { proxy in
+            if let id = card.selectedID, let anchor = anchors[id],
+               let session = boardContents.session(id),
+               let slot = boardPlan?.slot(id) {
+                let placement = cardPlacement(button: proxy[anchor], in: proxy.size, session: session, slot: slot)
+                SessionCardView(
+                    session: session,
+                    shortID: slot.shortID,
+                    placement: placement,
+                    isStopFocused: focus == .stopTracking(id),
+                    actions: sessionActions,
+                    onHover: { isOnCard in card.update { $0.pointerOnCard(isOnCard) } }
+                )
+                .offset(x: placement.frame.minX, y: placement.frame.minY)
+                .onChange(of: placement, initial: true) { card.update { $0.cardFrame = placement.frame } }
+            }
+        }
+    }
+
+    private func cardPlacement(
+        button: CGRect,
+        in size: CGSize,
+        session: MenuSessionPresentation,
+        slot: SessionButtonSlot
+    ) -> SessionCardPlacement {
+        SessionCardPlacement(
+            button: button,
+            surface: surface,
+            contentSize: size,
+            height: SessionCardView.height(for: session, on: surface),
+            prefersAbove: boardPlan?.hasLine(below: slot.id) ?? false
         )
     }
 
-    private var repositoryStructure: [String] {
-        model.sessionGroups.map { "\($0.id)\u{1F}\($0.sessions.count)" }
+    private var boardContents: MenuBoardContents {
+        MenuBoardContents(sessions: model.sessions, holds: model.holdRows)
     }
 
-    private func updateExpansionState() {
-        let state = MenuRepositoryExpansionPolicy.updatedState(
-            current: MenuRepositoryExpansionState(
-                expandedRepositoryID: expandedRepositoryID,
-                initialized: initializedExpansion
+    private var boardPlan: MenuBoardPlan? {
+        openPlan ?? (model.hasLoadedSessionSnapshot ? makeBoardPlan() : nil)
+    }
+
+    private func makeBoardPlan() -> MenuBoardPlan {
+        MenuBoardPlan(
+            items: MenuBoardLayoutPolicy.items(
+                waiting: model.sessions.filter(\.isWaiting),
+                groups: model.sessionGroups,
+                holds: model.holdRows,
+                order: model.sessionOrder
             ),
-            hasLoadedSnapshot: model.hasLoadedSessionSnapshot,
-            groups: model.sessionGroups
+            surface: surface,
+            measure: SessionTextMeasure.width,
+            measureName: SessionTextMeasure.folderNameWidth
         )
-        expandedRepositoryID = state.expandedRepositoryID
-        initializedExpansion = state.initialized
     }
 
-    private func toggle(_ repositoryID: String) {
-        withAnimation(.snappy) {
-            expandedRepositoryID = MenuRepositoryExpansionPolicy.toggle(
-                current: expandedRepositoryID,
-                requested: repositoryID
-            )
-        }
+    private func surfaceOpened() {
+        guard openPlan == nil, model.hasLoadedSessionSnapshot else { return }
+        let plan = makeBoardPlan()
+        openPlan = plan
+#if DEBUG
+        if let id = DesignPreviewSession.selectedID(in: plan) { card.update { $0.showDetails(id) } }
+#endif
+    }
+
+    private func surfaceClosed() {
+        openPlan = nil
+        showsUntil = false
+        card.update { $0.dismiss() }
+    }
+
+    private var sessionFocus: SessionFocus {
+        SessionFocus(keyboard: $focus, accessibility: $accessibilityFocus)
+    }
+
+    private var sessionActions: SessionActions {
+        SessionActions(
+            open: { open($0) },
+            showDetails: { session in card.update { $0.showDetails(session.id) } },
+            stopTracking: { stopTracking($0) }
+        )
+    }
+
+    private func focusChanged(to new: MenuFocus?, scroll: ScrollViewProxy) {
+        let slot = new?.sessionID.flatMap { boardPlan?.slot($0) }
+        if let id = new?.sessionID { scroll.scrollTo(MenuFocus.open(id)) }
+        card.update { $0.focusChanged(to: new, showsCard: slot != nil) }
+    }
+
+    private func focusTarget(afterRemoving id: String?) -> MenuFocus? {
+        id.flatMap { boardPlan?.focusTarget(afterRemoving: $0, in: boardContents) }
+    }
+
+    private func boardContentsChanged() {
+        let contents = boardContents
+        card.update { $0.sessionsChanged { contents.session($0) != nil } }
+        let keyboardTarget = focusTarget(afterRemoving: focus?.sessionID)
+        let accessibilityTarget = focusTarget(afterRemoving: accessibilityFocus?.sessionID)
+        if let plan = openPlan, plan.hasRemovedItems(in: contents) { openPlan = plan.remaining(in: contents) }
+        if let keyboardTarget { focus = keyboardTarget }
+        if let accessibilityTarget { accessibilityFocus = accessibilityTarget }
+    }
+
+    private func open(_ session: MenuSessionPresentation) {
+        guard let pid = SessionActivationPolicy.agentPID(for: session, in: model.sessions + model.idleSessions)
+        else { return }
+        card.update { $0.dismiss() }
+        model.bringSessionForward(agentPID: pid)
+        dismissSurface?()
     }
 
     private func stopTracking(_ session: MenuSessionPresentation) {
+        card.update { $0.dismiss() }
         model.stopTrackingSession(id: session.id, toolID: session.toolID)
     }
 
@@ -555,46 +735,111 @@ struct MenuBarContentView: View {
         VStack(spacing: 0) {
             menuCommand("Settings…", shortcut: "⌘,") { showSettings() }
                 .keyboardShortcut(",")
-            menuCommand("Quit Let It Brew", shortcut: "⌘Q") { model.cleanQuit() }
+                .menuFocus(sessionFocus, .settings)
+            menuCommand("Quit Snoozy", shortcut: "⌘Q") { model.cleanQuit() }
                 .keyboardShortcut("q")
         }
     }
 
-    private func menuCommand(
-        _ title: String,
-        shortcut: String,
-        action: @escaping () -> Void
-    ) -> some View {
+    private func menuCommand(_ title: String, shortcut: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 7) {
                 Text(title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.primary)
                 Spacer(minLength: 12)
                 Text(shortcut)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 26)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .popoverHoverHighlight()
+        .rowHoverHighlight(.menu)
     }
 
-    private var headerDetail: String {
-        if let manualSessionHeaderDetail = model.manualSessionHeaderDetail {
-            return manualSessionHeaderDetail
+    private var notchFooter: some View {
+        HStack(spacing: 16) {
+            if let status = closedLidStatus {
+                HStack(spacing: 7) {
+                    closedLidMark(status.tone)
+                    Text(status.text)
+                        .font(.system(size: 12))
+                        .foregroundStyle(SnoozyColors.notchMuted)
+                        .lineLimit(1)
+                    if let actionTitle = closedLidActionTitle(status.tone) {
+                        Button(actionTitle) {
+                            model.requestedSettingsPane = .closedLid
+                            showSettings()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(SnoozyColors.moon)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Spacer(minLength: 0)
+            notchCommand("Settings", systemImage: "gearshape") { showSettings() }
+                .keyboardShortcut(",")
+                .menuFocus(sessionFocus, .settings)
+            notchCommand("Quit", systemImage: "power") { model.cleanQuit() }
+                .keyboardShortcut("q")
         }
-        let context: MenuHeaderDetailContext = switch model.presentationState {
-        case .awake: .awake
-        case .idle: .idle
-        case .paused: .paused
+        .padding(.horizontal, 8)
+        .padding(.top, 8)
+        .overlay(alignment: .top) { SnoozyColors.notchRule.frame(height: 1) }
+    }
+
+    private func closedLidActionTitle(_ tone: NotchClosedLidStatus.Tone) -> String? {
+        switch tone {
+        case .setup: "Set up"
+        case .attention: "Repair"
+        case .ready, .off: nil
         }
-        return MenuHeaderDetailCopy.resolve(
-            context: context,
-            rows: model.sessions,
-            holdCount: model.holdRows.count
+    }
+
+    private func notchCommand(
+        _ title: String,
+        systemImage: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 12))
+                    .frame(width: 14, height: 14)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.system(size: 12.5))
+            }
+            .foregroundStyle(.white)
+            .frame(height: 24)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var closedLidStatus: NotchClosedLidStatus? {
+        NotchClosedLidStatus.resolve(
+            closedLidEnabled: model.keepWorkingWithLidClosed,
+            recoveryState: model.daemonRecoveryState,
+            reconnectPending: model.daemonReconnectGrace.isPending,
+            holdsLidClosed: model.ownsLidClosedHold
         )
+    }
+
+    @ViewBuilder
+    private func closedLidMark(_ tone: NotchClosedLidStatus.Tone) -> some View {
+        switch tone {
+        case .ready: StatusDot(color: SnoozyColors.connected)
+        case .setup: MoonDot()
+        case .attention: WarningSymbol().foregroundStyle(.white)
+        case .off: StatusDot(color: SnoozyColors.quietGrey)
+        }
     }
 
     private var batteryPresentation: MenuBatteryPresentation? {
@@ -612,10 +857,20 @@ struct MenuBarContentView: View {
         )
     }
 
+    private var visibleSetupAttention: MenuSetupAttentionPresentation? {
+        guard let attention = setupAttention else { return nil }
+        if isNotch, attention.opensClosedLid, closedLidStatus.flatMap({ closedLidActionTitle($0.tone) }) != nil { return nil }
+        return attention
+    }
+
     private var setupAttention: MenuSetupAttentionPresentation? {
         MenuSetupAttentionPolicy.presentation(for: MenuSetupAttentionInput(
             hasUpdateResult: model.updateCompletionReport != nil,
             closedLidNeedsAttention: model.daemonNeedsSetupAttention,
+            closedLidNeedsRepair: ClosedLidSetupAttentionPolicy.needsRepair(
+                recoveryState: model.daemonRecoveryState
+            ),
+            closedLidAwaitsApproval: MenuSetupAttentionPolicy.awaitsApproval(model.daemonRecoveryState),
             connectedAgentCount: model.agentHooks.filter {
                 $0.state == .connected && $0.disposition == .managed
             }.count
@@ -624,13 +879,13 @@ struct MenuBarContentView: View {
 
     private var updateConfirmationTitle: String {
         guard case .available(let release) = model.updateState else {
-            return "Install Let It Brew update?"
+            return "Install Snoozy update?"
         }
-        return "Install Let It Brew \(release.version)?"
+        return "Install Snoozy \(release.version)?"
     }
 
     private var updateConfirmationMessage: String {
-        "Let It Brew will download and verify the signed update, briefly quit, safely transition its background service if present, and relaunch. Your settings and session records stay in place."
+        "Snoozy will download and verify the signed update, briefly quit, safely transition its closed-lid service if present, and relaunch. Your settings and session records stay in place."
     }
 
     private var updateConfirmationBinding: Binding<Bool> {
@@ -652,294 +907,50 @@ struct MenuBarContentView: View {
     private func showSettings() {
         openSettings()
         NSApp.activate(ignoringOtherApps: true)
-    }
-}
-
-private struct RepositoryGroupRowView: View {
-    let group: MenuRepositoryPresentation
-    let isExpanded: Bool
-    let highlightsOnHover: Bool
-    let onToggle: () -> Void
-
-    var body: some View {
-        Button(action: onToggle) {
-            HStack(spacing: 10) {
-                Image(systemName: "folder")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20)
-                    .accessibilityHidden(true)
-
-                Text(group.project)
-                    .fontWeight(.medium)
-                    .lineLimit(1)
-
-                Spacer(minLength: 8)
-
-                if !isExpanded {
-                    HStack(spacing: 3) {
-                        ForEach(agentIDs, id: \.self) { toolID in
-                            AgentLogo(toolID: toolID)
-                                .frame(width: 14, height: 14)
-                        }
-                    }
-                }
-
-                Text(group.sessionCountText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .frame(width: 12)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: RowMetrics.repositoryHeaderHeight)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .popoverHoverHighlight(highlightsOnHover)
-        .accessibilityLabel(
-            "\(group.project) folder at \(group.id), \(group.sessionCountText), \(group.summaryText), \(isExpanded ? "expanded" : "collapsed")"
-        )
-        .accessibilityHint(isExpanded ? "Collapse sessions" : "Expand sessions")
-    }
-
-    private var agentIDs: [String] {
-        var seen: Set<String> = []
-        return group.sessions.map(\.session.toolID).filter { seen.insert($0).inserted }
-    }
-}
-
-private struct SessionRowView: View {
-    let session: MenuSessionPresentation
-    let isGrouped: Bool
-    let shortID: String?
-    let onOpen: (() -> Void)?
-    let onStopTracking: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Group {
-                if let onOpen {
-                    Button(action: onOpen) {
-                        summary
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Show this session's app")
-                } else {
-                    summary
-                }
-            }
-
-            ZStack(alignment: .trailing) {
-                activeTime
-                    .opacity(isHovered ? 0 : 1)
-                Button(action: onStopTracking) {
-                    Image(systemName: "eye.slash")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Stop watching this session")
-                .opacity(isHovered ? 1 : 0)
-                .allowsHitTesting(isHovered)
-                .accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, 10)
-        .frame(height: isGrouped ? RowMetrics.groupedSessionHeight : RowMetrics.sessionHeight)
-        .background(
-            isHovered && onOpen != nil ? Color.primary.opacity(0.08) : .clear,
-            in: RoundedRectangle(cornerRadius: 6)
-        )
-        .onHover { isHovered = $0 }
-        .contextMenu {
-            if let onOpen {
-                Button("Show Session’s App", action: onOpen)
-            }
-            Button("Stop Watching", action: onStopTracking)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityAddTraits(onOpen == nil ? [] : .isButton)
-        .accessibilityHint(onOpen == nil ? "" : "Shows the app running this session")
-        .accessibilityOpenAction(onOpen)
-        .accessibilityAction(named: "Stop Watching", onStopTracking)
-    }
-
-    private var summary: some View {
-        HStack(spacing: 10) {
-            AgentLogo(toolID: session.toolID)
-                .frame(width: 20, height: 20)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(isGrouped ? session.toolName : session.project)
-                    .lineLimit(1)
-                HStack(spacing: 5) {
-                    stateDot
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(stateTextStyle)
-                        .lineLimit(1)
-                        .contentTransition(.opacity)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var subtitle: String {
-        let isMonitoringState = session.isMonitoring || (!session.isWorking && !session.isWaiting)
-        return isGrouped || isMonitoringState
-            ? session.stateText
-            : "\(session.toolName) · \(session.stateText)"
-    }
-
-    private var stateDot: some View {
-        Circle()
-            .fill(session.isWaiting
-                  ? Color.orange
-                  : session.isWorking ? Color.green.opacity(0.75) : Color.secondary)
-            .frame(width: 6, height: 6)
-    }
-
-    private var activeTime: some View {
-        Text(session.activeTimeText)
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(.tertiary)
-            .lineLimit(1)
-            .help("Active for \(session.activeTimeText)")
-    }
-
-    private var stateTextStyle: AnyShapeStyle {
-        session.isWaiting ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary)
-    }
-
-    private var accessibilityLabel: String {
-        if let shortID {
-            return "\(session.toolName), folder \(session.repositoryID), session \(shortID), \(session.accessibilityState), accumulated active time \(session.activeTimeText)"
-        }
-        return "\(session.toolName), folder \(session.repositoryID), single session, \(session.accessibilityState), accumulated active time \(session.activeTimeText)"
+        dismissSurface?()
     }
 }
 
 private struct HoldRowView: View {
     let hold: MenuHoldPresentation
+    @Environment(\.menuSurface) private var surface
+
+    private var isNotch: Bool { surface == .notch }
 
     var body: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 10) {
-                AgentLogo(toolID: "")
-                    .frame(width: 20, height: 20)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(hold.title)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(Color.green.opacity(0.75))
-                            .frame(width: 6, height: 6)
-                        Text(hold.subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
+        HStack(spacing: 7) {
+            Image(systemName: "terminal")
+                .font(.system(size: 11.5))
+                .foregroundStyle(isNotch ? SnoozyColors.notchMuted : Color.secondary)
+                .frame(width: 15, height: 15)
+            Text(hold.title)
+                .font(.system(size: 13, weight: isNotch ? .medium : .regular))
+                .foregroundStyle(isNotch ? Color.white : Color.primary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 6)
             Text(hold.elapsedText)
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                .foregroundStyle(isNotch ? SnoozyColors.notchMuted : Color.secondary)
                 .lineLimit(1)
                 .help("Holding for \(hold.elapsedText)")
         }
-        .padding(.horizontal, 10)
-        .frame(height: RowMetrics.sessionHeight)
+        .padding(.horizontal, isNotch ? 8 : 9)
+        .frame(height: MenuBoardMetrics.rowHeight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(hold.title), \(hold.subtitle), active for \(hold.elapsedText)")
+        .accessibilityLabel("\(hold.title), \(hold.subtitle), active for \(hold.elapsedTime.spoken)")
     }
 }
 
-struct AgentLogo: View {
-    let toolID: String
-
-    var body: some View {
-        Group {
-            switch toolID.lowercased() {
-            case "claude":
-                Image("ClaudeAgent")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            case "codex":
-                Image("CodexAgent")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            case "opencode":
-                Image("OpenCodeAgent")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            case "pi":
-                Image("PiAgent")
-                    .renderingMode(.template)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            case "copilot":
-                Image("CopilotAgent")
-                    .renderingMode(.template)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            case "cursor":
-                Image("CursorAgent")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            case "gemini":
-                Image("GeminiAgent")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            case "qwen":
-                Image("QwenAgent")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            case "kimi":
-                Image("KimiAgent")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            default:
-                Image(systemName: "terminal")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(.secondary)
-                    .padding(3)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
+#if DEBUG
 private func previewSession(
     id: String,
     tool: String,
     state: SessionState = .working,
     cwd: String,
     updatedAt: Date,
-    activeTime: TimeInterval = 300
+    activeTime: TimeInterval = 300,
+    pid: Int32? = nil
 ) -> SessionRecord {
     SessionRecord(
         id: id,
@@ -947,7 +958,7 @@ private func previewSession(
         state: state,
         detail: state == .working ? "running-command" : nil,
         cwd: cwd,
-        pid: nil,
+        pid: pid,
         updatedAt: updatedAt,
         lastEvent: state == .working ? "PreToolUse" : "Stop",
         startedAt: updatedAt.addingTimeInterval(-activeTime),
@@ -973,7 +984,7 @@ private func previewSession(
             sessions: [
                 previewSession(
                     id: "codex-flat", tool: "codex",
-                    cwd: "/Projects/letitbrew", updatedAt: now.addingTimeInterval(-5)
+                    cwd: "/Projects/snoozy", updatedAt: now.addingTimeInterval(-5)
                 ),
             ],
             holds: [
@@ -990,45 +1001,40 @@ private func previewSession(
         .environmentObject(LetItBrewAppModel.preview(sessions: [
             previewSession(
                 id: "codex-flat", tool: "codex",
-                cwd: "/Projects/letitbrew", updatedAt: now.addingTimeInterval(-5)
+                cwd: "/Projects/snoozy", updatedAt: now.addingTimeInterval(-5)
             ),
         ], now: now))
 }
 
-#Preview("Five mixed sessions — four-row window") {
+#Preview("Six sessions in one folder — two lines") {
     let now = Date()
     MenuBarContentView()
-        .environmentObject(LetItBrewAppModel.preview(sessions: (0..<5).map { index in
+        .environmentObject(LetItBrewAppModel.preview(sessions: (0..<6).map { index in
             previewSession(
-                id: "shared-\(index)",
+                id: "shared-100\(index)",
                 tool: index.isMultiple(of: 2) ? "codex" : "claude",
                 cwd: "/Projects/shared",
-                updatedAt: now.addingTimeInterval(TimeInterval(-index))
+                updatedAt: now.addingTimeInterval(TimeInterval(-index)),
+                activeTime: TimeInterval(300 + index * 60),
+                pid: ProcessInfo.processInfo.processIdentifier
             )
         }, now: now))
 }
 
-#Preview("Two multi-session folders — newest expands") {
+#Preview("Long names, no known process — dark") {
     let now = Date()
     MenuBarContentView()
         .environmentObject(LetItBrewAppModel.preview(sessions: [
             previewSession(
-                id: "newest-codex", tool: "codex",
-                cwd: "/Projects/newest", updatedAt: now
+                id: "long-7f3a", tool: "copilot",
+                cwd: "/Projects/a-very-long-folder-name-for-one-project", updatedAt: now, activeTime: 37_260
             ),
             previewSession(
-                id: "newest-claude", tool: "claude",
-                cwd: "/Projects/newest", updatedAt: now.addingTimeInterval(-1)
-            ),
-            previewSession(
-                id: "older-codex", tool: "codex",
-                cwd: "/Projects/older", updatedAt: now.addingTimeInterval(-20)
-            ),
-            previewSession(
-                id: "older-claude", tool: "claude",
-                cwd: "/Projects/older", updatedAt: now.addingTimeInterval(-21)
+                id: "long-c5b0", tool: "an agent with a long name of its own", state: .waiting,
+                cwd: "/Projects/a-very-long-folder-name-for-one-project", updatedAt: now.addingTimeInterval(-1)
             ),
         ], now: now))
+        .preferredColorScheme(.dark)
 }
 
 #Preview("Same folder name — separate full paths") {
@@ -1045,3 +1051,4 @@ private func previewSession(
             ),
         ], now: now))
 }
+#endif

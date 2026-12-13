@@ -25,6 +25,22 @@ struct IOKitClamshellMonitor: ClamshellMonitoring, Sendable {
     }
 }
 
+struct IOKitSleepDisabledMonitor: Sendable {
+    func currentSleepDisabled() -> Bool? {
+        guard let matching = IOServiceMatching("IOPMrootDomain") else { return nil }
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, matching)
+        guard service != IO_OBJECT_NULL else { return nil }
+        defer { IOObjectRelease(service) }
+
+        return IORegistryEntryCreateCFProperty(
+            service,
+            "SleepDisabled" as CFString,
+            kCFAllocatorDefault,
+            0
+        )?.takeRetainedValue() as? Bool
+    }
+}
+
 struct CoreGraphicsActiveDisplayMonitor: ActiveDisplayMonitoring, Sendable {
     func currentDisplayTopology() -> ActiveDisplayTopologyReading {
         var count: UInt32 = 0

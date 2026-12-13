@@ -1,6 +1,6 @@
 # Privacy and local data
 
-Let It Brew has no account, cloud service, or telemetry. Session detection and
+Snoozy has no account, cloud service, or telemetry. Session detection and
 state stay on the Mac.
 
 ## What session records contain
@@ -19,24 +19,25 @@ should stay awake:
 The process ID is used to bring the session's terminal, editor, or agent app
 forward when you click its menu row, to ignore a Waiting session whose agent
 has exited, and to find the app whose input can answer an approval that sends
-no hook. Let It Brew reads each ancestor's process ID, parent ID, and short
+no hook. Snoozy reads each ancestor's process ID, parent ID, and short
 command name, never its arguments or environment. When no ancestor is a regular
 app, as with a terminal host that runs detached from its app, it also reads
 the executable path of the process at the root of that chain to find the app
 bundle that holds it, when you click a row and while such an approval waits.
 That path is not stored.
 
-`notification_type` is structural metadata. Let It Brew does not decode or
+`notification_type` is structural metadata. Snoozy does not decode or
 record notification prose, prompts, responses, reasoning, tool inputs, tool
 outputs, other tool details, or final assistant text. Only `tool_name` is reduced
 to the semantic activity token. Question text and approval details are never
 read; a Waiting record says only whether it waits for an answer or an approval.
 
-To tell whether a Claude, Copilot, Gemini, or Qwen prompt you approved is
-running, the app reads which processes that agent started, with each one's
-process group and start time, from the macOS process table. It reads no
-command lines, keys, clicks, or positions, needs no permission, and stores
-nothing. It does this only while such a prompt is waiting.
+To tell whether a Claude, Copilot, Qwen, or grok (Grok Build's terminal tool)
+prompt you approved is running, the app reads which processes that agent
+started, with each one's process group and start time, from the macOS process
+table. It reads no command lines, keys, clicks, or positions, needs no
+permission, and stores nothing. It does this only while such a prompt is
+waiting.
 
 GitHub Copilot CLI records Esc in its session log but sends no hook for it. While
 a Copilot turn is active, the app therefore reads the last 256 KB of that
@@ -47,11 +48,12 @@ the log is stored.
 Nothing from session records is uploaded, except the alert text that phone
 alerts send once you set them up. See [Alerts](#alerts).
 
-Let It Brew checks GitHub for published release metadata about 30 seconds after
+Snoozy checks GitHub for published release metadata about 30 seconds after
 launch, no more than once every 24 hours. A manual check can also be started
-from About. These requests include the app version in the HTTP User-Agent but
-no agent names, project paths, prompts, code, repository contents, or session
-records. Downloads begin only after you confirm an available update.
+from **Settings → General → Check for Updates…**. These requests include the
+app version in the HTTP User-Agent but no agent names, project paths, prompts,
+code, repository contents, or session records. Downloads begin only after you
+confirm an available update.
 
 ## Alerts
 
@@ -59,14 +61,17 @@ Alerts are off by default. Desktop alerts are macOS notifications shown on this
 Mac and send nothing over the network.
 
 Phone alerts make the only outbound request besides the update check. Nothing
-is sent until you choose Set Up under **Settings → Alerts → On your phone** and
-press Send Test. Set Up generates a private random topic on the Mac,
-`letitbrew-` followed by 16 random lowercase letters and digits, and draws its
-QR code locally. Requests go only to the server you chose, `https://ntfy.sh` by
+is sent until you choose Set Up… next to **Phone alerts** in
+**Settings → Alerts** and press Send test. Set Up generates a private random
+topic on the Mac, three words from the BIP39 English word list and four digits
+(about 46 bits), and draws its Android QR code (an `ntfy://` link) locally. A
+topic you already have is kept until you choose New Topic… in Advanced, which
+makes a fresh one on the Mac the same way; alerts then pause until you press
+Send test again. Requests go only to the server you chose, `https://ntfy.sh` by
 default, and only over HTTPS. On a public server such as ntfy.sh, anyone who
 knows the topic can read its alerts, so keep the topic private.
 
-Each alert, and each Send Test, is one HTTPS `POST` to the server root with a
+Each alert, and each test, is one HTTPS `POST` to the server root with a
 JSON body:
 
 ```http
@@ -74,9 +79,9 @@ POST https://ntfy.sh/
 Content-Type: application/json
 
 {
-  "topic": "letitbrew-k3v9q2m7x1c8d4fz",
+  "topic": "maple-river-stone-4821",
   "title": "Claude Code needs you",
-  "message": "letitbrew · Waiting for your approval"
+  "message": "snoozy · Waiting for your approval"
 }
 ```
 
@@ -92,7 +97,7 @@ The title and message are the alert's text and nothing else. They can contain:
 - the project folder's name, the last part of its path, never the full path;
 - for a held command, only the program's name, such as `npm` for
   `npm run build` or `psql` for `/usr/local/bin/psql`, without its folder or
-  arguments, or `Process <pid>` for `letitbrew hold --pid`;
+  arguments, or `Process <pid>` for `snoozy hold --pid`;
 - whether the agent waits for an answer or an approval, how many minutes the
   work ran, and whether a held command succeeded or failed; and
 - for a power or Wi-Fi alert, which rule stopped the hold, such as "Battery
@@ -101,39 +106,45 @@ The title and message are the alert's text and nothing else. They can contain:
 With Hide project names on, the folder name is left out and a held command is
 called "A held command". Alerts never include prompts, questions, responses,
 reasoning, tool names, tool inputs or outputs, file contents, or a held
-command's arguments. The Send Test message is "Let It Brew test" and "Phone
+command's arguments. The test message is "Snoozy test" and "Phone
 alerts are working."
 
 ## Local storage and agent configuration
 
 | Location | Contents |
 |---|---|
-| `~/Library/Application Support/LetItBrew/sessions/` | Records for observed local sessions. |
-| `~/Library/Application Support/LetItBrew/holds/` | One record per running `letitbrew hold`: the process ID, the command line (shortened) or the PID it waits for, and its start time. Removed when the hold ends. |
-| `~/Library/Application Support/LetItBrew/hold-results/` | One record per finished `letitbrew hold -- <command>`: its hold record, when it ended, and its exit status, used for the finished alert. Removed once the app has read it, or at the next launch if the app was not running. |
-| `~/Library/Application Support/LetItBrew/manual-session.json` | The running manual keep-awake session: when it started, its deadline, and the boot it belongs to. Removed when it ends. |
-| `~/Library/Application Support/LetItBrew/` | Connection registry, lease, and recovery state. |
-| `/Library/Application Support/LetItBrew/` | Background-service recovery state for the system-wide sleep setting, and the per-source energy mode recorded before closed-lid Low Power Mode. |
-| macOS user defaults | Pause, battery threshold, connected-power-only, Low Power Mode, closed-lid Low Power Mode, display-sleep, closed-lid, Launch at Login, and menu-bar icon preferences. |
+| `~/Library/Application Support/Snoozy/sessions/` | Records for observed local sessions, each with a lock file. An ended session leaves only its ID and end time. While it runs, the app deletes records, ended sessions and their lock files a day after the session's last event. It checks at launch and every hour. |
+| `~/Library/Application Support/Snoozy/holds/` | One record per running `snoozy hold`: the process ID, the command line (shortened) or the PID it waits for, and its start time. Removed when that `snoozy hold` ends. |
+| `~/Library/Application Support/Snoozy/hold-results/` | One record per finished `snoozy hold -- <command>`: its hold record, when it ended, and its exit status, used for the finished alert. Removed once the app has read it, or at the next launch if the app was not running. |
+| `~/Library/Application Support/Snoozy/manual-session.json` | The running manual keep-awake session: when it started, its deadline, and the boot it belongs to. Removed when it ends. |
+| `~/Library/Application Support/Snoozy/` | Connection registry. |
+| `/Library/Application Support/Snoozy/` | Closed-lid service recovery state for the system-wide sleep setting, and the per-source energy mode recorded before closed-lid Low Power Mode. |
+| `~/Library/Caches/com.ruban24.snoozy/Updates/` | One folder per update: the downloaded DMG and checksum, the app staged from it, a log, and the result. Removed after a successful update, or when you dismiss a failed update's report. |
+| `/Applications/.snoozy-upgrade.*` | A copy of the previous or the new app, kept only when an update could not finish replacing the app, so you can recover it. |
+| `/usr/local/bin/snoozy` | A link to the `snoozy` command, only if you install it from **Settings → General**. |
+| macOS notification settings | Whether Snoozy may show desktop alerts, once you allow them. macOS stores this choice. |
+| macOS user defaults | Pause (`snoozyPaused`), closed-lid (`keepWorkingWithLidClosed`), the power rules (`batteryFloor`, `onlyWhileConnectedToPower`, `respectLowPowerMode`, `useLowPowerModeWithLidClosed`, `allowDisplaysToSleep`), Launch at Login (`launchAtLogin`), the look and where Snoozy sits (`snoozyLook`, `snoozyHome`), the connected agents (`connectedAgentIDsV2`), the sessions you chose to stop tracking, by agent and session ID (`sessionTrackingSuppressionsV1`), Welcome progress (`welcomeFlowDone`, `welcomeFlowStep`), the last update check and any newer release it found (`automaticUpdateSnapshotV1`), and the closed-lid service build that last answered and that Snoozy last restarted on its own (`daemonRecoveryLastHealthyIdentityV1`, `daemonRecoveryAutomaticAttemptIdentityV1`). |
 | macOS user defaults (alerts) | Alert switches (`desktopAlerts`, `needsYouAlerts`, `finishedAlerts`, `stoppedForPowerAlerts`, `wifiDroppedAlerts`, `hideProjectNamesInAlerts`), the dismissed menu tip (`alertsTipDismissed`), and the phone alert setup: on or off (`phoneAlertsOn`), `alwaysSendToPhone`, the ntfy topic (`ntfyTopic`) and server (`ntfyServer`), and when a test was last sent (`ntfyTestSentAt`, `ntfyTestSent`). |
-| Login Keychain item "Let It Brew ntfy access token" (service `com.ruban24.letitbrew.ntfy`) | The ntfy access token, only if you set one in Advanced. |
-| `~/Library/Application Support/LetItBrew/agent-hook-targets.json` | The exact user-scoped configuration targets that Let It Brew owns. |
-| `~/.claude/settings.json` | Claude Code user settings. Only Let It Brew-owned hook entries are changed after its watched switch is turned on. |
-| `~/.codex/hooks.json` | Default Codex hook file. When `CODEX_HOME` is set, Let It Brew uses `<CODEX_HOME>/hooks.json`. |
-| `~/.config/opencode/plugins/letitbrew.js` | Default OpenCode plugin. When `OPENCODE_CONFIG_DIR` is set, Let It Brew uses `<OPENCODE_CONFIG_DIR>/plugins/letitbrew.js`. |
-| `~/.copilot/hooks/letitbrew.json` | Default GitHub Copilot CLI hook file. When `COPILOT_HOME` is set, Let It Brew uses `<COPILOT_HOME>/hooks/letitbrew.json`. |
-| `~/.cursor/hooks.json` | Cursor user hooks. Only Let It Brew-owned entries are changed. |
-| `~/.gemini/settings.json` | Gemini CLI user settings. Only Let It Brew-owned hook entries are changed. When `GEMINI_CLI_HOME` is set, Let It Brew uses `<GEMINI_CLI_HOME>/.gemini/settings.json`. |
-| `~/.qwen/settings.json` | Qwen Code user settings. Only Let It Brew-owned hook entries are changed. When `QWEN_HOME` is set, Let It Brew uses `<QWEN_HOME>/settings.json`. |
-| `~/.kimi-code/config.toml` | Kimi Code configuration. Only Let It Brew-owned `[[hooks]]` tables are changed. When `KIMI_CODE_HOME` is set, Let It Brew uses `<KIMI_CODE_HOME>/config.toml`. |
+| Login Keychain item "Snoozy ntfy access token" (service `com.ruban24.snoozy.ntfy`) | The ntfy access token, only if you set one in Advanced. |
+| `~/Library/Application Support/Snoozy/agent-hook-targets.json` | The exact user-scoped configuration targets that Snoozy owns. |
+| `~/.claude/settings.json` | Claude Code user settings. Only Snoozy-owned hook entries are changed after its watched switch is turned on. |
+| `~/.codex/hooks.json` | Default Codex hook file. When `CODEX_HOME` is set, Snoozy uses `<CODEX_HOME>/hooks.json`. |
+| `~/.config/opencode/plugins/snoozy.js` | Default OpenCode plugin. When `OPENCODE_CONFIG_DIR` is set, Snoozy uses `<OPENCODE_CONFIG_DIR>/plugins/snoozy.js`. |
+| `~/.copilot/hooks/snoozy.json` | Default GitHub Copilot CLI hook file. When `COPILOT_HOME` is set, Snoozy uses `<COPILOT_HOME>/hooks/snoozy.json`. |
+| `~/.pi/agent/extensions/snoozy.ts` | Default Pi extension, owned whole by Snoozy. When `PI_CODING_AGENT_DIR` is set, Snoozy uses `<PI_CODING_AGENT_DIR>/extensions/snoozy.ts`. |
+| `~/.cursor/hooks.json` | Grok Build desktop app user hooks. Only Snoozy-owned entries are changed. |
+| `~/.grok/hooks/snoozy.json` | Grok Build's grok hook file, owned whole by Snoozy. Written when you connect Grok Build, and kept current while grok's folder exists. When `GROK_HOME` is set, Snoozy uses `<GROK_HOME>/hooks/snoozy.json`. |
+| `~/.gemini/config/hooks.json` | Antigravity hooks. Only the `snoozy` bundle is changed. |
+| `~/.qwen/settings.json` | Qwen Code user settings. Only Snoozy-owned hook entries are changed. When `QWEN_HOME` is set, Snoozy uses `<QWEN_HOME>/settings.json`. |
+| `~/.kimi-code/config.toml` | Kimi Code configuration. Only Snoozy-owned `[[hooks]]` tables are changed. When `KIMI_CODE_HOME` is set, Snoozy uses `<KIMI_CODE_HOME>/config.toml`. |
 
 `OPENCODE_CONFIG_DIR` selects an additional explicit configuration directory.
 It does not replace OpenCode's standard configuration roots or other plugins.
 
-Agent connections are opt-in. Let It Brew writes no hook configuration until you
+Agent connections are opt-in. Snoozy writes no hook configuration until you
 turn on that agent's watched switch. It records the exact selected target so a
 later environment change cannot redirect the connection. Turning the watched
-switch off removes only the entry or plugin Let It Brew owns.
+switch off removes only the entry or plugin Snoozy owns.
 
 Malformed, unreadable, foreign, or unowned configuration is left alone and
 reported as **Action needed**. Project, team, enterprise, and unrelated plugin
@@ -141,9 +152,15 @@ scopes are not changed.
 
 ## Removing local data
 
-The supported uninstall action under **Settings → About** disconnects Let It
-Brew's agent integrations, removes its settings and session records, unregisters
-the background service, and moves the app to the Trash. It also deletes the
+The supported uninstall action under **Settings → About** disconnects Snoozy's
+agent integrations, removes its settings and session records, unregisters
+the closed-lid service, and moves the app to the Trash. It also deletes the
 ntfy access token from the Keychain. If the app will not launch, follow
 [Uninstalling by hand](UNINSTALL.md) in the documented order, then delete the
-"Let It Brew ntfy access token" item in Keychain Access if you set one.
+"Snoozy ntfy access token" item in Keychain Access if you set one.
+
+Uninstall does not remove the update folder in `~/Library/Caches`, a copy left
+in `/Applications/.snoozy-upgrade.*`, the `/usr/local/bin/snoozy` link, or the
+closed-lid service's folder in `/Library/Application Support`. See
+[What uninstall leaves behind](UNINSTALL.md#what-uninstall-leaves-behind) to
+remove them by hand.

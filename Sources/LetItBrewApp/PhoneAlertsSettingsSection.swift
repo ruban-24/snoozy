@@ -1,11 +1,105 @@
+import AppKit
 import LetItBrewAppCore
 import SwiftUI
 
+struct PhoneAlertsSummaryRow: View {
+    @ObservedObject var phone: PhoneAlerts
+    let openSetup: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if phone.isOn {
+                Button(action: openSetup) { label }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows the phone alert setup")
+            } else {
+                label
+            }
+
+            Spacer(minLength: 0)
+
+            if phone.isWorking {
+                Button(phone.sendTestTitle) { phone.sendTest() }
+                    .buttonStyle(.bordered)
+                    .disabled(phone.testState == .sending)
+            } else if phone.isOn {
+                Button("Continue Setup…", action: openSetup)
+                    .buttonStyle(.borderedProminent)
+            } else if phone.configuration == nil {
+                Button("Set Up…") {
+                    phone.setUp()
+                    openSetup()
+                }
+                .buttonStyle(.bordered)
+            }
+
+            if phone.configuration != nil {
+                Toggle("Phone alerts", isOn: Binding(
+                    get: { phone.isOn },
+                    set: { on in
+                        if on {
+                            phone.setUp()
+                            if !phone.isWorking { openSetup() }
+                        } else if phone.isWorking {
+                            phone.turnOff()
+                        } else {
+                            phone.cancel()
+                        }
+                    }
+                ))
+                .settingsSwitch()
+            }
+        }
+        .settingsRowPadding()
+    }
+
+    private var label: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    Text("Phone alerts")
+                        .settingsType(13)
+                    if phone.isOn {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .accessibilityHidden(true)
+                    }
+                }
+                .foregroundStyle(SnoozyColors.ink)
+                status
+                    .settingsType(11.5)
+                    .foregroundStyle(SnoozyColors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var status: Text {
+        if phone.testState == .failed, let configuration = phone.configuration {
+            return Text(phone.testFailureMessage(configuration))
+        }
+        if phone.isWorking {
+            return Text("On · through ntfy · last test sent \(phone.testSentTime)")
+        }
+        if phone.isOn {
+            return Text("Setting up · waiting for a test to arrive")
+        }
+        if phone.configuration != nil {
+            return Text("Off · through ntfy")
+        }
+        return Text("Get alerts through the free ntfy app.")
+    }
+}
+
 struct PhoneAlertsSettingsSection: View {
     @ObservedObject var phone: PhoneAlerts
+    let done: () -> Void
     @State private var serverText = ""
     @State private var tokenText = ""
-    @State private var advancedExpanded = false
+    @State private var isTopicRevealed = false
+    @State private var didCopyTopic = false
+    @State private var confirmsNewTopic = false
     @FocusState private var focusedField: Field?
 
     private enum Field {
@@ -14,203 +108,286 @@ struct PhoneAlertsSettingsSection: View {
     }
 
     var body: some View {
-        Section {
-            if phone.isOn, let configuration = phone.configuration {
-                if phone.isWorking {
-                    working(configuration)
-                } else {
-                    settingUp(configuration)
+        SettingsPaneScroll(topInset: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                backButton
+                if let configuration = phone.configuration {
+                    setupSteps(configuration)
                 }
-            } else {
-                notSetUp
             }
-        } header: {
-            Text("On your phone")
-        } footer: {
-            if !phone.isWorking {
-                Text("Phone alerts go out only when you're away from your Mac.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+
+            if phone.configuration != nil {
+                if phone.isWorking {
+                    SettingsGroup {
+                        SettingsToggleRow(
+                            title: "Always send to phone",
+                            subtitle: "Otherwise only when the lid is closed, the screen is locked, or you've been away for 5 minutes.",
+                            isOn: $phone.alwaysSendToPhone
+                        )
+                    }
+                }
+
+                SettingsGroup(title: "Advanced") {
+                    SettingsRow(title: "Server") {
+                        TextField("Server", text: $serverText, prompt: Text(NtfyServer.default.absoluteString))
+                            .focused($focusedField, equals: .server)
+                            .onSubmit(commitServer)
+                            .modifier(AdvancedFieldStyle())
+                    }
+                    SettingsRowDivider()
+                    SettingsRow(title: "Access token", subtitle: "Only for your own server. Snoozy stores it in Keychain.") {
+                        SecureField("Access token", text: $tokenText, prompt: Text(verbatim: ""))
+                            .focused($focusedField, equals: .token)
+                            .onSubmit(commitToken)
+                            .modifier(AdvancedFieldStyle())
+                            .accessibilityHint("Optional")
+                            .overlay(alignment: .trailing) {
+                                if tokenText.isEmpty {
+                                    Text("Optional")
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(SnoozyColors.secondaryText)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                    }
+                    SettingsRowDivider()
+                    SettingsRow(title: "New topic", subtitle: "If someone else saw your topic, make a new one and subscribe to it in ntfy.") {
+                        Button("New Topic…") { confirmsNewTopic = true }
+                            .buttonStyle(.bordered)
+                    }
+                }
+
+                HStack(spacing: 24) {
+                    SettingsNote(text: "Phone alerts go out only when you are away from your Mac, unless you choose Always send to phone.")
+                    if phone.isWorking {
+                        Button("Turn Off") { phone.turnOff() }
+                            .buttonStyle(.bordered)
+                    } else {
+                        Button(phone.hasSentTest ? "Turn Off" : "Cancel") { phone.cancel() }
+                            .buttonStyle(.bordered)
+                    }
+                }
+                .padding(.top, -6)
             }
         }
+        .defaultFocus($focusedField, nil)
+        .confirmationDialog("Make a new topic?", isPresented: $confirmsNewTopic) {
+            Button("New Topic") { phone.replaceTopic() }
+        } message: {
+            Text("Alerts stop going to your current topic. Subscribe to the new one in ntfy, then send a test.")
+        }
         .onAppear(perform: loadFields)
-        .onChange(of: phone.topic) { loadFields() }
+        .onDisappear { isTopicRevealed = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
+            isTopicRevealed = false
+        }
+        .onChange(of: phone.topic) {
+            isTopicRevealed = false
+            loadFields()
+        }
         .onChange(of: phone.token) { tokenText = phone.token ?? "" }
         .onChange(of: focusedField) { previous, _ in
             if previous == .server { commitServer() }
             if previous == .token { commitToken() }
         }
+        .task(id: didCopyTopic) {
+            guard didCopyTopic else { return }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { didCopyTopic = false }
+        }
     }
 
-    private var notSetUp: some View {
-        statusRow(
-            Text("Get alerts on your phone through the free ntfy app."),
-            button: Button("Set Up") { phone.setUp() }
-        )
+    private var backButton: some View {
+        Button(action: done) {
+            HStack(spacing: 3) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 14)
+                Text("Alerts")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(SnoozyColors.ink)
+            .frame(height: 28)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back to Alerts")
+    }
+
+    private func setupSteps(_ configuration: NtfyConfiguration) -> some View {
+        SettingsGroup(title: phone.isWorking ? "Phone alerts" : "Set up phone alerts") {
+            step(1, title: "Get the free ntfy app") {
+                SettingsNote(text: "Download it from the App Store or Google Play.")
+                    .padding(.top, 3)
+            }
+            SettingsRowDivider()
+            step(2, title: "In ntfy, tap + and enter this topic") {
+                topic(configuration)
+            }
+            SettingsRowDivider()
+            step(3, title: "Send a test") {
+                HStack(spacing: 10) {
+                    sendTestButton
+                    testStatus(configuration)
+                }
+                .padding(.top, 7)
+            }
+        }
+    }
+
+    private func step<Content: View>(
+        _ number: Int,
+        title: String,
+        @ViewBuilder _ content: () -> Content
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(number)")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(SnoozyColors.menuAccent))
+                .accessibilityLabel("Step \(number)")
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SnoozyColors.ink)
+                    .frame(height: 22)
+                content()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .settingsRowPadding()
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
-    private func settingUp(_ configuration: NtfyConfiguration) -> some View {
-        statusRow(
-            testFailure(configuration) ?? Text("Waiting for a test to arrive…"),
-            button: Button(phone.hasSentTest ? "Turn Off" : "Cancel") { phone.cancel() }
-        )
-
-        HStack(alignment: .top, spacing: 14) {
-            qrCode(configuration, size: 92)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("1. Install ntfy on your phone")
-                    .fontWeight(.medium)
-                Text("Free on the App Store and Google Play.")
-                    .foregroundStyle(.secondary)
-                Text("2. Scan this code with it")
-                    .fontWeight(.medium)
-                    .padding(.top, 6)
-                Text("It subscribes to your private topic:")
-                    .foregroundStyle(.secondary)
-                topicRow(configuration.topic, topic: configuration.topic)
-                iPhoneHint
-                sendTestButton
-                    .buttonStyle(.borderedProminent)
-                    .padding(.top, 8)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.vertical, 4)
-
-        Text("Advanced")
-        advancedFields
-    }
-
-    @ViewBuilder
-    private func working(_ configuration: NtfyConfiguration) -> some View {
-        statusRow(
-            testFailure(configuration) ?? workingStatus,
-            button: Button("Turn Off") { phone.turnOff() }
-        )
-
-        HStack(alignment: .top, spacing: 14) {
-            qrCode(configuration, size: 64)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Subscribe another phone by scanning this code in the ntfy app.")
-                    .foregroundStyle(.secondary)
-                topicRow(configuration.displayAddress, topic: configuration.topic)
-                iPhoneHint
-                sendTestButton
-                    .padding(.top, 6)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.vertical, 4)
-
-        Toggle(isOn: $phone.alwaysSendToPhone) {
-            Text("Always send to phone")
-            Text("Otherwise only when the lid is closed, the screen is locked, or you've been away for 5 minutes.")
-        }
-
-        DisclosureGroup(isExpanded: $advancedExpanded) {
-            advancedFields
-        } label: {
-            HStack {
-                Text("Advanced")
-                Spacer()
-                Text(NtfyServer.displayHost(phone.server))
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func statusRow(_ status: Text, button: Button<Text>) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Phone alerts")
-                status
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            button
-        }
-    }
-
-    private func topicRow(_ shown: String, topic: String) -> some View {
-        HStack(spacing: 6) {
-            Text(shown)
-                .monospaced()
-                .textSelection(.enabled)
-            Button("Copy") {
+    private func topic(_ configuration: NtfyConfiguration) -> some View {
+        let display = PhoneTopicDisplay(topic: configuration.topic, isRevealed: isTopicRevealed)
+        HStack(spacing: 8) {
+            topicField(display)
+            Button {
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(topic, forType: .string)
+                didCopyTopic = NSPasteboard.general.setString(configuration.topic, forType: .string)
+            } label: {
+                Label(didCopyTopic ? "Copied" : "Copy", systemImage: didCopyTopic ? "checkmark" : "square.on.square")
             }
-            .controlSize(.small)
-            .accessibilityLabel("Copy topic")
+            .buttonStyle(.bordered)
+            .accessibilityHint("Copies the topic")
         }
+        .padding(.vertical, 8)
+        SettingsNote(text: serverNote(configuration))
+        HStack(spacing: 12) {
+            qrCode(configuration)
+            SettingsNote(text: display.androidNote)
+        }
+        .padding(.top, 12)
     }
 
-    private var iPhoneHint: some View {
-        Text("On iPhone, open ntfy, tap +, and paste this topic.")
-            .font(.callout)
-            .foregroundStyle(.secondary)
+    private func topicField(_ display: PhoneTopicDisplay) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return HStack(spacing: 0) {
+            Group {
+                if isTopicRevealed {
+                    Text(display.text).textSelection(.enabled)
+                } else {
+                    Text(display.text)
+                }
+            }
+            .font(.system(size: 12, design: .monospaced))
+            .foregroundStyle(SnoozyColors.ink)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(display.spokenTopic)
+            Button {
+                isTopicRevealed.toggle()
+            } label: {
+                Image(systemName: isTopicRevealed ? "eye.slash" : "eye")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(SnoozyColors.secondaryText)
+                    .frame(width: 32, height: 30)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(display.toggleLabel)
+            .accessibilityLabel(display.toggleLabel)
+        }
+        .padding(.leading, 11)
+        .padding(.trailing, 3)
+        .frame(height: 32)
+        .background(shape.fill(SnoozyColors.inset))
+        .overlay(shape.strokeBorder(SnoozyColors.edge, lineWidth: 0.5).allowsHitTesting(false))
     }
 
-    private var workingStatus: Text {
-        let time = (phone.testSentAt ?? Date()).formatted(date: .omitted, time: .shortened)
-        return Text(Image(systemName: "circle.fill")).font(.system(size: 7)).foregroundColor(.green)
-            + Text(" Working · test sent at \(time)")
+    private func serverNote(_ configuration: NtfyConfiguration) -> String {
+        let server = configuration.server == NtfyServer.default
+            ? "Use ntfy.sh as the server."
+            : "Choose \(NtfyServer.displayHost(configuration.server)) as the server in ntfy."
+        return "\(server) Keep the topic private. Anyone with it can read your alerts."
     }
 
-    private func testFailure(_ configuration: NtfyConfiguration) -> Text? {
-        guard phone.testState == .failed else { return nil }
-        return Text("The test didn't reach \(NtfyServer.displayHost(configuration.server)). Check your connection and try again.")
+    @ViewBuilder
+    private func testStatus(_ configuration: NtfyConfiguration) -> some View {
+        if phone.testState == .failed {
+            SettingsWarning(text: phone.testFailureMessage(configuration))
+        } else {
+            HStack(spacing: 6) {
+                if phone.testState == .sending {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .accessibilityHidden(true)
+                    Text("Sending the test…")
+                } else if phone.isWorking {
+                    SettingsStatusDot(color: SnoozyColors.connected)
+                    Text("Working · test sent at \(phone.testSentTime)")
+                } else {
+                    SettingsStatusDot(color: SnoozyColors.moon, rim: SettingsStyle.waitingRim)
+                    Text("Waiting for the test to arrive…")
+                }
+            }
+            .settingsType(12)
+            .foregroundStyle(SnoozyColors.secondaryText)
+        }
     }
 
     private var sendTestButton: some View {
-        Button(phone.testState == .sending ? "Sending…" : "Send Test") {
-            commitServer()
-            commitToken()
+        Button(phone.sendTestTitle) {
+            if !phone.setFields(server: serverText, token: tokenText) {
+                serverText = phone.server.absoluteString
+            }
+            tokenText = phone.token ?? ""
             phone.sendTest()
         }
+        .buttonStyle(.borderedProminent)
         .disabled(phone.testState == .sending)
     }
 
-    private func qrCode(_ configuration: NtfyConfiguration, size: CGFloat) -> some View {
+    @ViewBuilder
+    private func qrCode(_ configuration: NtfyConfiguration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         Group {
-            if let image = NtfyQRCode.image(for: configuration.topicURL) {
+            if !isTopicRevealed {
+                Image(systemName: "lock")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(SnoozyColors.secondaryText)
+                    .frame(width: 78, height: 78)
+                    .background(shape.fill(SnoozyColors.inset))
+                    .accessibilityHidden(true)
+            } else if let image = NtfyQRCode.image(for: configuration.androidSubscribeLink) {
                 Image(nsImage: image)
                     .interpolation(.none)
                     .resizable()
-                    .padding(5)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 6))
+                    .padding(6)
+                    .frame(width: 78, height: 78)
+                    .background(shape.fill(.white))
+                    .accessibilityLabel("QR code that opens your topic in ntfy on Android")
             } else {
-                RoundedRectangle(cornerRadius: 6).fill(.quaternary)
+                shape.fill(.quaternary)
+                    .frame(width: 78, height: 78)
+                    .accessibilityHidden(true)
             }
         }
-        .frame(width: size, height: size)
-        .accessibilityLabel("QR code for your ntfy topic")
-    }
-
-    @ViewBuilder
-    private var advancedFields: some View {
-        LabeledContent("Server") {
-            TextField("Server", text: $serverText, prompt: Text(NtfyServer.default.absoluteString))
-                .labelsHidden()
-                .focused($focusedField, equals: .server)
-                .onSubmit(commitServer)
-                .frame(maxWidth: 220)
-        }
-        .padding(.leading, 16)
-
-        LabeledContent {
-            SecureField("Access token", text: $tokenText, prompt: Text("Optional"))
-                .labelsHidden()
-                .focused($focusedField, equals: .token)
-                .onSubmit(commitToken)
-                .frame(maxWidth: 220)
-        } label: {
-            Text("Access token")
-            Text("Only for your own server. Kept in your Keychain.")
-        }
-        .padding(.leading, 16)
+        .overlay(shape.strokeBorder(SnoozyColors.edge, lineWidth: 1))
     }
 
     private func loadFields() {
@@ -226,5 +403,31 @@ struct PhoneAlertsSettingsSection: View {
 
     private func commitToken() {
         phone.setToken(tokenText)
+    }
+}
+
+private struct AdvancedFieldStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .labelsHidden()
+            .textFieldStyle(.plain)
+            .multilineTextAlignment(.trailing)
+            .font(.system(size: 12.5))
+            .foregroundStyle(SnoozyColors.ink)
+            .frame(width: 205, height: 28)
+    }
+}
+
+private extension PhoneAlerts {
+    var sendTestTitle: String {
+        testState == .sending ? "Sending…" : "Send test"
+    }
+
+    var testSentTime: String {
+        (testSentAt ?? Date()).formatted(date: .omitted, time: .shortened)
+    }
+
+    func testFailureMessage(_ configuration: NtfyConfiguration) -> String {
+        "The test didn't reach \(NtfyServer.displayHost(configuration.server)). Check your connection and try again."
     }
 }
