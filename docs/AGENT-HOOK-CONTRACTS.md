@@ -16,7 +16,7 @@ see [GitHub Copilot CLI](#github-copilot-cli).
 
 Every adapter reduces to Working, Waiting, and Idle. A Waiting session releases
 the hold. Waits whose answer sends a hook resume through that hook; Claude,
-Copilot, and Qwen approvals, which send none, hold while the approved
+Copilot, Qwen, and grok approvals, which send none, hold while the approved
 command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
 
 ## Claude Code
@@ -303,7 +303,7 @@ and sessions carry over. A connection covers two files: the desktop app's
   holds our marker. While Grok Build is not connected that replay is left alone,
   because it is the only hold those sessions have, so they keep appearing as Claude
   Code. Observed on `cursor-agent` with real settings: connected shows only a
-  Cursor row, and not connected shows only a Claude Code row.
+  Grok Build row, and not connected shows only a Claude Code row.
 - These commands also carry the grok guard below, after the `{"continue":true}`
   reply, so a prompt is never held up.
 

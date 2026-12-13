@@ -35,10 +35,10 @@ listed as **Working**. Snoozy lets the Mac sleep when a session becomes Idle,
 the app is paused, or a battery, thermal, or power-status safety gate requires
 the Mac to sleep.
 
-**A session stays Working after the agent stops.** Choose **Stop Watching** for
-that session to release it immediately. Snoozy relies on lifecycle hooks,
-so a missing terminal event can leave a record Working until the 12-hour stale
-record backstop removes it.
+**A session stays Working after the agent stops.** Point at the session in the
+menu and choose **Stop tracking** to release it immediately. Snoozy relies on
+lifecycle hooks, so a missing terminal event can leave a record Working until
+the 12-hour stale record backstop removes it.
 
 **Closed-lid support is unavailable.** Confirm Snoozy is running directly
 from the Applications folder, such as `/Applications/Snoozy.app`. Then check

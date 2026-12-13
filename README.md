@@ -195,17 +195,17 @@ alert sends.
 
 ### Phone alerts
 
-1. In Settings → Alerts, choose Set Up under On your phone. It shows your
-   topic: three easy words and four digits, such as `maple-otter-quiet-4821`.
+1. In Settings → Alerts, choose Set Up… next to Phone alerts. It shows your
+   topic: three easy words and four digits, such as `maple-river-stone-4821`.
 2. Get the free ntfy app on your phone. In ntfy, tap + and type the topic
    exactly, leaving the server as ntfy.sh. On Android you can scan the QR
    code instead.
-3. Press Send Test. Phone alerts start once the test reaches the server.
+3. Press Send test. Phone alerts start once the test reaches the server.
 4. If you run your own ntfy server, set its URL and access token in Advanced,
-   then press Send Test again. In the ntfy app, add the same server and login.
-5. If someone else may have seen your topic, choose New Topic in Advanced.
+   then press Send test again. In the ntfy app, add the same server and login.
+5. If someone else may have seen your topic, choose New Topic… in Advanced.
    Alerts stop going to the old topic. Subscribe to the new one in ntfy and
-   press Send Test again.
+   press Send test again.
 
 Phone alerts go out only when you are away: the lid is closed, the screen is
 locked, or you have not used the keyboard or mouse for 5 minutes. A closed lid
