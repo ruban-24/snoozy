@@ -5,11 +5,11 @@ public enum ClaudeHooks {
 
     public static let events = [
         "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
-        "PermissionRequest", "Notification", "PreCompact", "PostCompact",
+        "PostToolUseFailure", "PermissionRequest", "Notification", "PreCompact", "PostCompact",
         "SubagentStart", "SubagentStop", "Stop", "StopFailure", "SessionEnd",
     ]
 
-    static let matcherEvents: Set<String> = ["PreToolUse", "PostToolUse"]
+    static let matcherEvents: Set<String> = ["PreToolUse", "PostToolUse", "PostToolUseFailure"]
 
     public static let fallbackCLIPath = "/Applications/Snoozy.app/Contents/Helpers/snoozy"
 

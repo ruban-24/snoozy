@@ -23,10 +23,16 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   https://code.claude.com/docs/en/settings.
 - Mapping: `SessionStart`→SessionStart, `UserPromptSubmit`→UserPromptSubmit,
   `PreToolUse`→PreToolUse, `PostToolUse`→PostToolUse,
+  `PostToolUseFailure`→PostToolUseFailure,
   `PermissionRequest`→PermissionRequest, `Notification`→Notification,
   `PreCompact`→PreCompact, `PostCompact`→PostCompact,
   `SubagentStart`→SubagentStart, `SubagentStop`→SubagentStop,
   `Stop`→Stop, `StopFailure`→StopFailure, `SessionEnd`→SessionEnd.
+- `PostToolUseFailure` returns the session to Working, like `PostToolUse`, so
+  an approved tool that fails ends the approval wait instead of leaving it
+  Waiting until the next tool or `Stop`. With `is_interrupt: true` it is Idle,
+  as for Qwen. Older installs are refreshed to add it the next time Snoozy
+  launches or refreshes its connections.
 - `session_id` is the parent session ID. `agent_id` is the stable child ID
   for subagent hooks and is combined with the parent ID for an independent
   child record.

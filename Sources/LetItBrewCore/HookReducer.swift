@@ -61,7 +61,7 @@ public enum HookReducer {
         case "UserPromptSubmit", "PostToolUse":
             return .set(.working, detail: nil)
         case "PostToolUseFailure":
-            if agent == .qwen {
+            if agent == .qwen || agent == .claude {
                 return isInterrupt ? .set(.idle, detail: nil) : .set(.working, detail: nil)
             }
             return agent == .copilot ? .set(.working, detail: nil) : nil

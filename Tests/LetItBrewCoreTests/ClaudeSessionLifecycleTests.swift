@@ -262,3 +262,18 @@ private let claudeChildID = "v1|6:claude|6:parent|5:child"
         #expect(storage.loadAll().isEmpty)
     }
 }
+
+@Test func claudeApprovedToolThatFailsLeavesTheApprovalWait() throws {
+    try withClaudeLifecycleStorage { storage in
+        try claudeEdge(storage, "UserPromptSubmit", 10)
+        try claudeEdge(storage, "PreToolUse", 11, #""session_id":"parent","tool_name":"Bash""#)
+        try claudeEdge(storage, "Notification", 17, #""session_id":"parent","notification_type":"permission_prompt""#)
+        #expect(storage.load(id: claudeParentID)?.state == .waiting)
+        try claudeEdge(storage, "PostToolUseFailure", 20, #""session_id":"parent","tool_name":"Bash","error":"exit 1""#)
+        let record = try #require(storage.load(id: claudeParentID))
+        #expect(record.state == .working)
+        #expect(record.detail == nil)
+        try claudeEdge(storage, "PostToolUseFailure", 21, #""session_id":"parent","tool_name":"Bash","is_interrupt":true"#)
+        #expect(storage.load(id: claudeParentID)?.state == .idle)
+    }
+}

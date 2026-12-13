@@ -9,7 +9,8 @@ private func reduce(
     source: String? = nil,
     trigger: String? = nil,
     backgroundWork: HookPayload.BackgroundWork = .none,
-    errorRecoverable: Bool? = nil
+    errorRecoverable: Bool? = nil,
+    isInterrupt: Bool = false
 ) -> HookEffect? {
     HookReducer.reduce(
         agent: agent,
@@ -19,7 +20,8 @@ private func reduce(
         source: source,
         trigger: trigger,
         backgroundWork: backgroundWork,
-        errorRecoverable: errorRecoverable
+        errorRecoverable: errorRecoverable,
+        isInterrupt: isInterrupt
     )
 }
 
@@ -171,6 +173,10 @@ private func reduce(
 
 @Test func copilotToolFailureReturnsToWork() {
     #expect(reduce("PostToolUseFailure", agent: .copilot) == .set(.working, detail: nil))
-    #expect(reduce("PostToolUseFailure", agent: .claude) == nil)
     #expect(reduce("PostToolUseFailure", agent: .codex) == nil)
+}
+
+@Test func claudeToolFailureReturnsToWorkUnlessThePersonInterrupted() {
+    #expect(reduce("PostToolUseFailure", agent: .claude) == .set(.working, detail: nil))
+    #expect(reduce("PostToolUseFailure", agent: .claude, isInterrupt: true) == .set(.idle, detail: nil))
 }

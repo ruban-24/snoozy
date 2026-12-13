@@ -130,7 +130,7 @@ grep -q '^// __snoozy_opencode_plugin$' "$TEST_HOME/.config/opencode/plugins/sno
 grep -q '__snoozy_copilot_hook' "$TEST_HOME/.copilot/hooks/snoozy.json"
 node -e '
 const fs=require("fs");
-const cases=[[process.argv[1],"__snoozy_hook",13],[process.argv[2],"__snoozy_codex_hook",12],[process.argv[3],"__snoozy_copilot_hook",10]];
+const cases=[[process.argv[1],"__snoozy_hook",14],[process.argv[2],"__snoozy_codex_hook",12],[process.argv[3],"__snoozy_copilot_hook",10]];
 for (const [file, marker, count] of cases) { const source=fs.readFileSync(file,"utf8"); const found=source.split(marker).length-1; if(found!==count) throw new Error(`${file}: expected ${count} ${marker} entries, got ${found}`) }
 ' "$TEST_HOME/.claude/settings.json" "$TEST_HOME/.codex/hooks.json" "$TEST_HOME/.copilot/hooks/snoozy.json"
 test "$(node "$SCRIPT_DIR/test-opencode-plugin.mjs" "$CLI" "$TEST_HOME/.config/opencode/plugins/snoozy.js")" = "PASS: OpenCode plugin runtime contract"
