@@ -298,13 +298,18 @@ public enum SessionTimeline {
 
 public struct SessionStorage: Sendable {
     private let directory: URL
+    private let lockDeadline: ContinuousClock.Instant?
 
     private static let maxStemLength = 128
     private static let digestHexLength = 16
     private static let tombstoneSuffix = ".tombstone"
 
-    public init(directory: URL = SessionStorage.sessionsDirectory) {
+    public init(
+        directory: URL = SessionStorage.sessionsDirectory,
+        lockDeadline: ContinuousClock.Instant? = nil
+    ) {
         self.directory = directory
+        self.lockDeadline = lockDeadline
     }
 
     public static var applicationSupportDirectory: URL {
@@ -462,7 +467,7 @@ public struct SessionStorage: Sendable {
         defer { close(lockDirectoryFD) }
 
         let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: .seconds(max(0, timeout)))
+        let deadline = lockDeadline ?? clock.now.advanced(by: .seconds(max(0, timeout)))
         let lockName = Self.safeFilename(for: id) + ".lock"
         let lockFD: Int32
         while true {

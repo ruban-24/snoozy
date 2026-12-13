@@ -442,7 +442,12 @@ import Testing
 @Test func concurrentMixedEventsKeepTheGreatestObservationForOneSession() throws {
     let directory = hookUpdaterTempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
-    let storage = SessionStorage(directory: directory)
+    let storage = SessionStorage(
+        directory: directory,
+        lockDeadline: ContinuousClock.now.advanced(
+            by: HookSessionUpdater.lockWaitBudget(agent: .codex, event: "Stop")
+        )
+    )
     let queue = DispatchQueue(label: "HookSessionUpdaterTests.mixed", attributes: .concurrent)
     let group = DispatchGroup()
     let failures = LockedErrors()
@@ -604,6 +609,51 @@ import Testing
     #expect(throws: Never.self) {
         try JSONSerialization.jsonObject(with: data)
     }
+}
+
+@Test func hookWaitsOutAStalledFamilyLockAndKeepsItsObservationTime() throws {
+    let directory = hookUpdaterTempDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let holder = SessionStorage(directory: directory)
+    let parent = hookUpdaterID("stalled", agent: .claude)
+    let payload = HookPayload(sessionId: "stalled", cwd: "/work/app")
+    try HookSessionUpdater.apply(
+        event: "UserPromptSubmit", payload: payload, agent: .claude, agentPID: nil,
+        observedAt: Date(timeIntervalSince1970: 100), storage: holder
+    )
+    let lockHeld = DispatchSemaphore(value: 0)
+    let holderDone = DispatchGroup()
+    let failures = LockedErrors()
+
+    holderDone.enter()
+    DispatchQueue.global().async {
+        defer { holderDone.leave() }
+        do {
+            try holder.withHookFamilyLock(parentID: parent) {
+                lockHeld.signal()
+                usleep(600_000)
+            }
+        } catch {
+            failures.append(error)
+        }
+    }
+    lockHeld.wait()
+
+    let hook = SessionStorage(
+        directory: directory,
+        lockDeadline: ContinuousClock.now.advanced(by: .seconds(5))
+    )
+    try HookSessionUpdater.apply(
+        event: "Stop", payload: payload, agent: .claude, agentPID: nil,
+        observedAt: Date(timeIntervalSince1970: 200), storage: hook
+    )
+    holderDone.wait()
+
+    #expect(failures.values.isEmpty)
+    let record = try #require(holder.load(id: parent))
+    #expect(record.state == .idle)
+    #expect(record.lastEvent == "Stop")
+    #expect(record.eventObservedAt == 200)
 }
 
 @Test func lockDirectoryAndStableLockFileUsePrivateModes() throws {
