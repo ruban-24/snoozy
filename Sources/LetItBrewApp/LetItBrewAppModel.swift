@@ -19,7 +19,6 @@ struct LetItBrewSnapshot: Sendable {
     let power: PowerState
     let clamshell: ClamshellStateReading
     let displays: ActiveDisplayTopologyReading
-    var sleepDisabled: Bool? = nil
     let agentChildren: [AgentChildProcess]
     let now: Date
 }
@@ -2150,7 +2149,6 @@ final class LetItBrewAppModel: ObservableObject {
                 power: IOKitPowerSource().current(),
                 clamshell: clamshellMonitor.currentClamshellState(),
                 displays: activeDisplayMonitor.currentDisplayTopology(),
-                sleepDisabled: IOKitSleepDisabledMonitor().currentSleepDisabled(),
                 agentChildren: AgentChildProcesses().current(
                     of: RunningApprovals.agentsToRead(sessions.sessions)
                 ) ?? [],
@@ -2289,7 +2287,6 @@ final class LetItBrewAppModel: ObservableObject {
             power: snapshot.power,
             clamshell: snapshot.clamshell,
             displays: snapshot.displays,
-            sleepDisabled: snapshot.sleepDisabled,
             agentChildren: snapshot.agentChildren,
             now: snapshot.now
         ))
@@ -2416,9 +2413,12 @@ final class LetItBrewAppModel: ObservableObject {
             reason: "Snoozy: \(decision.reason)"
         )
         synchronizeDaemonHold()
-        publishIfChanged(\.systemSleepDisabled, snapshot.sleepDisabled == true
-            && !requestedLidHold
-            && !daemonHoldRequestState.isInFlight)
+        publishIfChanged(\.systemSleepDisabled, MenuSleepTurnedOffPolicy.reportsTurnedOff(
+            reading: readsLiveState ? IOKitSleepDisabledMonitor().currentSleepDisabled() : nil,
+            lidHoldRequested: requestedLidHold,
+            lidHoldRequestInFlight: daemonHoldRequestState.isInFlight,
+            lidHoldConfirmed: daemonHoldRequestState.confirmedHold == true
+        ))
         updateLowPowerRequest(snapshot: snapshot)
         updateHoldReleaseFailure(
             systemReleased: hold.system || systemSettled,

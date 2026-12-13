@@ -239,3 +239,26 @@ func releasedHoldHeaderNamesWhatLetTheMacSleep(
     #expect(presentation.detail == "macOS sleep is turned off")
     #expect(presentation.notchDetail == "macOS sleep is turned off")
 }
+
+@Test func sleepIsReportedTurnedOffOnlyWhenSnoozyHasNoLidHoldOfItsOwn() {
+    func reports(
+        _ reading: Bool?,
+        requested: Bool = false,
+        inFlight: Bool = false,
+        confirmed: Bool = false
+    ) -> Bool {
+        MenuSleepTurnedOffPolicy.reportsTurnedOff(
+            reading: reading,
+            lidHoldRequested: requested,
+            lidHoldRequestInFlight: inFlight,
+            lidHoldConfirmed: confirmed
+        )
+    }
+
+    #expect(reports(true))
+    #expect(!reports(false))
+    #expect(!reports(nil))
+    #expect(!reports(true, requested: true))
+    #expect(!reports(true, inFlight: true))
+    #expect(!reports(true, confirmed: true))
+}

@@ -162,3 +162,14 @@ public enum MenuHeaderPresentationPolicy {
         return rows.map(\.toolID).filter { seen.insert($0).inserted }
     }
 }
+
+public enum MenuSleepTurnedOffPolicy {
+    public static func reportsTurnedOff(
+        reading: Bool?,
+        lidHoldRequested: Bool,
+        lidHoldRequestInFlight: Bool,
+        lidHoldConfirmed: Bool
+    ) -> Bool {
+        reading == true && !lidHoldRequested && !lidHoldRequestInFlight && !lidHoldConfirmed
+    }
+}
