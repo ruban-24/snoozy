@@ -391,14 +391,6 @@ public struct SessionStorage: Sendable {
             .appendingPathComponent(Self.tombstoneFilename(for: id))
     }
 
-    public func write(_ record: SessionRecord) throws {
-        try writeEntry(.active(record))
-    }
-
-    public func delete(id: String) {
-        try? FileManager.default.removeItem(at: url(for: id))
-    }
-
     public func pruneExpired(now: Date) {
         let cutoff = now.timeIntervalSince1970 - Self.pruneAge
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
@@ -467,16 +459,6 @@ public struct SessionStorage: Sendable {
                 return nil
             }
             return observedAt
-        }
-    }
-
-    public func mutate(
-        id: String,
-        timeout: TimeInterval = 0.25,
-        _ transform: (SessionRecord?) -> SessionStorageMutation
-    ) throws {
-        try withSessionLock(id: id, timeout: timeout) { _ in
-            try applyMutation(id: id, transform(load(id: id)))
         }
     }
 
@@ -637,29 +619,6 @@ public struct SessionStorage: Sendable {
             throw error
         }
         return lockFD
-    }
-
-    private func applyMutation(
-        id: String,
-        _ mutation: SessionStorageMutation
-    ) throws {
-        switch mutation {
-        case .keep:
-            break
-        case .replace(let record):
-            try writeEntry(.active(record))
-        case .delete:
-            try deleteThrowing(id: id)
-        }
-    }
-
-    private func deleteThrowing(id: String) throws {
-        if unlink(url(for: id).path) != 0, errno != ENOENT {
-            throw SessionStorageMutationError.posix(
-                operation: "delete session record",
-                code: errno
-            )
-        }
     }
 
     private func loadOrderedEntry(id: String) throws -> SessionStorageEntry? {

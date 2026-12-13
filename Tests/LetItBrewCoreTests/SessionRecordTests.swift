@@ -61,6 +61,10 @@ import Foundation
     #expect(record.workingActivity(at: now, silentAfter: 120) == nil)
 }
 
+private func save(_ record: SessionRecord, in storage: SessionStorage) throws {
+    try storage.mutate(id: record.id, observedAt: record.eventObservedAt ?? 0) { _ in .replace(record) }
+}
+
 private func tempDirectory() -> URL {
     let url = FileManager.default.temporaryDirectory
         .appendingPathComponent("letitbrew-tests-\(UUID().uuidString)", isDirectory: true)
@@ -80,7 +84,7 @@ private func tempDirectory() -> URL {
         stateChangedAt: Date(timeIntervalSince1970: 999_000), stateTransitionID: "edge-1",
         eventObservedAt: 1_000_000.625
     )
-    try storage.write(record)
+    try save(record, in: storage)
 
     let loaded = storage.loadAll()
     #expect(loaded.count == 1)
@@ -205,7 +209,7 @@ private func tempDirectory() -> URL {
     let storage = SessionStorage(directory: directory)
     let record = SessionRecord(id: "../edge", tool: "codex", state: .idle, detail: nil,
                                cwd: "/tmp", pid: nil, updatedAt: Date(timeIntervalSince1970: 1_000))
-    try storage.write(record)
+    try save(record, in: storage)
 
     #expect(storage.load(id: "../edge") == record)
     #expect(storage.load(id: "___edge") == nil)
@@ -269,10 +273,10 @@ private func tempDirectory() -> URL {
     let directory = tempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let storage = SessionStorage(directory: directory)
-    try storage.write(SessionRecord(id: "gone", tool: "claude", state: .idle, detail: nil,
-                                    cwd: "/tmp", pid: nil, updatedAt: Date()))
+    try save(SessionRecord(id: "gone", tool: "claude", state: .idle, detail: nil,
+                                    cwd: "/tmp", pid: nil, updatedAt: Date()), in: storage)
     #expect(storage.loadAll().count == 1)
-    storage.delete(id: "gone")
+    try storage.mutate(id: "gone", observedAt: 0) { _ in .delete }
     #expect(storage.loadAll().isEmpty)
 }
 
@@ -280,8 +284,8 @@ private func tempDirectory() -> URL {
     let directory = tempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let storage = SessionStorage(directory: directory)
-    try storage.write(SessionRecord(id: "good", tool: "claude", state: .idle, detail: nil,
-                                    cwd: "/tmp", pid: nil, updatedAt: Date()))
+    try save(SessionRecord(id: "good", tool: "claude", state: .idle, detail: nil,
+                                    cwd: "/tmp", pid: nil, updatedAt: Date()), in: storage)
     try Data("not json".utf8).write(to: directory.appendingPathComponent("bad.json"))
 
     let loaded = storage.loadAll()
@@ -297,7 +301,7 @@ private func tempDirectory() -> URL {
         id: "working", tool: "claude", state: .working, detail: nil,
         cwd: "/tmp", pid: nil, updatedAt: Date(timeIntervalSince1970: 1_000)
     )
-    try storage.write(valid)
+    try save(valid, in: storage)
     let legacy = #"{"id":"waiting","tool":"codex","state":"waiting","cwd":"/tmp","updated_at":"1970-01-01T00:16:40Z"}"#
     try Data(legacy.utf8).write(
         to: directory.appendingPathComponent(SessionStorage.safeFilename(for: "waiting"))
@@ -324,11 +328,11 @@ private func tempDirectory() -> URL {
     let directory = tempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let storage = SessionStorage(directory: directory)
-    try storage.write(SessionRecord(id: "../escape", tool: "claude", state: .idle, detail: nil,
-                                    cwd: "/tmp", pid: nil, updatedAt: Date()))
+    try save(SessionRecord(id: "../escape", tool: "claude", state: .idle, detail: nil,
+                                    cwd: "/tmp", pid: nil, updatedAt: Date()), in: storage)
 
     let contents = try FileManager.default.contentsOfDirectory(atPath: directory.path)
-    #expect(contents.count == 1)
+    #expect(contents.sorted() == [".locks", SessionStorage.safeFilename(for: "../escape")])
     #expect(!FileManager.default.fileExists(
         atPath: directory.deletingLastPathComponent().appendingPathComponent("escape.json").path))
 }
@@ -392,13 +396,13 @@ private func tempDirectory() -> URL {
     )
 
     #expect(SessionStorage.safeFilename(for: first.id) != SessionStorage.safeFilename(for: second.id))
-    try storage.write(first)
-    try storage.write(second)
+    try save(first, in: storage)
+    try save(second, in: storage)
     #expect(storage.load(id: first.id) == first)
     #expect(storage.load(id: second.id) == second)
     #expect(Set(storage.loadAll().map(\.id)) == [first.id, second.id])
 
-    storage.delete(id: first.id)
+    try storage.mutate(id: first.id, observedAt: 0) { _ in .delete }
     #expect(storage.load(id: first.id) == nil)
     #expect(storage.load(id: second.id) == second)
 }
@@ -421,10 +425,10 @@ private func tempDirectory() -> URL {
     let directory = tempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let storage = SessionStorage(directory: directory)
-    try storage.write(SessionRecord(id: "victim", tool: "claude", state: .idle, detail: nil,
-                                    cwd: "/tmp", pid: nil, updatedAt: Date()))
+    try save(SessionRecord(id: "victim", tool: "claude", state: .idle, detail: nil,
+                                    cwd: "/tmp", pid: nil, updatedAt: Date()), in: storage)
 
-    storage.delete(id: "../victim")
+    try storage.mutate(id: "../victim", observedAt: 0) { _ in .delete }
 
     let loaded = storage.loadAll()
     #expect(loaded.count == 1)
@@ -435,8 +439,8 @@ private func tempDirectory() -> URL {
     let directory = tempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let storage = SessionStorage(directory: directory)
-    try storage.write(SessionRecord(id: "legit", tool: "claude", state: .idle, detail: nil,
-                                    cwd: "/tmp", pid: nil, updatedAt: Date()))
+    try save(SessionRecord(id: "legit", tool: "claude", state: .idle, detail: nil,
+                                    cwd: "/tmp", pid: nil, updatedAt: Date()), in: storage)
 
     let spoofed = SessionRecord(id: "not-spoof", tool: "claude", state: .idle, detail: nil,
                                 cwd: "/tmp", pid: nil, updatedAt: Date())

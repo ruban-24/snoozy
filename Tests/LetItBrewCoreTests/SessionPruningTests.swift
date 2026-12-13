@@ -8,15 +8,9 @@ private let pruneNow = Date(timeIntervalSince1970: 2_000_000)
 
 @Test func pruningRemovesRecordsADayPastTheirLastUpdateAndKeepsVisibleOnes() throws {
     try withPruningStorage { storage, _ in
-        try storage.mutate(id: "expired") { _ in
-            .replace(pruningRecord(id: "expired", updatedAt: pruneNow - 25 * 3_600))
-        }
-        try storage.mutate(id: "visible") { _ in
-            .replace(pruningRecord(id: "visible", updatedAt: pruneNow - 11 * 3_600))
-        }
-        try storage.mutate(id: "future") { _ in
-            .replace(pruningRecord(id: "future", updatedAt: pruneNow + 3_600))
-        }
+        try pruningSave(storage, pruningRecord(id: "expired", updatedAt: pruneNow - 25 * 3_600))
+        try pruningSave(storage, pruningRecord(id: "visible", updatedAt: pruneNow - 11 * 3_600))
+        try pruningSave(storage, pruningRecord(id: "future", updatedAt: pruneNow + 3_600))
 
         storage.pruneExpired(now: pruneNow)
 
@@ -45,7 +39,7 @@ private let pruneNow = Date(timeIntervalSince1970: 2_000_000)
         try pruningHook(storage, .claude, "UserPromptSubmit", "parent", at: endedAt - 2)
         try pruningHook(storage, .claude, "SubagentStart", "parent", childID: "child", at: endedAt - 1)
         let child = pruningID("parent", .claude, childID: "child")
-        try storage.mutate(id: child) { _ in
+        try storage.mutate(id: child, observedAt: .greatestFiniteMagnitude) { _ in
             #expect(throws: SessionStorageMutationError.lockTimedOut) {
                 try pruningHook(storage, .claude, "SessionEnd", "parent", at: endedAt)
             }
@@ -63,9 +57,7 @@ private let pruneNow = Date(timeIntervalSince1970: 2_000_000)
 @Test func pruningRemovesLockFilesThatGuardNothingLeftOnDisk() throws {
     try withPruningStorage { storage, directory in
         try pruningHook(storage, .claude, "UserPromptSubmit", "working", at: pruneNow - 60)
-        try storage.mutate(id: "expired") { _ in
-            .replace(pruningRecord(id: "expired", updatedAt: pruneNow - 25 * 3_600))
-        }
+        try pruningSave(storage, pruningRecord(id: "expired", updatedAt: pruneNow - 25 * 3_600))
         try pruningHook(storage, .cursor, "SessionEnd", "ended-long-ago", at: pruneNow - 25 * 3_600)
 
         storage.pruneExpired(now: pruneNow)
@@ -78,11 +70,9 @@ private let pruneNow = Date(timeIntervalSince1970: 2_000_000)
 
 @Test func pruningLeavesARecordAloneWhileAnotherWriterHoldsItsLock() throws {
     try withPruningStorage { storage, _ in
-        try storage.mutate(id: "expired") { _ in
-            .replace(pruningRecord(id: "expired", updatedAt: pruneNow - 25 * 3_600))
-        }
+        try pruningSave(storage, pruningRecord(id: "expired", updatedAt: pruneNow - 25 * 3_600))
 
-        try storage.mutate(id: "expired") { _ in
+        try storage.mutate(id: "expired", observedAt: .greatestFiniteMagnitude) { _ in
             storage.pruneExpired(now: pruneNow)
             return .keep
         }
@@ -118,7 +108,7 @@ private let pruneNow = Date(timeIntervalSince1970: 2_000_000)
                 defer { writers.leave() }
                 for _ in 0..<300 {
                     do {
-                        try storage.mutate(id: "contended") { _ in
+                        try storage.mutate(id: "contended", observedAt: .greatestFiniteMagnitude) { _ in
                             counter.incrementSlowly()
                             return .keep
                         }
@@ -155,6 +145,10 @@ private func pruningHook(
         observedAt: time,
         storage: storage
     )
+}
+
+private func pruningSave(_ storage: SessionStorage, _ record: SessionRecord) throws {
+    try storage.mutate(id: record.id, observedAt: record.eventObservedAt ?? 0) { _ in .replace(record) }
 }
 
 private func pruningID(_ sessionID: String, _ agent: AgentID, childID: String? = nil) -> String {
