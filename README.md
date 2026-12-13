@@ -26,7 +26,7 @@ Works with Claude Code, Codex, Antigravity, Grok Build and 5 more.
 
 [Release notes and SHA-256](https://github.com/ruban-24/snoozy/releases/latest)
 
-<img src=".github/assets/snoozy-hero.jpg" width="760" alt="Snoozy, a robot in a striped nightcap, peeks over a MacBook with its menu open: three agents, one needs approval, and it is safe to close the lid">
+<img src=".github/assets/snoozy-macbook.png" width="760" alt="Snoozy in the menu bar of a MacBook, its menu open: two agents need approval, two are working, and an npm build is being held. The Snoozy robot peeks over the top of the lid.">
 
 </div>
 
