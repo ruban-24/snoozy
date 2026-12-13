@@ -195,3 +195,27 @@ enum KeepAwakeMenu {
         return screen.visibleFrame.maxX - frame.maxX >= menu.size.width + 8
     }
 }
+
+/// Moon-yellow text that shows a faint pill under the pointer, for the notch's text actions.
+struct NotchTextButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Label(configuration: configuration)
+    }
+
+    private struct Label: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(SnoozyColors.moon)
+                .padding(.horizontal, 8)
+                .frame(height: 24)
+                .background(Color.white.opacity(isHovered ? 0.12 : 0), in: Capsule())
+                .opacity(configuration.isPressed ? 0.7 : 1)
+                .contentShape(Capsule())
+                .onHover { isHovered = $0 }
+        }
+    }
+}

@@ -192,13 +192,12 @@ struct MenuBarContentView: View {
                     case .awakeFor(let since):
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text("Awake for")
-                                .foregroundStyle(.secondary)
                             AwakeDurationText(since: since)
-                                .foregroundStyle(.primary)
                                 .lineLimit(1)
                                 .fixedSize()
                         }
                         .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
                     case .text(let title):
                         Text(title)
                             .font(.system(size: 15, weight: .semibold))
@@ -521,9 +520,7 @@ struct MenuBarContentView: View {
             .accessibilityHint(AlertsTipPolicy.detail)
         if isNotch {
             button
-                .buttonStyle(.plain)
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(actionColor)
+                .buttonStyle(NotchTextButtonStyle())
         } else {
             button
                 .buttonStyle(DurationChipStyle(surface: .menu))
