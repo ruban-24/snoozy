@@ -973,10 +973,10 @@ rename and the v2.0.0 release:
 5. **Hero picture.** The README lost its Let It Brew menu screenshot. Add a
    new one of Snoozy's menu (or the notch) once release ticket #73 takes the
    late-stage screenshots, or leave it out.
-6. **Website links.** The README, SUPPORT and TRADEMARKS still link
-   letitbrew.app (the comparison page and the official site). Once the Snoozy
-   domain is chosen (#71), update those links or confirm letitbrew.app
-   redirects.
+6. **Website links.** The README's comparison link
+   (https://trysnoozy.app/compare/snoozy-vs-caffeine-vs-amphetamine), the
+   official site in TRADEMARKS (https://trysnoozy.app) and the issue chooser's
+   website link all open the Snoozy site.
 
 ### Claude Code: a tool that fails after an approval
 

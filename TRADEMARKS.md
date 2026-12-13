@@ -10,7 +10,7 @@ visual identity. Ruban also keeps the rights claimed for the project's earlier
 releases: the Let It Brew name, the flask logo, and the Violet Signal app icon.
 These are "the marks" below. The official project is
 https://github.com/ruban-24/snoozy and the official site is
-https://letitbrew.app.
+https://trysnoozy.app.
 
 ## Relationship to the software license
 

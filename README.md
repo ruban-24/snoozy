@@ -81,7 +81,7 @@ from the agent about its work and keeps the Mac awake while that work continues.
 | **Closed lid — without charger** | Yes | No | No |
 | **Agent-specific integration** | Claude Code, Codex, OpenCode, GitHub Copilot CLI, Pi, Grok Build, Antigravity, Qwen Code, and Kimi Code | None | None |
 
-See the [full comparison and guidance](https://letitbrew.app/compare/let-it-brew-vs-caffeine-vs-amphetamine).
+See the [full comparison and guidance](https://trysnoozy.app/compare/snoozy-vs-caffeine-vs-amphetamine).
 If you want a general-purpose keep-awake utility, Caffeine and Amphetamine are
 good at that. Snoozy follows coding-agent sessions.
 

@@ -103,9 +103,9 @@ fi
 
 if grep -vF "$rename_note" README.md \
     | grep -vF 'Let It Brew v0.6.0 and later' \
-    | sed -E 's#Sources/LetItBrew[A-Za-z]*/##g; s#https://letitbrew\.app[^) ]*##g' \
+    | sed -E 's#Sources/LetItBrew[A-Za-z]*/##g' \
     | grep -qiE 'let ?it ?brew'; then
-    fail "README names Let It Brew outside the rename note, the license history, source paths and letitbrew.app links"
+    fail "README names Let It Brew outside the rename note, the license history and source paths"
 fi
 
 if ! grep -Fq 'MountedUpdatePayloadValidator.validate' Sources/LetItBrewApp/OneClickUpdateOperationsLive.swift; then
