@@ -57,3 +57,13 @@ import Testing
     )
     #expect(completion.details == ["Couldn’t connect Antigravity. Choose Refresh Connections."])
 }
+
+@Test func aSilentDisconnectFailurePointsAtRefreshConnections() {
+    let completion = AgentConnectionActionCoordinator.complete(
+        .disconnect,
+        id: "codex",
+        selectedAgentIDs: [],
+        result: AgentHelperOperationResult(agentID: "codex", status: 1, output: "", timedOut: false)
+    )
+    #expect(completion.details == ["Couldn’t disconnect Codex. Choose Refresh Connections to try again."])
+}

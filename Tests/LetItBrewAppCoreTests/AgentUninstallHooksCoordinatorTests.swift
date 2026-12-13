@@ -26,7 +26,7 @@ import Testing
     #expect(completion.rows.count == AgentID.allCases.count)
     let copilot = completion.rows.first { $0.agentID == "copilot" }
     #expect(copilot?.state == .couldNotConnect)
-    #expect(copilot?.details.first == "permission denied")
+    #expect(copilot?.details == ["permission denied", "The connection is deselected. Choose Refresh Connections to try again."])
     #expect(copilot?.disposition == .disconnectFailed)
     for agent in AgentID.allCases where agent != .copilot {
         #expect(completion.rows.first { $0.agentID == agent.rawValue }?.disposition == .intentionallyDisconnected)
