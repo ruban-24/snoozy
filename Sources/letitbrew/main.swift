@@ -51,7 +51,7 @@ case "repair":
 case "hold":
     exit(runHold(arguments: Array(arguments.dropFirst())))
 case "--version":
-    print("snoozy 1.0.1")
+    print("snoozy 2.0.0")
     exit(0)
 default:
     print("""

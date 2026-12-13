@@ -16,6 +16,9 @@ using the affected feature until it is understood.
 
 ## v2.0.0 release scope
 
+Record version 2.0.0, build 47, the full commit, and artifact hashes, and
+`pmset -g | grep SleepDisabled` before and after.
+
 ### Snoozy's moods in the menu bar (#99)
 
 `swift test` proves each look draws distinct Asleep, Awake, Needs you and
