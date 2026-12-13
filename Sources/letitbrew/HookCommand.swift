@@ -8,6 +8,7 @@ func runHook(
 ) -> Int32 {
     let input = FileHandle.standardInput.readDataToEndOfFile()
     let payload = (try? JSONDecoder().decode(HookPayload.self, from: input)) ?? HookPayload()
+    if agent == .codex, CodexHooks.isMemoryWork(cwd: payload.cwd) { return 0 }
 
     try? HookSessionUpdater.apply(
         event: event,

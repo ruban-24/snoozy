@@ -168,6 +168,12 @@ command runs; see [ARCHITECTURE.md](ARCHITECTURE.md) for that rule.
   cutoff, and readers and later child hooks honor it like a terminal marker. A
   child heard during that turn is kept: hooks cannot tell a stuck child from
   one still running.
+- Codex's background memory agent runs in `$CODEX_HOME/memories` inside the
+  Codex process that started it. Codex sends it the user's tool hooks but
+  filters user hooks out of its `Stop`, so its record would stay Working until
+  that process quits. Snoozy ignores every Codex hook whose `cwd` is that
+  folder (observed on Codex 0.177.3; source: `runs_for_memory_consolidation`
+  in openai/codex `codex-rs/hooks`).
 - Non-managed hooks must be reviewed and trusted in Codex before they run.
 
 ## OpenCode stable 1.x

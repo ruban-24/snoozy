@@ -329,3 +329,18 @@ private func requireSoleOwnedEntry(
     #expect(report.isAbsent)
     #expect(!report.isHealthy)
 }
+
+@Test func codexMemoryWorkIsTheMemoriesFolderUnderCodexHome() {
+    let home = URL(fileURLWithPath: "/Users/someone")
+    #expect(CodexHooks.isMemoryWork(cwd: "/Users/someone/.codex/memories", home: home, environment: [:]))
+    #expect(CodexHooks.isMemoryWork(cwd: "/Users/someone/.codex/memories/", home: home, environment: [:]))
+    #expect(CodexHooks.isMemoryWork(
+        cwd: "/elsewhere/cdx/memories", home: home, environment: ["CODEX_HOME": "/elsewhere/cdx"]
+    ))
+    #expect(!CodexHooks.isMemoryWork(
+        cwd: "/Users/someone/.codex/memories", home: home, environment: ["CODEX_HOME": "/elsewhere/cdx"]
+    ))
+    #expect(!CodexHooks.isMemoryWork(cwd: "/Users/someone/.codex/memories/skills", home: home, environment: [:]))
+    #expect(!CodexHooks.isMemoryWork(cwd: "/Users/someone/code/memories", home: home, environment: [:]))
+    #expect(!CodexHooks.isMemoryWork(cwd: nil, home: home, environment: [:]))
+}
