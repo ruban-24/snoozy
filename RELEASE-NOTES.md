@@ -16,8 +16,7 @@ signed DMG, with Apple notarization attached, from
 Let It Brew is now Snoozy, a new app. Uninstall Let It Brew from its Settings → About first, then download Snoozy. Running both is not supported, and settings, agent connections and phone alert topics do not carry over.
 
 Snoozy is a little robot pet that keeps your Mac awake while your coding agents
-work and naps when they're done. It does everything Let It Brew 1.0.1 did, plus
-the additions below.
+work and naps when they're done. The changes from Let It Brew 1.0.1 are below.
 
 Let It Brew users:
 
@@ -37,6 +36,9 @@ Let It Brew users:
 
 Added:
 
+- Antigravity: its CLI (`agy`), app and IDE. A question waits as "Waiting for
+  your answer". Antigravity sends no signal for an approval prompt, so its
+  approval waits keep the Mac awake, as Codex's do.
 - Snoozy shows its mood in the menu bar: asleep when no agent is working,
   awake (a slow bob and blink) while it keeps the Mac awake, an orange dot when
   an agent needs you, and its screen off with a slash when paused. It stays
@@ -73,12 +75,36 @@ Added:
   Hide project names to leave out the folder and the program.
 - Phone alerts through the free ntfy app. Setup takes three steps: get ntfy,
   type your topic (three easy words and four digits, such as
-  `maple-otter-quiet-4821`), and Send Test. Android can scan a QR code
+  `maple-river-stone-4821`), and Send test. Android can scan a QR code
   instead. Phone alerts go out only when you are away from the Mac, unless you
   turn on Always send to phone. They send only the alert text, never prompts,
-  questions or command arguments.
+  questions or command arguments. If someone else may have seen your topic,
+  New Topic… in Advanced makes a new one.
 - Homebrew: `brew install --cask ruban-24/tap/snoozy` installs the same signed
   DMG and puts `snoozy` on your PATH. The app still updates itself.
+
+Changed:
+
+- Cursor is now Grok Build. Snoozy follows the Grok Build desktop app as
+  before, and now also `grok`, its terminal tool: connecting Grok Build adds a
+  hook file for grok too. In grok, an approval prompt lets the Mac sleep, and
+  the Mac stays awake while the command you approved runs. Desktop app approval
+  waits still keep the Mac awake.
+- The menu is compact and native, about half as tall. Each project folder is
+  one row, with a button per session that shows the agent's logo and active
+  time. Click a button to bring the session forward. Point at it to see the
+  session's short ID and Stop tracking, which replaces Stop Watching. Idle
+  sessions no longer appear; they never keep the Mac awake.
+- Settings is compact and native. Settings → Agents lists every agent with its
+  own switch and counts how many are connected.
+
+Removed:
+
+- Gemini CLI support. Google moved most Gemini CLI users to Antigravity. Let It
+  Brew's uninstaller removes the Gemini CLI hooks that Let It Brew added.
+- The `snoozy watch --lid-closed` and `snoozy repair` commands, which were
+  `letitbrew watch --lid-closed` and `letitbrew repair`. For closed-lid work,
+  use Settings → Closed Lid. `snoozy watch` without `--lid-closed` still works.
 
 Fixed:
 
@@ -87,6 +113,20 @@ Fixed:
 - Sessions running a day or more show days only, such as "22d", not
   "22d 16h".
 - "Finish closed-lid setup" no longer flashes for a few seconds after launch.
+- An approved Claude Code tool that fails now ends the approval wait. Before,
+  the session stayed "Needs your approval", and the Mac could sleep while
+  Claude kept working.
+- Codex's background memory agent no longer shows as a Working session that
+  keeps the Mac awake for hours.
+- A hook that finds a session record busy now waits for it instead of dropping
+  its event. A lost final event could leave a session Working, and the Mac
+  awake, for up to 12 hours.
+- When a closed-lid hold ends, the closed-lid service turns sleep back on only
+  if it turned it off. Before, if another app's service changed the same
+  setting during a hold, the Mac could be left unable to sleep. When something
+  else has turned macOS sleep off, the menu now says "Your Mac can't sleep".
+- Session records are deleted a day after the session's last event. Before, a
+  session that never sent an end signal kept its record forever.
 
 Known limits:
 
