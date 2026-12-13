@@ -50,11 +50,19 @@ supported local sessions running on the same Mac.
 
 ## Installation, updates, and removal
 
-**I use Let It Brew. How do I switch?** Let It Brew is now Snoozy. Uninstall
-Let It Brew from Settings → About, then download Snoozy. Snoozy is a new app:
-it does not update Let It Brew or carry over its settings, so connect your
-agents and set up the closed-lid service again in the Welcome flow. If you
-don't switch, Let It Brew 1.0.x keeps working.
+**I use Let It Brew. How do I switch?** Let It Brew is now Snoozy, a new app.
+It does not update Let It Brew.
+
+1. Uninstall Let It Brew from its Settings → About. This removes its agent
+   hooks and its closed-lid service. If you already moved it to the Trash, put
+   it back in Applications first.
+2. Download Snoozy and set it up in the Welcome flow.
+
+Settings, agent connections, the closed-lid service approval and phone alert
+topics do not carry over, so connect your agents and set up phone alerts again.
+Running both apps is not supported: their closed-lid services both manage the
+Mac's sleep setting. If you don't switch, Let It Brew 1.0.x keeps working, but
+it gets no more updates.
 
 **Why must the app be in `/Applications`?** The privileged closed-lid service is
 tied to the exact signed app at `/Applications/Snoozy.app`. Running from a

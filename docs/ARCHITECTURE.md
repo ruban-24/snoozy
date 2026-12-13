@@ -456,7 +456,8 @@ for Grok Build's desktop file, Grok for grok's file, Antigravity, Qwen, and
 Kimi). Earlier versions also connected Gemini CLI with
 `__snoozy_gemini_hook` in `~/.gemini/settings.json`; Snoozy now only removes those
 entries, at launch and on uninstall. Snoozy never reads or removes Let It Brew's
-`__letitbrew_*` entries, so the two apps can be connected side by side. OpenCode and Pi own
+`__letitbrew_*` entries, but running both apps is not supported: both closed-lid services
+manage the same sleep setting. Uninstall Let It Brew first. OpenCode and Pi own
 only their named plugin/extension files. The versioned registry at
 `~/Library/Application Support/Snoozy/agent-hook-targets.json` records the
 exact selected target, so later environment changes cannot redirect an owned

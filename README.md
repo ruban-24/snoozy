@@ -28,7 +28,7 @@ Works with Claude Code, Codex, Grok Build and 6 more.
 
 </div>
 
-> Let It Brew is now Snoozy. Uninstall Let It Brew from Settings → About, then download Snoozy.
+> Let It Brew is now Snoozy, a new app. Uninstall Let It Brew from its Settings → About first, then download Snoozy. Running both is not supported, and settings, agent connections and phone alert topics do not carry over.
 
 ## What it does
 

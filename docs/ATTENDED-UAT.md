@@ -900,10 +900,11 @@ stand-ins. These need a person, a notary profile or the renamed repository.
    `sudo launchctl print system/com.ruban24.snoozy.daemon` reports
    `state = running` and program `Contents/Library/LaunchServices/SnoozyDaemon`.
    Close the lid with an agent working and confirm the Mac stays awake.
-5. **Alongside Let It Brew 1.0.x.** With Let It Brew 1.0.x still installed and
-   its closed-lid service registered, install and run Snoozy. Each app keeps
-   its own settings, and Let It Brew's **Check for Updates…** does not offer
-   Snoozy.
+5. **Alongside Let It Brew 1.0.x.** Running both apps is not supported, but a
+   Let It Brew user may open Snoozy before uninstalling it. With Let It Brew
+   1.0.x still installed, install and run Snoozy without turning on its
+   closed-lid support. Each app keeps its own settings, and Let It Brew's
+   **Check for Updates…** does not offer Snoozy.
 6. **Live update after the repository rename.** Once the repository is
    `ruban-24/snoozy` and a 2.0.x release is published, run 2.0.0 from
    `/Applications/Snoozy.app` and choose **Check for Updates…**. It finds
@@ -931,8 +932,9 @@ configurations or a phone.
 3. **Codex trust.** After connecting Codex, its `/hooks` list shows the
    Snoozy hooks, and Snoozy's guidance says "In Codex, type /hooks and approve
    Snoozy." Approve them and confirm Codex shows as connected.
-4. **Alongside Let It Brew 1.0.x.** With Let It Brew 1.0.x connected to the
-   same agents, connect, then disconnect Snoozy. Let It Brew's
+4. **Alongside Let It Brew 1.0.x.** Running both apps is not supported, but
+   Snoozy must never touch Let It Brew's files. With Let It Brew 1.0.x
+   connected to the same agents, connect, then disconnect Snoozy. Let It Brew's
    `__letitbrew_*` entries, its `letitbrew` files and `/usr/local/bin/letitbrew`
    are untouched.
 5. **Uninstall.** Choose **Settings → About → Uninstall Snoozy…**. Every
@@ -960,9 +962,9 @@ rename and the v2.0.0 release:
    `Snoozy.dmg`, and it opens to the Snoozy install window. The old
    `https://github.com/ruban-24/letitbrew/releases/latest/download/LetItBrew.dmg`
    also downloads the Snoozy disk image.
-3. **Rename note.** The README shows "Let It Brew is now Snoozy. Uninstall Let
-   It Brew from Settings → About, then download Snoozy." once, under the
-   download button, and the 2.0.0 release notes start with it.
+3. **Rename note.** The README shows the rename note that starts "Let It Brew
+   is now Snoozy, a new app." once, under the download button, and the 2.0.0
+   release notes start with the same note.
 4. **Repository description.** Set it by hand (`gh repo edit` or the About
    cog). Proposed text: "Close your MacBook. Your agents keep working. Snoozy
    is a free, open-source macOS menu-bar robot pet that keeps your Mac awake
