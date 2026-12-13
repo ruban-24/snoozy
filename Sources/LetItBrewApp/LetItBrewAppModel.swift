@@ -19,6 +19,7 @@ struct LetItBrewSnapshot: Sendable {
     let power: PowerState
     let clamshell: ClamshellStateReading
     let displays: ActiveDisplayTopologyReading
+    var sleepDisabled: Bool? = nil
     let agentChildren: [AgentChildProcess]
     let now: Date
 }
@@ -286,6 +287,7 @@ final class LetItBrewAppModel: ObservableObject {
     @Published private(set) var holdReleaseFailure: String?
     @Published private(set) var automaticUpdateInProgress = false
     @Published private(set) var releaseConstraint: MenuHeaderCopy.ReleaseConstraint?
+    @Published private(set) var systemSleepDisabled = false
     @Published private(set) var agentHooks = AgentID.allCases.map {
         AgentHookHealth(
             id: $0.rawValue,
@@ -2148,6 +2150,7 @@ final class LetItBrewAppModel: ObservableObject {
                 power: IOKitPowerSource().current(),
                 clamshell: clamshellMonitor.currentClamshellState(),
                 displays: activeDisplayMonitor.currentDisplayTopology(),
+                sleepDisabled: IOKitSleepDisabledMonitor().currentSleepDisabled(),
                 agentChildren: AgentChildProcesses().current(
                     of: RunningApprovals.agentsToRead(sessions.sessions)
                 ) ?? [],
@@ -2286,6 +2289,7 @@ final class LetItBrewAppModel: ObservableObject {
             power: snapshot.power,
             clamshell: snapshot.clamshell,
             displays: snapshot.displays,
+            sleepDisabled: snapshot.sleepDisabled,
             agentChildren: snapshot.agentChildren,
             now: snapshot.now
         ))
@@ -2412,6 +2416,9 @@ final class LetItBrewAppModel: ObservableObject {
             reason: "Snoozy: \(decision.reason)"
         )
         synchronizeDaemonHold()
+        publishIfChanged(\.systemSleepDisabled, snapshot.sleepDisabled == true
+            && !requestedLidHold
+            && !daemonHoldRequestState.isInFlight)
         updateLowPowerRequest(snapshot: snapshot)
         updateHoldReleaseFailure(
             systemReleased: hold.system || systemSettled,

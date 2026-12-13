@@ -172,7 +172,8 @@ struct MenuBarContentView: View {
                 holdCount: model.holdRows.count,
                 releaseConstraint: model.releaseConstraint,
                 manualSessionDetail: model.manualSessionHeaderDetail,
-                batteryPercentOnBattery: model.currentPower.onBattery ? model.currentPower.batteryPercent : nil
+                batteryPercentOnBattery: model.currentPower.onBattery ? model.currentPower.batteryPercent : nil,
+                systemSleepDisabled: model.systemSleepDisabled
             ),
             formatTime: { $0.formatted(date: .omitted, time: .shortened) }
         )

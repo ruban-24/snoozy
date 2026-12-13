@@ -15,6 +15,7 @@ public struct MenuHeaderInput: Equatable, Sendable {
     public let releaseConstraint: MenuHeaderCopy.ReleaseConstraint?
     public let manualSessionDetail: String?
     public let batteryPercentOnBattery: Int?
+    public let systemSleepDisabled: Bool
 
     public init(
         state: MenuHeaderState,
@@ -24,7 +25,8 @@ public struct MenuHeaderInput: Equatable, Sendable {
         holdCount: Int,
         releaseConstraint: MenuHeaderCopy.ReleaseConstraint?,
         manualSessionDetail: String?,
-        batteryPercentOnBattery: Int? = nil
+        batteryPercentOnBattery: Int? = nil,
+        systemSleepDisabled: Bool = false
     ) {
         self.state = state
         self.awakeSince = awakeSince
@@ -34,6 +36,7 @@ public struct MenuHeaderInput: Equatable, Sendable {
         self.releaseConstraint = releaseConstraint
         self.manualSessionDetail = manualSessionDetail
         self.batteryPercentOnBattery = batteryPercentOnBattery
+        self.systemSleepDisabled = systemSleepDisabled
     }
 }
 
@@ -74,7 +77,8 @@ public enum MenuHeaderPresentationPolicy {
                 isLive: true
             )
         case .paused:
-            return text(eyebrow: "PAUSED", title: "Snoozy is paused", detail: "Your Mac sleeps as usual")
+            let detail = input.systemSleepDisabled ? sleepTurnedOff : "Your Mac sleeps as usual"
+            return text(eyebrow: "PAUSED", title: "Snoozy is paused", detail: detail)
         case .idle:
             if let constraint = input.releaseConstraint {
                 return text(
@@ -85,20 +89,26 @@ public enum MenuHeaderPresentationPolicy {
                     agentToolIDs: toolIDs(input.rows)
                 )
             }
+            let title = input.systemSleepDisabled ? "Your Mac can't sleep" : "Your Mac can sleep"
             if input.rows.contains(where: \.isWaiting) {
                 return text(
                     eyebrow: "NO AGENTS WORKING",
-                    title: "Your Mac can sleep",
+                    title: title,
                     detail: agentSummary(rows: input.rows, holdCount: input.holdCount),
                     needsYou: true
                 )
             }
+            if input.systemSleepDisabled {
+                return text(eyebrow: "NO AGENTS WORKING", title: title, detail: sleepTurnedOff)
+            }
             let detail = input.lastStretch.map {
                 "Last kept awake \(AwakeStretch.format($0.duration)) · ended \(formatTime($0.end))"
             }
-            return text(eyebrow: "NO AGENTS WORKING", title: "Your Mac can sleep", detail: detail)
+            return text(eyebrow: "NO AGENTS WORKING", title: title, detail: detail)
         }
     }
+
+    private static let sleepTurnedOff = "macOS sleep is turned off"
 
     private static func text(
         eyebrow: String,

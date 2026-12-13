@@ -29,7 +29,8 @@ private func header(
     holdCount: Int = 0,
     releaseConstraint: MenuHeaderCopy.ReleaseConstraint? = nil,
     manualSessionDetail: String? = nil,
-    batteryPercentOnBattery: Int? = nil
+    batteryPercentOnBattery: Int? = nil,
+    systemSleepDisabled: Bool = false
 ) -> MenuHeaderPresentation {
     MenuHeaderPresentationPolicy.resolve(
         MenuHeaderInput(
@@ -40,7 +41,8 @@ private func header(
             holdCount: holdCount,
             releaseConstraint: releaseConstraint,
             manualSessionDetail: manualSessionDetail,
-            batteryPercentOnBattery: batteryPercentOnBattery
+            batteryPercentOnBattery: batteryPercentOnBattery,
+            systemSleepDisabled: systemSleepDisabled
         ),
         formatTime: clock
     )
@@ -211,4 +213,29 @@ func releasedHoldHeaderNamesWhatLetTheMacSleep(
     #expect(!header(.idle, awakeSince: nil).isLive)
     #expect(!header(.idle, awakeSince: nil, releaseConstraint: .thermal).isLive)
     #expect(!header(.paused, awakeSince: nil, rows: rows([.working])).isLive)
+}
+
+@Test func idleHeaderNeverClaimsTheMacCanSleepWhileSleepIsTurnedOffSystemWide() {
+    let stretch = DateInterval(start: now.addingTimeInterval(-5_760), end: now.addingTimeInterval(-600))
+    let presentation = header(.idle, awakeSince: nil, lastStretch: stretch, systemSleepDisabled: true)
+
+    #expect(presentation.eyebrow == "NO AGENTS WORKING")
+    #expect(presentation.headline == .text("Your Mac can't sleep"))
+    #expect(presentation.detail == "macOS sleep is turned off")
+    #expect(presentation.notchDetail == "macOS sleep is turned off")
+    #expect(!presentation.isLive)
+
+    let waiting = header(.idle, awakeSince: nil, rows: rows([.waitingForAnswer]), systemSleepDisabled: true)
+    #expect(waiting.headline == .text("Your Mac can't sleep"))
+    #expect(waiting.detail == "1 needs you")
+    #expect(waiting.needsYou)
+}
+
+@Test func pausedHeaderNeverClaimsTheMacSleepsAsUsualWhileSleepIsTurnedOffSystemWide() {
+    let presentation = header(.paused, awakeSince: nil, systemSleepDisabled: true)
+
+    #expect(presentation.eyebrow == "PAUSED")
+    #expect(presentation.headline == .text("Snoozy is paused"))
+    #expect(presentation.detail == "macOS sleep is turned off")
+    #expect(presentation.notchDetail == "macOS sleep is turned off")
 }
