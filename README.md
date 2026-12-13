@@ -9,14 +9,14 @@
 [![CI](https://github.com/ruban-24/snoozy/actions/workflows/ci.yml/badge.svg)](https://github.com/ruban-24/snoozy/actions/workflows/ci.yml)
 [![downloads](https://img.shields.io/github/downloads/ruban-24/snoozy/total?label=downloads)](https://github.com/ruban-24/snoozy/releases)
 
-**Close your MacBook. Your agents keep working.**
+**Caffeine for your coding agents. It wears off when they're done.**
 
-It sleeps the moment they're done.
+Close your MacBook and your agents keep working.
 
 Why not Amphetamine or caffeinate? Both keep your Mac awake until a timer ends or
 you stop them. Snoozy stops when the agent finishes or asks for approval.
 
-Works with Claude Code, Codex, Grok Build and 6 more.
+Works with Claude Code, Codex, Antigravity, Grok Build and 5 more.
 
 <a href="https://github.com/ruban-24/snoozy/releases/latest/download/Snoozy.dmg">
   <img src=".github/assets/macos-download-badge.svg" alt="Download Snoozy for macOS" width="194">
@@ -25,6 +25,8 @@ Works with Claude Code, Codex, Grok Build and 6 more.
 <br>
 
 [Release notes and SHA-256](https://github.com/ruban-24/snoozy/releases/latest)
+
+<img src=".github/assets/snoozy-hero.jpg" width="760" alt="Snoozy, a robot in a striped nightcap, peeks over a MacBook with its menu open: three agents, one needs approval, and it is safe to close the lid">
 
 </div>
 
@@ -41,17 +43,17 @@ from the agent about its work and keeps the Mac awake while that work continues.
   under Reduce Motion and Low Power Mode.
 - **Four looks.** Pick Nightcap, TV-head, Cat-bot or Bear-bot in Settings →
   General → Appearance.
-- **Menu bar or notch.** On a MacBook with a notch, Snoozy can sit beside the
-  notch instead of in the menu bar. It moves to the menu bar while the built-in
-  screen is off or not the main display.
+- **Menu bar or notch.** On a MacBook with a notch, Snoozy can sit beside it.
+  It moves to the menu bar while the built-in screen is off or not the main
+  display.
 - **Follows real work.** Keeping awake starts and stops with supported local
   agent activity.
-- **Lets the Mac sleep when work stops.** Supported questions and approval
-  waits, completion, pause, battery limits, and heat limits let the Mac sleep.
-  Codex, Antigravity, and Grok Build desktop approval waits keep the Mac awake.
-- **Works with the lid closed.** Active work can continue after you shut the
-  MacBook. Closed-lid work runs in Low Power Mode, and your exact energy mode
-  returns when the lid opens or work stops.
+- **Lets the Mac sleep when work stops.** It also sleeps while an agent asks
+  you a question or waits for approval (with
+  [a few exceptions](#supported-agents)), while paused, and at battery or heat
+  limits.
+- **Works with the lid closed (clamshell mode).** Closed-lid work runs in Low Power Mode, and
+  your exact energy mode returns when the lid opens or work stops.
 - **Shows when an agent needs you.** Sessions waiting for an answer or approval
   are marked in the menu. Click any session to bring its terminal, editor, or
   agent app forward.
@@ -75,8 +77,8 @@ from the agent about its work and keeps the Mac awake while that work continues.
 | **Best for** | Work from any of the nine supported local agents | A simple manual keep-awake switch | Timers, schedules, and triggers |
 | **Understands active agent work** | Yes, for all nine supported agents | No | No |
 | **Lets the Mac sleep when agent work stops** | Yes, automatically | No, manual switch or timer | No, ends with its session or trigger |
-| **Closed lid — with charger** | Yes | No | Yes |
-| **Closed lid — without charger** | Yes | No | No |
+| **Closed lid with charger** | Yes | No | Yes |
+| **Closed lid without charger** | Yes | No | No |
 | **Agent-specific integration** | Claude Code, Codex, OpenCode, GitHub Copilot CLI, Pi, Grok Build, Antigravity, Qwen Code, and Kimi Code | None | None |
 
 See the [full comparison and guidance](https://trysnoozy.app/compare/snoozy-vs-caffeine-vs-amphetamine).
@@ -101,8 +103,8 @@ Connect agents in the Welcome flow, or later with each agent's switch in
 Settings → Agents. If you connect Pi, restart Pi or use `/reload` to load the
 extension.
 
-Hooks are signals that an agent sends about its work.
-Snoozy uses these signals to follow local sessions.
+Snoozy follows local sessions through hooks, the signals an agent sends about
+its work.
 Codex, Antigravity, and the Grok Build desktop app do not distinguish manual
 approval waits from automatic approvals, so their approval waits keep the Mac awake.
 See the [release notes](RELEASE-NOTES.md) for other limits.
@@ -118,9 +120,6 @@ that Snoozy owns. See the
 boundaries.
 
 ## Install
-
-A DMG is a disk image that contains the app.
-Its SHA-256 is a fingerprint of the downloaded file.
 
 1. [Download the latest signed and notarized DMG](https://github.com/ruban-24/snoozy/releases/latest/download/Snoozy.dmg).
 2. Make sure that its SHA-256 matches the value on the [latest release](https://github.com/ruban-24/snoozy/releases/latest).
@@ -148,12 +147,12 @@ Snoozy must run directly from the Applications folder, such as
 `/Applications/Snoozy.app`. A copy in a subfolder, on the mounted DMG, or in
 Downloads cannot manage the closed-lid service.
 
-Codex requires one manual trust step.
-Run `/hooks` in Codex.
-Trust the Snoozy entries.
-Return to Settings → Agents. The connection refreshes automatically.
-If it does not refresh, choose Refresh Connections.
-If a session was open when its hooks changed, restart it.
+Codex asks you to trust Snoozy's hooks once:
+
+1. Run `/hooks` in Codex and trust the Snoozy entries.
+2. Return to Settings → Agents. The connection refreshes on its own. If it
+   does not, choose Refresh Connections.
+3. Restart any Codex session that was open when its hooks changed.
 
 Used Let It Brew, Snoozy's earlier name? Uninstall it from its Settings → About first, then install Snoozy. Settings don't carry over.
 
@@ -216,8 +215,8 @@ them every time.
 
 Snoozy lets the Mac sleep when no tracked session is Working.
 Supported questions, approval waits, pause, battery limits, and serious or
-critical heat also let it sleep.
-Codex, Antigravity, and Grok Build desktop approval waits keep the Mac awake.
+critical heat also let it sleep, except the approval waits described under
+[Supported agents](#supported-agents).
 Approving a Claude, Copilot, Qwen, or Grok Build terminal command sends no
 signal of its own, so Snoozy keeps the Mac awake only while the approved
 command runs. A prompt that you deny, ignore, or leave on screen lets the Mac
