@@ -103,10 +103,6 @@ private struct UserDefaultsLaunchAtLoginChoicePersistence: LaunchAtLoginChoicePe
 
 private enum HoldSettingsPreferenceKey {
     static let pause = "snoozyPaused"
-    static let closedLidEnabled = "keepWorkingWithLidClosed"
-    static let migrationCompleted = "holdSettingsMigrationV1Completed"
-    static let legacySystemMode = "keepAwakeMode"
-    static let legacyClosedLidMode = "lidClosedMode"
 }
 
 private struct FileManualSessionPersistence: ManualSessionPersisting {
@@ -155,55 +151,6 @@ private final class UserDefaultsAutomaticUpdatePersistence:
     func save(_ snapshot: AutomaticUpdateSnapshot) {
         guard let data = try? PropertyListEncoder().encode(snapshot) else { return }
         defaults.set(data, forKey: key)
-    }
-}
-
-private struct UserDefaultsLetItBrewSettingsMigrationPersistence:
-    LetItBrewSettingsMigrationPersisting,
-    @unchecked Sendable
-{
-    let defaults: UserDefaults
-
-    func loadMigrationCompleted() -> Bool {
-        defaults.bool(forKey: HoldSettingsPreferenceKey.migrationCompleted)
-    }
-
-    func loadExplicitPause() -> Bool? {
-        optionalBool(forKey: HoldSettingsPreferenceKey.pause)
-    }
-
-    func loadExplicitClosedLidEnabled() -> Bool? {
-        optionalBool(forKey: HoldSettingsPreferenceKey.closedLidEnabled)
-    }
-
-    func loadLegacySystemMode() -> String? {
-        defaults.string(forKey: HoldSettingsPreferenceKey.legacySystemMode)
-    }
-
-    func loadLegacyClosedLidMode() -> String? {
-        defaults.string(forKey: HoldSettingsPreferenceKey.legacyClosedLidMode)
-    }
-
-    func savePause(_ isPaused: Bool) {
-        defaults.set(isPaused, forKey: HoldSettingsPreferenceKey.pause)
-    }
-
-    func saveClosedLidEnabled(_ isEnabled: Bool) {
-        defaults.set(isEnabled, forKey: HoldSettingsPreferenceKey.closedLidEnabled)
-    }
-
-    func discardLegacyHoldModes() {
-        defaults.removeObject(forKey: HoldSettingsPreferenceKey.legacySystemMode)
-        defaults.removeObject(forKey: HoldSettingsPreferenceKey.legacyClosedLidMode)
-    }
-
-    func markMigrationCompleted() {
-        defaults.set(true, forKey: HoldSettingsPreferenceKey.migrationCompleted)
-    }
-
-    private func optionalBool(forKey key: String) -> Bool? {
-        guard defaults.object(forKey: key) != nil else { return nil }
-        return defaults.bool(forKey: key)
     }
 }
 
@@ -320,7 +267,7 @@ final class LetItBrewAppModel: ObservableObject {
         didSet {
             defaults.set(
                 keepWorkingWithLidClosed,
-                forKey: HoldSettingsPreferenceKey.closedLidEnabled
+                forKey: ClosedLidPreference.key
             )
         }
     }
@@ -502,9 +449,6 @@ final class LetItBrewAppModel: ObservableObject {
                 defaults: defaults
             )
         )
-        let migratedSettings = LetItBrewSettingsMigrator.migrateIfNeeded(
-            using: UserDefaultsLetItBrewSettingsMigrationPersistence(defaults: defaults)
-        )
         let loadedPauseController = LetItBrewPauseController(
             persistence: UserDefaultsLetItBrewPausePersistence(defaults: defaults),
             manualSessions: startsPolling
@@ -515,7 +459,7 @@ final class LetItBrewAppModel: ObservableObject {
         pauseController = loadedPauseController
         isPaused = loadedPauseController.isPaused
         readsLiveState = startsPolling
-        keepWorkingWithLidClosed = migratedSettings.isClosedLidEnabled
+        keepWorkingWithLidClosed = ClosedLidPreference.isEnabled(in: defaults)
         batteryFloor = (Self.persistedDouble(
             defaults, key: Keys.batteryFloor, allowed: 5...50, fallback: 20
         ) / 5).rounded() * 5
