@@ -55,7 +55,13 @@ final class LetItBrewBootstrap: NSObject, NSApplicationDelegate, @unchecked Send
         case .prepareDaemonUpgrade:
             beginDaemonUpgradePreparation()
         case .holdDaemon:
+#if DEBUG
             beginDaemonProbe(hold: true)
+#else
+            Self.fail(DaemonConnectionFailure.unavailable(
+                "The daemon hold probe is available only in Debug builds."
+            ))
+#endif
         case .probeLidDisplay:
             finishLidDisplayProbe()
         case .designPreview, .designPreviewWelcome, .designPreviewNotch, .designPreviewIcons:

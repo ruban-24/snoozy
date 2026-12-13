@@ -450,23 +450,16 @@ UPGRADE_PHASE=rolled-back
 upgrade_exit_cleanup >/dev/null 2>&1
 expect_true "rollback cleanup preserves recovery material" test -d "$cleanup_rollback"
 
-acceptance_result 0 1
-incomplete_status=$?
-expect_equal "$incomplete_status" 2 "incomplete acceptance returns nonzero status 2"
-acceptance_result 1 0
+expect_false "installed-app verification never launches the Debug-only hold probe" \
+    /usr/bin/grep -q -e '--hold-daemon' "$SCRIPT_DIR/verify-installed-app.sh"
+
+acceptance_result 1
 failed_status=$?
 expect_equal "$failed_status" 1 "failed acceptance returns status 1"
 
 term_waiter="$TEST_ROOT/term-waiter.sh"
 printf '%s\n' '#!/bin/sh' "trap 'exit 0' TERM" 'while :; do /bin/sleep 1; done' >"$term_waiter"
 /bin/chmod +x "$term_waiter"
-"$term_waiter" &
-ACCEPT_HOLD_PID=$!
-hold_test_pid="$ACCEPT_HOLD_PID"
-/bin/sleep 1
-acceptance_stop_hold_client
-expect_false "acceptance cleanup terminates its exact hold client" /bin/kill -0 "$hold_test_pid"
-
 timeout_log="$TEST_ROOT/timeout.log"
 upgrade_run_bounded 1 "$timeout_log" "$term_waiter"
 timeout_status=$?
