@@ -594,7 +594,7 @@ throwaway topic; never paste a real topic into an issue.
    1. "Get the free ntfy app on your phone."
    2. "In ntfy, tap + and type this topic exactly:", the topic large,
       monospaced and selectable, three words and four digits such as
-      `maple-otter-quiet-4821`, then "Leave the server as ntfy.sh. Anyone with
+      `maple-river-stone-4821`, then "Leave the server as ntfy.sh. Anyone with
       this topic can read your alerts, so keep it to yourself."
    3. "Tap Send Test." with Send Test.
 
@@ -1001,34 +1001,29 @@ cannot run Claude. With the signed app and Claude Code connected:
 `scripts/test-agent-hook-replay.py` prove the `snoozy` bundle's shape and
 output, that other bundles survive, that a malformed file or a foreign
 `snoozy` key is refused, the run from `SessionStart` to `Stop` (from agy 1.5.30,
-recorded on 2026-12-13), and that earlier Gemini CLI hooks are removed. They
-cannot run `agy` or the app. With the signed app and agy installed:
+recorded on 2026-12-13). They cannot run `agy` or the app. With the signed app
+and agy installed:
 
-1. **Gemini CLI upgrade.** On a Mac where an earlier Snoozy connected Gemini
-   CLI, check `grep -c __snoozy_gemini_hook ~/.gemini/settings.json` is above
-   0. Install this build and open Snoozy. The count drops to 0 and the rest of
-   the file is unchanged. Settings → Agents lists Antigravity and no Gemini CLI,
-   and Antigravity is not connected. Snoozy shows no Gemini CLI session.
-2. **Found and connected.** The Welcome flow (or Settings → Agents) shows
+1. **Found and connected.** The Welcome flow (or Settings → Agents) shows
    Antigravity as found when `agy` is installed or `~/.gemini/antigravity-cli`
    exists, and not on a Mac with only Gemini CLI. Connect it. Confirm
    `~/.gemini/config/hooks.json` has a `snoozy` bundle beside your own bundles,
    and that `/hooks` in agy lists it without an error.
-3. **A turn.** In a project folder, ask agy to read a file and reply. The menu
+2. **A turn.** In a project folder, ask agy to read a file and reply. The menu
    shows one Antigravity session in that folder, Working during the turn and
    Idle after it ends. The agy screen shows no hook output or warning.
-4. **Background work.** Ask agy to start a helper agent, or a long background
+3. **Background work.** Ask agy to start a helper agent, or a long background
    command, and end its turn. The session stays Working (background agent)
    until agy's last `Stop`, then goes Idle. A helper's own conversation never
    adds a second row.
-5. **Approval and question waits.** Make agy ask before running a command:
+4. **Approval and question waits.** Make agy ask before running a command:
    while the prompt shows and while the command runs, the session stays Working
    and the Mac awake, because agy sends nothing for the prompt. Then ask agy to
    use its question tool: the session is Waiting (question) until you answer,
    then Working, then Idle when the turn ends.
-6. **Disconnect and uninstall.** Disconnect Antigravity: only the `snoozy`
+5. **Disconnect and uninstall.** Disconnect Antigravity: only the `snoozy`
    bundle is removed, and the file is deleted if nothing else was in it. A full
-   uninstall removes the bundle and any Gemini CLI hooks left from step 1.
+   uninstall removes the bundle too.
 
 ### Grok Build replaces Cursor
 
@@ -1042,34 +1037,29 @@ payloads; and that Claude's and the desktop app's commands stand down for grok
 only while Snoozy's grok file is installed. They cannot run grok, the Grok Build
 app, or the signed app. With the signed app:
 
-1. **Cursor upgrade.** On a Mac where an earlier Snoozy connected Cursor, install
-   this build and open Snoozy. Settings → Agents shows Grok Build, Connected, not
-   Action needed, and `~/.cursor/hooks.json` holds the new commands (they contain
-   `GROK_HOOK_EVENT`). A Cursor session from before the upgrade shows as Grok
-   Build. Without grok installed, no `~/.grok` folder appears.
-2. **grok found and connected.** With grok installed (`~/.grok` exists), the
+1. **grok found and connected.** With grok installed (`~/.grok` exists), the
    Welcome flow shows Grok Build as found. Connect it, or open Snoozy with it
    already connected. `~/.grok/hooks/snoozy.json` exists with 9 events, and grok
    starts and runs a prompt with no hook warning or output.
-3. **One row per grok session.** With Claude Code also connected, run one grok
+2. **One row per grok session.** With Claude Code also connected, run one grok
    prompt. The menu shows one Grok Build row and no Claude Code row. Temporarily
    move `~/.grok/hooks/snoozy.json` away and run another prompt: now only a
    Claude Code row appears. Refresh in Settings → Agents to put the file back.
-4. **A turn and quit.** Ask grok to read a file and reply. The row is Working
+3. **A turn and quit.** Ask grok to read a file and reply. The row is Working
    during the turn and Idle after it. Quit grok: the row goes away and does not
    come back as Idle.
-5. **Approval wait.** Start grok with `--permission-mode default` and ask it to
+4. **Approval wait.** Start grok with `--permission-mode default` and ask it to
    run a shell command. While the approval prompt shows, the row is Waiting
    (approval) and the Mac may sleep. Approve it: the row is Working once the
    command finishes. With a command that runs for a minute, check the row stays
-   Waiting until it finishes; grok approvals do not hold the Mac while the
-   approved command runs.
-6. **Question wait.** Ask grok to ask you a multiple-choice question with its
+   Waiting until it finishes and the Mac stays awake while it runs, as for a
+   Claude approval.
+5. **Question wait.** Ask grok to ask you a multiple-choice question with its
    question tool. The row is Waiting (question) until you answer, then Working.
-7. **Desktop app.** In the Grok Build app, send one prompt and let it finish. The
+6. **Desktop app.** In the Grok Build app, send one prompt and let it finish. The
    row goes Working, then Idle. An approval prompt in the app keeps it Working
    and the Mac awake.
-8. **Disconnect.** Disconnect Grok Build. Snoozy's entries leave
+7. **Disconnect.** Disconnect Grok Build. Snoozy's entries leave
    `~/.cursor/hooks.json`, other entries stay, and `~/.grok/hooks/snoozy.json` is
    deleted. A grok prompt now shows as Claude Code again, while Claude Code is
    connected.
