@@ -60,12 +60,12 @@ private func header(
 @Test func needsYouHeaderLeadsWithTheWaitingAgents() {
     let one = header(.awake, rows: rows([.waitingForApproval, .working]))
     #expect(one.eyebrow == "AWAKE FOR")
-    #expect(one.detail == "1 agent needs you · 1 working")
+    #expect(one.detail == "1 needs you · 1 working")
     #expect(one.notchDetail == "2 agents · 1 needs you")
     #expect(one.needsYou)
 
     let two = header(.awake, rows: rows([.waitingForAnswer, .waitingForApproval, .working, .working]))
-    #expect(two.detail == "2 agents need you · 2 working")
+    #expect(two.detail == "2 need you · 2 working")
     #expect(two.notchDetail == "4 agents · 2 need you")
 }
 
@@ -126,7 +126,7 @@ func releasedHoldHeaderNamesWhatLetTheMacSleep(
 
     #expect(presentation.eyebrow == "NO AGENTS WORKING")
     #expect(presentation.headline == .text("Your Mac can sleep"))
-    #expect(presentation.detail == "1 agent needs you")
+    #expect(presentation.detail == "1 needs you")
     #expect(presentation.needsYou)
 }
 
@@ -134,21 +134,21 @@ func releasedHoldHeaderNamesWhatLetTheMacSleep(
     #expect(header(.awake, holdCount: 1).detail == "1 command holding")
     #expect(header(.awake, holdCount: 2).detail == "2 commands holding")
     #expect(header(.awake, holdCount: 1).notchDetail == "1 command holding")
-    #expect(header(.awake, rows: rows([.monitoring])).detail == "1 agent monitoring")
+    #expect(header(.awake, rows: rows([.monitoring])).detail == "1 agent working")
     #expect(header(.awake, rows: rows([.working, .monitoring]), holdCount: 1).detail
-        == "1 agent working · 1 monitoring · 1 command holding")
+        == "2 agents working · 1 command holding")
     #expect(header(.awake, rows: rows([.working, .monitoring]), holdCount: 1).notchDetail
         == "2 agents · 1 command holding")
     #expect(header(.awake, rows: rows([.waitingForAnswer]), holdCount: 2).detail
-        == "1 agent needs you · 2 commands holding")
+        == "1 needs you · 2 commands holding")
     #expect(header(.awake).detail == "No agents working")
     #expect(header(.awake).notchDetail == "No agents working")
 }
 
-@Test func aKeepAwakeSessionExplainsItselfInTheMenuHeader() {
+@Test func aKeepAwakeSessionExplainsItselfInTheHeaderOnlyWhileHeldBack() {
     let asked = header(.awake, rows: rows([.working]),
                        manualSessionDetail: "You asked to keep it awake until 9:00 pm · 1 agent is working")
-    #expect(asked.detail == "You asked to keep it awake until 9:00 pm · 1 agent is working")
+    #expect(asked.detail == "1 agent working")
     #expect(asked.notchDetail == "1 agent")
 
     let heldBack = header(.idle, awakeSince: nil, releaseConstraint: .lowPowerMode,
@@ -195,14 +195,14 @@ func releasedHoldHeaderNamesWhatLetTheMacSleep(
         rows: rows([.waitingForApproval, .working]),
         manualSessionDetail: "You asked to keep it awake · 1 agent is working · 1 waiting"
     )
-    #expect(waiting.detail == "1 agent needs you · 1 working")
+    #expect(waiting.detail == "1 needs you · 1 working")
 
     let working = header(
         .awake,
         rows: rows([.working]),
         manualSessionDetail: "You asked to keep it awake · 1 agent is working"
     )
-    #expect(working.detail == "You asked to keep it awake · 1 agent is working")
+    #expect(working.detail == "1 agent working")
 }
 
 @Test func onlyAnActiveSleepHoldMarksTheHeaderLive() {

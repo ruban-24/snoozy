@@ -66,7 +66,7 @@ public enum MenuHeaderPresentationPolicy {
             return MenuHeaderPresentation(
                 eyebrow: input.awakeSince == nil ? "AWAKE" : "AWAKE FOR",
                 headline: input.awakeSince.map { .awakeFor(since: $0) } ?? .text("Keeping your Mac awake"),
-                detail: needsYou ? summary : input.manualSessionDetail ?? summary,
+                detail: summary,
                 notchDetail: compactSummary(rows: input.rows, holdCount: input.holdCount),
                 needsYou: needsYou,
                 agentToolIDs: toolIDs(input.rows),
@@ -121,18 +121,10 @@ public enum MenuHeaderPresentationPolicy {
 
     private static func agentSummary(rows: [MenuSessionPresentation], holdCount: Int) -> String {
         let waiting = rows.count(where: \.isWaiting)
-        let monitoring = rows.count(where: \.isMonitoring)
-        let working = rows.count(where: \.isWorking) - monitoring
+        let working = rows.count(where: \.isWorking)
         var parts: [String] = []
-        if waiting > 0 {
-            parts.append(waiting == 1 ? "1 agent needs you" : "\(waiting) agents need you")
-        }
-        if working > 0 {
-            parts.append(parts.isEmpty ? agents(working) + " working" : "\(working) working")
-        }
-        if monitoring > 0 {
-            parts.append(parts.isEmpty ? agents(monitoring) + " monitoring" : "\(monitoring) monitoring")
-        }
+        if waiting > 0 { parts.append(waiting == 1 ? "1 needs you" : "\(waiting) need you") }
+        if working > 0 { parts.append(parts.isEmpty ? agents(working) + " working" : "\(working) working") }
         if holdCount > 0 { parts.append(commands(holdCount)) }
         return parts.isEmpty ? "No agents working" : parts.joined(separator: " · ")
     }

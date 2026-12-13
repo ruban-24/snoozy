@@ -102,7 +102,7 @@ extension LetItBrewAppModel {
                 .init("7f3a", "codex", "website", minutes: 18),
                 .init("c5b0", "codex", "website", minutes: 18),
                 .init("e817", "codex", "website", minutes: 4),
-                .init("09d6", "claude", "notes", .idle, minutes: 5),
+                .init("09d6", "claude", "notes", .noUpdate, minutes: 5),
             ], now: now)
         case .collision:
             designPreviewSessions([
@@ -145,6 +145,7 @@ extension LetItBrewAppModel {
             case monitoring
             case waiting
             case idle
+            case noUpdate
         }
 
         let shortID: String
@@ -164,15 +165,15 @@ extension LetItBrewAppModel {
 
     private static func designPreviewSessions(_ rows: [DesignPreviewRow], now: Date) -> [SessionRecord] {
         rows.enumerated().map { index, row in
-            let updatedAt = now.addingTimeInterval(-Double(index) / 10)
+            let updatedAt = now.addingTimeInterval(row.state == .noUpdate ? -10_800 : -Double(index) / 10)
             let state: SessionState = switch row.state {
-            case .working, .monitoring: .working
+            case .working, .monitoring, .noUpdate: .working
             case .waiting: .waiting
             case .idle: .idle
             }
             let detail: String? = switch row.state {
             case .working: "running-command"
-            case .monitoring: SessionWorkDetail.backgroundShell
+            case .monitoring, .noUpdate: SessionWorkDetail.backgroundShell
             case .waiting: SessionWaitDetail.approval
             case .idle: nil
             }
