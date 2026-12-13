@@ -69,18 +69,29 @@ struct DurationChipStyle: ButtonStyle {
     var isSelected = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let isNotch = surface == .notch
-        return configuration.label
-            .font(.system(size: 12, weight: weight))
-            .lineLimit(1)
-            .foregroundStyle(foreground)
-            .padding(.horizontal, isNotch ? 12 : 8)
-            .frame(minWidth: isNotch ? 38 : nil, maxWidth: isNotch ? nil : .infinity)
-            .frame(height: isNotch ? 26 : 22)
-            .background(background, in: Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .modifier(SnoozyFocusRing(shape: Capsule(), color: isNotch ? SnoozyColors.moon : SnoozyColors.menuAccent))
-            .contentShape(Capsule())
+        Chip(configuration: configuration, style: self)
+    }
+
+    private struct Chip: View {
+        let configuration: Configuration
+        let style: DurationChipStyle
+        @State private var isHovered = false
+
+        var body: some View {
+            let isNotch = style.surface == .notch
+            configuration.label
+                .font(.system(size: 12, weight: style.weight))
+                .lineLimit(1)
+                .foregroundStyle(style.foreground)
+                .padding(.horizontal, isNotch ? 12 : 8)
+                .frame(minWidth: isNotch ? 38 : nil, maxWidth: isNotch ? nil : .infinity)
+                .frame(height: isNotch ? 26 : 22)
+                .background(style.background(hovered: isHovered), in: Capsule())
+                .opacity(configuration.isPressed ? 0.7 : 1)
+                .modifier(SnoozyFocusRing(shape: Capsule(), color: isNotch ? SnoozyColors.moon : SnoozyColors.menuAccent))
+                .contentShape(Capsule())
+                .onHover { isHovered = $0 }
+        }
     }
 
     private var weight: Font.Weight {
@@ -97,12 +108,12 @@ struct DurationChipStyle: ButtonStyle {
         }
     }
 
-    private var background: Color {
+    private func background(hovered: Bool) -> Color {
         switch (surface, isSelected) {
-        case (.notch, true): SnoozyColors.moon
-        case (.notch, false): SnoozyColors.notchButton
-        case (.menu, true): SnoozyColors.menuAccent
-        case (.menu, false): SnoozyColors.menuPill
+        case (.notch, true): SnoozyColors.moon.opacity(hovered ? 0.85 : 1)
+        case (.notch, false): hovered ? Color.white.opacity(0.18) : SnoozyColors.notchButton
+        case (.menu, true): SnoozyColors.menuAccent.opacity(hovered ? 0.85 : 1)
+        case (.menu, false): hovered ? SnoozyColors.menuPillHover : SnoozyColors.menuPill
         }
     }
 }

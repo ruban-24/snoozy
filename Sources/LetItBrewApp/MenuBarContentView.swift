@@ -190,15 +190,15 @@ struct MenuBarContentView: View {
                     }
                     switch header.headline {
                     case .awakeFor(let since):
-                        Text("Awake for")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                        AwakeDurationText(since: since)
-                            .font(.system(size: 17, weight: .semibold))
-                            .tracking(-0.2)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .fixedSize()
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("Awake for")
+                                .foregroundStyle(.secondary)
+                            AwakeDurationText(since: since)
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .font(.system(size: 15, weight: .semibold))
                     case .text(let title):
                         Text(title)
                             .font(.system(size: 15, weight: .semibold))
@@ -211,11 +211,9 @@ struct MenuBarContentView: View {
                 .accessibilityAddTraits(.isHeader)
                 if let detail = header.detail {
                     menuDetailLine(header, text: detail)
-                        .padding(.leading, 14)
                 }
                 if let attention = batteryAttention {
                     batteryAttentionLine(attention)
-                        .padding(.leading, 14)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -489,7 +487,7 @@ struct MenuBarContentView: View {
     }
 
     private var alertsTip: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: isNotch ? 6 : 5) {
             Image(systemName: "bell")
                 .font(.system(size: 12))
                 .foregroundStyle(mutedColor)
@@ -500,16 +498,12 @@ struct MenuBarContentView: View {
                 .foregroundStyle(isNotch ? Color.white : Color.primary)
                 .lineLimit(1)
                 .help(AlertsTipPolicy.detail)
-            Spacer(minLength: 4)
-            Button("Turn On") { model.setDesktopAlerts(true) }
-                .buttonStyle(.plain)
-                .font(.system(size: isNotch ? 12.5 : 12, weight: .semibold))
-                .foregroundStyle(actionColor)
-                .accessibilityHint(AlertsTipPolicy.detail)
+            Spacer(minLength: 0)
+            turnOnAlertsButton
             Button { model.dismissAlertsTip() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .semibold))
-                    .frame(width: 16, height: 16)
+                    .frame(width: isNotch ? 16 : 14, height: 16)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -519,6 +513,22 @@ struct MenuBarContentView: View {
         }
         .padding(.horizontal, rowInset)
         .frame(height: 28)
+    }
+
+    @ViewBuilder
+    private var turnOnAlertsButton: some View {
+        let button = Button("Turn On") { model.setDesktopAlerts(true) }
+            .accessibilityHint(AlertsTipPolicy.detail)
+        if isNotch {
+            button
+                .buttonStyle(.plain)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(actionColor)
+        } else {
+            button
+                .buttonStyle(DurationChipStyle(surface: .menu))
+                .fixedSize()
+        }
     }
 
     private func sessionBoard(_ plan: MenuBoardPlan) -> some View {
