@@ -52,7 +52,7 @@ from the agent about its work and keeps the Mac awake while that work continues.
   you a question or waits for approval (with
   [a few exceptions](#supported-agents)), while paused, and at battery or heat
   limits.
-- **Works with the lid closed.** Closed-lid work runs in Low Power Mode, and
+- **Works with the lid closed (clamshell mode).** Closed-lid work runs in Low Power Mode, and
   your exact energy mode returns when the lid opens or work stops.
 - **Shows when an agent needs you.** Sessions waiting for an answer or approval
   are marked in the menu. Click any session to bring its terminal, editor, or
