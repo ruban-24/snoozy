@@ -20,17 +20,17 @@ struct PhoneAlertsSummaryRow: View {
 
             if phone.isWorking {
                 Button(phone.sendTestTitle) { phone.sendTest() }
-                    .buttonStyle(SnoozyButtonStyle())
+                    .buttonStyle(.bordered)
                     .disabled(phone.testState == .sending)
             } else if phone.isOn {
                 Button("Continue Setup…", action: openSetup)
-                    .buttonStyle(SnoozyButtonStyle(kind: .primary))
+                    .buttonStyle(.borderedProminent)
             } else if phone.configuration == nil {
                 Button("Set Up…") {
                     phone.setUp()
                     openSetup()
                 }
-                .buttonStyle(SnoozyButtonStyle())
+                .buttonStyle(.bordered)
             }
 
             if phone.configuration != nil {
@@ -47,8 +47,7 @@ struct PhoneAlertsSummaryRow: View {
                         }
                     }
                 ))
-                .labelsHidden()
-                .toggleStyle(SnoozySwitchStyle())
+                .settingsSwitch()
             }
         }
         .settingsRowPadding()
@@ -56,11 +55,10 @@ struct PhoneAlertsSummaryRow: View {
 
     private var label: some View {
         HStack(spacing: 14) {
-            SettingsRowIcon(systemImage: "iphone")
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
                     Text("Phone alerts")
-                        .settingsType(13, .medium)
+                        .settingsType(13)
                     if phone.isOn {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10, weight: .semibold))
@@ -69,7 +67,7 @@ struct PhoneAlertsSummaryRow: View {
                 }
                 .foregroundStyle(SnoozyColors.ink)
                 status
-                    .settingsType(12)
+                    .settingsType(11.5)
                     .foregroundStyle(SnoozyColors.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -158,10 +156,10 @@ struct PhoneAlertsSettingsSection: View {
                     SettingsNote(text: "Phone alerts go out only when you are away from your Mac, unless you choose Always send to phone.")
                     if phone.isWorking {
                         Button("Turn Off") { phone.turnOff() }
-                            .buttonStyle(SnoozyButtonStyle())
+                            .buttonStyle(.bordered)
                     } else {
                         Button(phone.hasSentTest ? "Turn Off" : "Cancel") { phone.cancel() }
-                            .buttonStyle(SnoozyButtonStyle())
+                            .buttonStyle(.bordered)
                     }
                 }
                 .padding(.top, -6)
@@ -235,9 +233,9 @@ struct PhoneAlertsSettingsSection: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(SnoozyColors.buttonInk)
+                .foregroundStyle(.white)
                 .frame(width: 22, height: 22)
-                .background(Circle().fill(SnoozyColors.button))
+                .background(Circle().fill(SnoozyColors.menuAccent))
                 .accessibilityLabel("Step \(number)")
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
@@ -263,7 +261,7 @@ struct PhoneAlertsSettingsSection: View {
             } label: {
                 Label(didCopyTopic ? "Copied" : "Copy", systemImage: didCopyTopic ? "checkmark" : "square.on.square")
             }
-            .buttonStyle(SnoozyButtonStyle())
+            .buttonStyle(.bordered)
             .accessibilityHint("Copies the topic")
         }
         .padding(.vertical, 8)
@@ -347,7 +345,7 @@ struct PhoneAlertsSettingsSection: View {
             commitToken()
             phone.sendTest()
         }
-        .buttonStyle(SnoozyButtonStyle(kind: .primary))
+        .buttonStyle(.borderedProminent)
         .disabled(phone.testState == .sending)
     }
 

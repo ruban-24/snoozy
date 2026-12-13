@@ -5,17 +5,14 @@ struct PlacementTile: View {
     let home: SnoozyHome
     let look: SnoozyLook
     let isSelected: Bool
-    var variant = TileVariant.welcome
     let action: () -> Void
-
-    private var isWelcome: Bool { variant == .welcome }
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: isWelcome ? 8 : 6) {
+            VStack(spacing: 8) {
                 illustration
                     .frame(maxWidth: .infinity)
-                    .frame(height: isWelcome ? 46 : 34)
+                    .frame(height: 46)
                     .background(TileStyle.strip)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .accessibilityHidden(true)
@@ -29,10 +26,9 @@ struct PlacementTile: View {
                 .frame(height: 18)
                 .padding(.horizontal, 2)
             }
-            .padding(isWelcome ? 10 : 8)
-            .frame(width: isWelcome ? 250 : nil)
-            .frame(maxWidth: isWelcome ? nil : .infinity)
-            .tileBackground(isSelected: isSelected, variant: variant)
+            .padding(10)
+            .frame(width: 250)
+            .tileBackground(isSelected: isSelected, variant: .welcome)
         }
         .buttonStyle(TileButtonStyle())
         .accessibilityLabel(home.displayName)

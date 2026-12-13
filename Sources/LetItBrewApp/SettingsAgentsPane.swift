@@ -28,7 +28,6 @@ struct AgentsSettingsPane: View {
             .disabled(model.uninstallInProgress || model.updateBlocksOtherActions)
 
             footer
-                .padding(.top, 1)
         }
         .onAppear {
             settledHookMessage = displayedHookMessage
@@ -65,14 +64,14 @@ struct AgentsSettingsPane: View {
                     .contentTransition(.opacity)
             }
 
-            HStack(alignment: .center, spacing: 16) {
-                SettingsNote(text: "Click an agent to connect or disconnect. Disconnected agents stay hidden and cannot keep your Mac awake. Snoozy changes only its own hooks and never reads prompts.", lineSpacing: 2)
+            HStack(alignment: .top, spacing: 16) {
+                SettingsNote(text: "Click an agent to connect or disconnect. Disconnected agents stay hidden and cannot keep your Mac awake. Snoozy changes only its own hooks and never reads prompts.")
                 Button {
                     model.refreshAgentConnections()
                 } label: {
                     Label("Refresh Connections", systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(SnoozyButtonStyle())
+                .buttonStyle(.bordered)
                 .fixedSize()
                 .disabled(
                     connectionCheckIsSlow

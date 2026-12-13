@@ -14,15 +14,15 @@ struct CommandLineToolSettingsSection: View {
 
     var body: some View {
         let presentation = CommandLineToolPresentation(state: state)
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 6) {
             SettingsGroup(title: "Command-line tool") {
                 HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 1) {
                         Text("\(Text("snoozy").font(.system(size: 12, design: .monospaced))) command")
-                            .settingsType(13, .medium)
+                            .settingsType(13)
                             .foregroundStyle(SnoozyColors.ink)
                         detail(presentation)
-                            .settingsType(12)
+                            .settingsType(11.5)
                             .foregroundStyle(SnoozyColors.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -32,7 +32,7 @@ struct CommandLineToolSettingsSection: View {
                             .controlSize(.small)
                     } else if let action = presentation.action {
                         Button(action.title) { perform(action) }
-                            .buttonStyle(SnoozyButtonStyle())
+                            .buttonStyle(.bordered)
                             .disabled(actionsBlocked)
                     }
                 }
@@ -41,7 +41,7 @@ struct CommandLineToolSettingsSection: View {
             }
             if let footer = presentation.footer {
                 note(footer)
-                    .settingsType(12)
+                    .settingsType(11.5)
                     .foregroundStyle(SnoozyColors.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 2)

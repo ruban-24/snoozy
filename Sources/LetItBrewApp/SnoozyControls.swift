@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SnoozySwitchStyle: ToggleStyle {
     var surface: MenuSurface?
+    var accent: Color?
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -37,7 +38,7 @@ struct SnoozySwitchStyle: ToggleStyle {
     private func track(isOn: Bool) -> Color {
         guard isEnabled else { return SnoozyColors.switchDisabled }
         guard isOn else { return SnoozyColors.switchOff }
-        return surface == .notch ? SnoozyColors.moon : SnoozyColors.accent
+        return surface == .notch ? SnoozyColors.moon : accent ?? SnoozyColors.accent
     }
 
     private func knob(isOn: Bool) -> Color {
@@ -46,7 +47,7 @@ struct SnoozySwitchStyle: ToggleStyle {
     }
 
     private var focusColor: Color {
-        surface == .notch ? SnoozyColors.moon : SnoozyColors.accent
+        surface == .notch ? SnoozyColors.moon : accent ?? SnoozyColors.accent
     }
 }
 

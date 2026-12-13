@@ -243,11 +243,6 @@ public struct Alert: Equatable, Sendable, Identifiable {
     public let agentPID: Int32?
 }
 
-public struct AlertPreview: Equatable, Sendable {
-    public let title: String
-    public let body: String
-}
-
 public enum AlertPolicy {
     public static let needsYouDelay: TimeInterval = 30
     public static let finishedMinimum: TimeInterval = 3 * 60
@@ -282,42 +277,6 @@ public enum AlertPolicy {
             alerts.append(alert)
         }
         return alerts
-    }
-
-    public static func preview(settings: AlertSettings) -> AlertPreview {
-        guard settings.desktopAlerts || settings.phoneAlerts else {
-            return AlertPreview(title: "Alerts are off", body: "Turn on desktop or phone alerts.")
-        }
-        guard let alert = sample(settings: settings) else {
-            return AlertPreview(title: "No alerts chosen", body: "Choose an alert below.")
-        }
-        return AlertPreview(title: alert.title, body: alert.body)
-    }
-
-    private static func sample(settings: AlertSettings) -> Alert? {
-        let session = AlertSessionObservation(
-            id: "preview",
-            agent: AgentID.claude.rawValue,
-            project: "snoozy",
-            wait: .approval,
-            stateChangedAt: Date(timeIntervalSince1970: 0),
-            agentPID: nil
-        )
-        if settings.needsYou {
-            return needsYou(session, wait: .approval, since: session.stateChangedAt,
-                            destinations: [.desktop], settings: settings)
-        }
-        if settings.finished {
-            return finished(session, since: session.stateChangedAt, worked: 12 * 60,
-                            destinations: [.desktop], settings: settings)
-        }
-        if settings.stoppedForPower {
-            return stopped(by: .batteryFloor(20), at: session.stateChangedAt, destinations: [.desktop])
-        }
-        if settings.wifiDropped {
-            return wifiDropped(since: session.stateChangedAt, destinations: [.desktop])
-        }
-        return nil
     }
 
     private static func stoppedAlert(

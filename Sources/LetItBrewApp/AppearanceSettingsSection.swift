@@ -8,24 +8,19 @@ struct AppearanceSettingsSection: View {
 
     var body: some View {
         SettingsGroup(title: "Appearance") {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 9) {
                 Text("Avatar")
-                    .settingsType(12.5, .semibold, lineSpacing: 2)
+                    .settingsType(13)
                     .foregroundStyle(SnoozyColors.ink)
                 SnoozyLookPicker(selection: $selection)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
+            .padding(.horizontal, 12)
+            .padding(.top, 9)
+            .padding(.bottom, 12)
 
             SettingsRowDivider()
 
-            SnoozyHomePicker(
-                home: $home,
-                look: selection,
-                notchAvailable: notchAvailable
-            )
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
+            SnoozyHomePicker(home: $home, notchAvailable: notchAvailable)
         }
     }
 }
@@ -48,31 +43,24 @@ struct SnoozyLookPicker: View {
 
 struct SnoozyHomePicker: View {
     @Binding var home: SnoozyHome
-    let look: SnoozyLook
     let notchAvailable: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Show Snoozy in")
-                .font(.system(size: 12.5, weight: .semibold))
-                .padding(.vertical, 1)
-                .foregroundStyle(SnoozyColors.ink)
-            HStack(spacing: 10) {
+        SettingsRow(
+            title: "Show Snoozy in",
+            subtitle: notchAvailable
+                ? "Beside the notch on the built-in display, or in the menu bar."
+                : "Only on a Mac with a notch, while its built-in screen is on."
+        ) {
+            Picker("Show Snoozy in", selection: $home) {
                 ForEach([SnoozyHome.notch, .menuBar], id: \.self) { option in
-                    PlacementTile(home: option, look: look, isSelected: option == home, variant: .settings) {
-                        home = option
-                    }
-                    .disabled(option == .notch && !notchAvailable && home == .menuBar)
-                    .opacity(option == .notch && !notchAvailable && home == .menuBar ? 0.5 : 1)
+                    Text(option.displayName).tag(option)
                 }
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Show Snoozy in")
-            if !notchAvailable {
-                Text("Only on a Mac with a notch, while its built-in screen is on.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(SnoozyColors.secondaryText)
-            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .disabled(!notchAvailable && home == .menuBar)
         }
     }
 }

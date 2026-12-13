@@ -6,7 +6,7 @@ struct GeneralSettingsPane: View {
     @Binding var presentedRecovery: RecoveryGuidance?
 
     var body: some View {
-        SettingsPaneScroll(topInset: 18, bottomInset: 18, spacing: 14) {
+        SettingsPaneScroll {
             AppearanceSettingsSection(
                 selection: $model.look,
                 home: $model.snoozyHome,
@@ -25,8 +25,8 @@ struct GeneralSettingsPane: View {
                     openLoginItems: { model.openLoginItemSettings() },
                     openLoginItemsHint: LoginItemsWording.current.openAtLoginHint
                 )
-                .toggleStyle(SnoozySwitchStyle())
-                .font(.system(size: 13, weight: .medium))
+                .toggleStyle(SnoozySwitchStyle(accent: SnoozyColors.menuAccent))
+                .font(.system(size: 13))
                 .foregroundStyle(SnoozyColors.ink)
                 .settingsRowPadding()
             }
@@ -37,7 +37,6 @@ struct GeneralSettingsPane: View {
 
             updates
         }
-        .environment(\.settingsRowInset, 10)
     }
 
     private var updates: some View {
@@ -64,11 +63,11 @@ struct GeneralSettingsPane: View {
                     HStack(spacing: 8) {
                         Spacer()
                         Button("Dismiss") { model.dismissUpdateStatus() }
-                            .buttonStyle(SnoozyButtonStyle())
+                            .buttonStyle(.bordered)
                         Button("Recovery Steps…") { presentedRecovery = guidance }
-                            .buttonStyle(SnoozyButtonStyle())
+                            .buttonStyle(.bordered)
                         Button("Try Again") { model.retryUpdate() }
-                            .buttonStyle(SnoozyButtonStyle(kind: .primary))
+                            .buttonStyle(.borderedProminent)
                             .disabled(model.updateInProgress)
                     }
                     .padding(.top, 4)
@@ -95,7 +94,7 @@ struct GeneralSettingsPane: View {
 
     private func checkForUpdatesButton(_ title: String) -> some View {
         Button(title) { model.checkForUpdates() }
-            .buttonStyle(SnoozyButtonStyle())
+            .buttonStyle(.bordered)
             .disabled(model.updateBlocksOtherActions || model.uninstallInProgress)
     }
 

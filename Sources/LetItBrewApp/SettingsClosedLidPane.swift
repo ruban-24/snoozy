@@ -15,16 +15,18 @@ struct ClosedLidSettingsPane: View {
             : nil
 
         return SettingsPaneScroll {
-            if let guidance {
-                attentionCard(helper, guidance: guidance)
-            } else {
-                statusCard(helper)
+            SettingsGroup {
+                if let guidance {
+                    attentionRow(helper, guidance: guidance)
+                } else {
+                    statusRow(helper)
+                }
             }
 
             switches
 
             if guidance == nil {
-                SettingsGroup {
+                SettingsGroup(title: "Service") {
                     SettingsRow(
                         title: "Closed-lid service",
                         subtitle: "The service lets your Mac sleep if Snoozy stops responding."
@@ -35,14 +37,14 @@ struct ClosedLidSettingsPane: View {
                                 .accessibilityLabel(helper.status)
                         } else {
                             Button("Repair") { model.refreshBackgroundHelper() }
-                                .buttonStyle(SnoozyButtonStyle())
+                                .buttonStyle(.bordered)
                                 .accessibilityHint("Checks the closed-lid service again and restarts it if needed")
                         }
                     }
                     .disabled(!model.keepWorkingWithLidClosed)
                     displaySleepStatus
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 12)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 8)
                 }
             } else {
                 displaySleepStatus
@@ -59,83 +61,88 @@ struct ClosedLidSettingsPane: View {
         )
     }
 
-    private func statusCard(_ helper: BackgroundHelperPresentation) -> some View {
-        ClosedLidCardLayout(scene: .closedLid, height: 144) {
-            SnoozyRenderImage(.closedLidScene)
-                .saturation(model.keepWorkingWithLidClosed ? 1 : 0.45)
-        } copy: {
-            ClosedLidCardTitle(card.title)
-            HStack(spacing: 7) {
+    private func statusRow(_ helper: BackgroundHelperPresentation) -> some View {
+        let status = card.status.hasSuffix(".") || card.status.hasSuffix("…") ? card.status : card.status + "."
+        return HStack(alignment: .top, spacing: 10) {
+            Group {
                 if helper.showsProgress {
                     ProgressView()
                         .controlSize(.mini)
                         .accessibilityHidden(true)
                 } else {
-                    SettingsStatusDot(color: model.keepWorkingWithLidClosed && model.daemonRecoveryState == .ready
-                        ? SnoozyColors.connected
-                        : SettingsStyle.inactive)
+                    Circle()
+                        .fill(model.keepWorkingWithLidClosed && model.daemonRecoveryState == .ready
+                            ? SnoozyColors.connected
+                            : SettingsStyle.inactive)
+                        .frame(width: 9, height: 9)
+                        .accessibilityHidden(true)
                 }
-                Text(card.status)
-                    .settingsType(13, .medium, lineSpacing: 2)
-                    .foregroundStyle(SnoozyColors.ink)
             }
-            .padding(.top, 6)
-            Text(card.explanation)
-                .settingsType(12)
-                .foregroundStyle(SnoozyColors.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 355, alignment: .leading)
-                .padding(.top, 8)
+            .frame(width: 14, height: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(card.title)
+                    .settingsType(13, .semibold)
+                    .foregroundStyle(SnoozyColors.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(status) \(card.explanation)")
+                    .settingsType(11.5)
+                    .foregroundStyle(SnoozyColors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
 
-    private func attentionCard(_ helper: BackgroundHelperPresentation, guidance: RecoveryGuidance) -> some View {
-        ClosedLidCardLayout(scene: .closedLidAttention, height: 164) {
-            SnoozyRenderImage(.closedLidScene)
-                .saturation(0.55)
-                .opacity(0.58)
-        } copy: {
-            ClosedLidCardTitle(card.title)
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                SettingsWarningSymbol()
+    private func attentionRow(_ helper: BackgroundHelperPresentation, guidance: RecoveryGuidance) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            SettingsWarningSymbol()
+                .frame(width: 14, height: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(card.title)
+                    .settingsType(13, .semibold)
+                    .foregroundStyle(SnoozyColors.ink)
+                    .accessibilityAddTraits(.isHeader)
                 Text(card.status)
-                    .settingsType(13, .medium, lineSpacing: 2)
+                    .settingsType(11.5)
                     .foregroundStyle(SettingsStyle.warning)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .help(helper.detail)
-            }
-            .padding(.top, 6)
-            Text(card.explanation)
-                .settingsType(12)
-                .foregroundStyle(SnoozyColors.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
-            HStack(spacing: 8) {
-                ForEach(Array(helper.actions.enumerated()), id: \.offset) { _, action in
-                    switch action {
-                    case .setUp:
-                        Button("Repair") { model.setUpDaemon() }
-                            .buttonStyle(SnoozyButtonStyle(kind: .primary))
-                    case .retry:
-                        Button("Repair") { model.retryDaemonConnection() }
-                            .buttonStyle(SnoozyButtonStyle(kind: .primary))
-                    case .openBackgroundItems:
-                        Button("Open Background Items…") { model.openLoginItemSettings() }
-                            .buttonStyle(SnoozyButtonStyle(kind: .primary))
-                            .help(LoginItemsWording.current.directions)
+                Text(card.explanation)
+                    .settingsType(11.5)
+                    .foregroundStyle(SnoozyColors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    ForEach(Array(helper.actions.enumerated()), id: \.offset) { _, action in
+                        switch action {
+                        case .setUp:
+                            Button("Repair") { model.setUpDaemon() }
+                                .buttonStyle(.borderedProminent)
+                        case .retry:
+                            Button("Repair") { model.retryDaemonConnection() }
+                                .buttonStyle(.borderedProminent)
+                        case .openBackgroundItems:
+                            Button("Open Background Items…") { model.openLoginItemSettings() }
+                                .buttonStyle(.borderedProminent)
+                                .help(LoginItemsWording.current.directions)
+                        }
                     }
+                    Button("What happened?") { presentedRecovery = guidance }
+                        .buttonStyle(.bordered)
                 }
-                Button("What happened?") { presentedRecovery = guidance }
-                    .buttonStyle(SnoozyButtonStyle())
+                .padding(.top, 8)
             }
-            .padding(.top, 12)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
     }
 
     private var switches: some View {
-        SettingsGroup {
+        SettingsGroup(title: "Closed lid") {
             SettingsToggleRow(
                 title: "Keep agents working when the lid is closed",
                 subtitle: "The service runs on your Mac. Agent data stays here unless you turn on phone alerts.",
@@ -156,8 +163,8 @@ struct ClosedLidSettingsPane: View {
 
             if let message = model.lowPowerModeMessage {
                 SettingsWarning(text: message)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
             }
         }
     }
@@ -172,58 +179,5 @@ struct ClosedLidSettingsPane: View {
         if let message = model.lidCloseDisplaySleepMessage {
             SettingsWarning(text: message)
         }
-    }
-}
-
-private struct ClosedLidCardTitle: View {
-    let title: String
-
-    init(_ title: String) {
-        self.title = title
-    }
-
-    var body: some View {
-        Text(title)
-            .settingsType(19, .semibold)
-            .tracking(-0.4)
-            .foregroundStyle(SnoozyColors.ink)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct ClosedLidCardLayout<Illustration: View, Copy: View>: View {
-    let scene: SettingsScenery.Scene
-    let height: CGFloat
-    @ViewBuilder let illustration: Illustration
-    @ViewBuilder let copy: Copy
-
-    private static var attentionRim: Color { SnoozyColors.dynamic(light: 0xE7C890, dark: 0x685936) }
-    private static var illustrationShadow: Color {
-        SnoozyColors.dynamic(light: 0x1F2440, dark: 0x1F2440, lightAlpha: 0x1C / 255, darkAlpha: 0x1C / 255)
-    }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
-        let needsAttention = scene == .closedLidAttention
-        HStack(spacing: 16) {
-            illustration
-                .frame(width: 174, height: 116)
-                .shadow(color: Self.illustrationShadow, radius: 3, y: 5)
-            VStack(alignment: .leading, spacing: 0) {
-                copy
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.leading, 10)
-        .padding(.trailing, 20)
-        .padding(.vertical, 12)
-        .frame(minHeight: height)
-        .background(SettingsScenery(scene: scene))
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(
-            needsAttention ? Self.attentionRim : SnoozyColors.edge,
-            lineWidth: needsAttention ? 0.75 : 0.5
-        ))
-        .background(shape.fill(SnoozyColors.card).shadow(color: SnoozyColors.cardShadow, radius: 1, y: 1))
     }
 }

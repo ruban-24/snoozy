@@ -32,7 +32,7 @@ struct LetItBrewSettingsView: View {
         .background(SnoozyColors.window.ignoresSafeArea())
         .background(SettingsWindowChrome(title: selectedPane.title))
         .modifier(HiddenWindowToolbarBackground())
-        .tint(SnoozyColors.accent)
+        .tint(SnoozyColors.menuAccent)
         .onAppear(perform: showRequestedPane)
         .onChange(of: model.requestedSettingsPane) { showRequestedPane() }
         .sheet(isPresented: updateCompletionReportBinding) { updateCompletionReport }

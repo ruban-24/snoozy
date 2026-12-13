@@ -34,7 +34,7 @@ struct AboutSettingsPane: View {
                     .accessibilityHidden(true)
             }
         }
-            .buttonStyle(AboutLinkStyle())
+            .buttonStyle(.bordered)
             .accessibilityAddTraits(.isLink)
             .accessibilityHint(hint)
             .help(url.absoluteString)
@@ -71,17 +71,17 @@ struct AboutSettingsPane: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
                         Button("Try Again") { model.retryUninstall() }
-                            .buttonStyle(SnoozyButtonStyle(kind: .primary))
+                            .buttonStyle(.borderedProminent)
                             .disabled(model.uninstallInProgress || model.updateBlocksOtherActions)
                         Button("Recovery Steps…") {
                             presentedRecovery = guidance
                         }
-                        .buttonStyle(SnoozyButtonStyle())
+                        .buttonStyle(.bordered)
                         if model.isPaused {
                             Button("Resume Snoozy") {
                                 model.resumeAfterBlockedUninstall()
                             }
-                            .buttonStyle(SnoozyButtonStyle())
+                            .buttonStyle(.bordered)
                         }
                     }
                     .padding(.top, 8)
@@ -95,25 +95,10 @@ struct AboutSettingsPane: View {
     }
 }
 
-private struct AboutLinkStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(SnoozyColors.ink)
-            .padding(.horizontal, 13)
-            .frame(height: 30)
-            .background(Capsule().fill(SnoozyColors.card).shadow(color: SnoozyColors.cardShadow, radius: 1, y: 1))
-            .overlay(Capsule().strokeBorder(SnoozyColors.edge, lineWidth: 0.5))
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .modifier(SnoozyFocusRing(shape: Capsule()))
-            .contentShape(Capsule())
-    }
-}
-
 private struct AboutSkyCard: View {
     let look: SnoozyLook
 
-    private static let size = CGSize(width: 612, height: 274)
+    private static let size = CGSize(width: 620, height: 216)
     private static let ink = SettingsStyle.fixed(0x1B2350)
     private static let versionInk = SettingsStyle.fixed(0x404C76)
     private static let horizon = SettingsStyle.fixed(0xFFE7E3)
@@ -125,22 +110,21 @@ private struct AboutSkyCard: View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(spacing: 0) {
             SnoozyRenderImage(.avatar(look))
-                .frame(width: 155, height: 155)
-                .shadow(color: Self.avatarShadow, radius: 3.5, y: 8)
-                .padding(.top, 10)
+                .frame(width: 104, height: 104)
+                .shadow(color: Self.avatarShadow, radius: 3, y: 6)
+                .padding(.top, 12)
             Text("Snoozy")
-                .settingsType(24, .bold)
-                .tracking(-0.55)
+                .settingsType(20, .bold)
+                .tracking(-0.45)
                 .foregroundStyle(Self.ink)
             Text("Version \(SnoozyVersion.short)")
-                .settingsType(12.5, lineSpacing: 2)
+                .settingsType(12, lineSpacing: 2)
                 .foregroundStyle(Self.versionInk)
                 .textSelection(.enabled)
-                .padding(.top, 2)
             Text("Keeps your Mac awake while your agents work, then lets it sleep.")
-                .settingsType(13, .medium, lineSpacing: 2)
+                .settingsType(13, lineSpacing: 2)
                 .foregroundStyle(Self.ink)
-                .padding(.top, 12)
+                .padding(.top, 8)
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
         .background(sky)
@@ -159,8 +143,8 @@ private struct AboutSkyCard: View {
                     startPoint: .top,
                     endPoint: .bottom
                 ))
-            RadialGradient(colors: [Self.glow, Self.glow.opacity(0)], center: .center, startRadius: 0, endRadius: 140)
-                .frame(width: 280, height: 280)
+            RadialGradient(colors: [Self.glow, Self.glow.opacity(0)], center: .center, startRadius: 0, endRadius: 110)
+                .frame(width: 220, height: 220)
                 .scaleEffect(x: 1.5)
                 .position(x: Self.size.width * 0.5, y: Self.size.height * 0.37)
         }

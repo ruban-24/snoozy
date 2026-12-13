@@ -26,10 +26,8 @@ struct AlertsSettingsPane: View {
 
     private var overview: some View {
         SettingsPaneScroll {
-            AlertNotificationPreview(preview: AlertPolicy.preview(settings: previewSettings))
-
             SettingsGroup(title: "Tell me when") {
-                HStack(spacing: 8) {
+                HStack(spacing: 18) {
                     Toggle("Needs you", isOn: $model.needsYouAlerts)
                         .help("After an agent waits for 30 seconds")
                     Toggle("Finished", isOn: $model.finishedAlerts)
@@ -39,14 +37,15 @@ struct AlertsSettingsPane: View {
                     Toggle("Wi-Fi drops", isOn: $model.wifiDroppedAlerts)
                         .help("Wi-Fi drops while the lid is closed")
                 }
-                .toggleStyle(SettingsChipToggleStyle())
+                .toggleStyle(.checkbox)
+                .font(.system(size: 13))
+                .foregroundStyle(SnoozyColors.ink)
                 .settingsRowPadding()
             }
             .disabled(!model.hasAlertChannel)
 
-            SettingsGroup {
+            SettingsGroup(title: "Where") {
                 SettingsToggleRow(
-                    systemImage: "bell",
                     title: "Desktop alerts",
                     subtitle: "Show alerts on this Mac.",
                     isOn: Binding(
@@ -60,10 +59,10 @@ struct AlertsSettingsPane: View {
                         SettingsWarning(text: "Notifications for Snoozy are turned off in System Settings.")
                         Spacer(minLength: 0)
                         Button("Open Settings…") { DesktopAlerts.openNotificationSettings() }
-                            .buttonStyle(SnoozyButtonStyle())
+                            .buttonStyle(.bordered)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
                 }
 
                 SettingsRowDivider()
@@ -82,63 +81,8 @@ struct AlertsSettingsPane: View {
             }
             .disabled(!model.hasAlertChannel)
 
-            SettingsHint(systemImage: "checkmark.shield", text: "Alerts never include your prompts or questions.")
+            SettingsNote(text: "Alerts never include your prompts or questions.")
+                .padding(.horizontal, 2)
         }
-    }
-
-    private var previewSettings: AlertSettings {
-        AlertSettings(
-            desktopAlerts: model.desktopAlerts,
-            needsYou: model.needsYouAlerts,
-            finished: model.finishedAlerts,
-            stoppedForPower: model.stoppedForPowerAlerts,
-            wifiDropped: model.wifiDroppedAlerts,
-            hideProjectNames: model.hideProjectNamesInAlerts,
-            phoneAlerts: model.phoneAlerts.isWorking
-        )
-    }
-}
-
-private struct AlertNotificationPreview: View {
-    let preview: AlertPreview
-
-    private static let window = SnoozyColors.dynamic(light: 0xFFFFFF, dark: 0x252932, lightAlpha: 0xEE / 255, darkAlpha: 0xF5 / 255)
-    private static let windowRim = SnoozyColors.dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.6, darkAlpha: 0x21 / 255)
-    private static let windowShadow = SnoozyColors.dynamic(light: 0x1D2A56, dark: 0x000000, lightAlpha: 0x21 / 255, darkAlpha: 0x44 / 255)
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
-        HStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable()
-                .frame(width: 40, height: 40)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(preview.title)
-                        .settingsType(13, .semibold)
-                        .foregroundStyle(SnoozyColors.ink)
-                        .minimumScaleFactor(0.85)
-                    Spacer(minLength: 6)
-                    Text("now")
-                        .font(.system(size: 11))
-                        .foregroundStyle(SnoozyColors.tertiaryText)
-                }
-                Text(preview.body)
-                    .settingsType(12)
-                    .foregroundStyle(SnoozyColors.secondaryText)
-            }
-            .lineLimit(1)
-        }
-        .padding(10)
-        .padding(.trailing, 4)
-        .frame(width: 350)
-        .background(shape.fill(Self.window).shadow(color: Self.windowShadow, radius: 7.5, y: 5))
-        .overlay(shape.strokeBorder(Self.windowRim, lineWidth: 0.5))
-        .frame(maxWidth: .infinity)
-        .frame(height: 102)
-        .background(SettingsScenery(scene: .alerts))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Alert preview: \(preview.title). \(preview.body)")
     }
 }

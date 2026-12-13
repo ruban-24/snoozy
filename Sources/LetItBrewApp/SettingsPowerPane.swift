@@ -31,15 +31,16 @@ struct PowerSettingsPane: View {
                 )
             }
 
-            SettingsHint(systemImage: "thermometer.medium", text: "Snoozy lets your Mac sleep if it gets too hot.")
+            SettingsNote(text: "Snoozy lets your Mac sleep if it gets too hot.")
+                .padding(.horizontal, 2)
         }
     }
 
     private var batteryFloor: some View {
         let percent = Int(model.batteryFloor)
-        return HStack(spacing: 16) {
+        return HStack(spacing: 12) {
             Text("Stop keeping the Mac awake below")
-                .settingsType(13, .medium)
+                .settingsType(13)
                 .foregroundStyle(SnoozyColors.ink)
                 .fixedSize()
                 .accessibilityHidden(true)
@@ -47,15 +48,16 @@ struct PowerSettingsPane: View {
                 Text("Stop keeping the Mac awake below")
             }
             .labelsHidden()
-            .frame(maxWidth: .infinity, minHeight: 32)
+            .controlSize(.small)
+            .frame(maxWidth: .infinity)
             .accessibilityLabel("Stop keeping the Mac awake below")
             .accessibilityValue("\(percent)%")
             .help("5% to 50% in 5% steps")
             .disabled(model.onlyWhileConnectedToPower)
             Text("\(percent)%")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 13))
                 .monospacedDigit()
-                .foregroundStyle(model.onlyWhileConnectedToPower ? SnoozyColors.secondaryText : SnoozyColors.button)
+                .foregroundStyle(model.onlyWhileConnectedToPower ? SnoozyColors.secondaryText : SnoozyColors.ink)
                 .frame(width: 36, alignment: .trailing)
                 .accessibilityHidden(true)
         }

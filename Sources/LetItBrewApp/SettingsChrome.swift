@@ -3,14 +3,12 @@ import SwiftUI
 
 enum SettingsStyle {
     static let width: CGFloat = 660
-    static let toolbarHeight: CGFloat = 90
+    static let toolbarHeight: CGFloat = 84
     static let maximumPaneHeight: CGFloat = 669
 
     static let toolbarTop = SnoozyColors.dynamic(light: 0xE9EFF9, dark: 0x202A3B)
     static let toolbarBottom = SnoozyColors.dynamic(light: 0xF5F7FA, dark: 0x1C212C)
-    static let selectedTabRim = SnoozyColors.dynamic(light: 0x7383E0, dark: 0x7383E0, lightAlpha: 0)
-    static let selectedTabHighlight = SnoozyColors.dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0x20 / 255, darkAlpha: 0)
-    static let selectedTabShadow = SnoozyColors.dynamic(light: 0x131E46, dark: 0x000000, lightAlpha: 0x24 / 255, darkAlpha: 0x22 / 255)
+    static let selectedTab = SnoozyColors.dynamic(light: 0x1B2350, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.1)
     static let warning = SnoozyColors.dynamic(light: 0x794606, dark: 0xFFDC8B)
     static let waitingRim = fixed(0xAF8613, alpha: 0x4D / 255)
     static let inactive = fixed(0x8993A8)
@@ -29,7 +27,7 @@ struct SettingsTabBar: View {
                 .settingsType(13, .semibold, lineSpacing: 2)
                 .foregroundStyle(SnoozyColors.ink)
                 .accessibilityHidden(true)
-            HStack(spacing: 4) {
+            HStack(spacing: 2) {
                 ForEach(SettingsPane.allCases) { pane in
                     tab(pane)
                 }
@@ -58,10 +56,12 @@ struct SettingsTabBar: View {
             VStack(spacing: 3) {
                 Image(systemName: pane.systemImage)
                     .symbolRenderingMode(.monochrome)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 15, weight: .medium))
                     .frame(height: 18)
+                    .foregroundStyle(isSelected ? SnoozyColors.menuAccent : SnoozyColors.tertiaryText)
                 Text(pane.title)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(isSelected ? SnoozyColors.ink : SnoozyColors.tertiaryText)
             }
         }
         .buttonStyle(SettingsTabStyle(isSelected: isSelected))
@@ -76,28 +76,12 @@ private struct SettingsTabStyle: ButtonStyle {
     let isSelected: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
         configuration.label
-            .frame(width: 74, height: 48)
-            .foregroundStyle(isSelected ? .white : SnoozyColors.tertiaryText)
-            .background {
-                if isSelected {
-                    shape
-                        .fill(SnoozyColors.navy)
-                        .shadow(color: SettingsStyle.selectedTabShadow, radius: 2, y: 2)
-                        .overlay(shape.strokeBorder(
-                            LinearGradient(
-                                colors: [SettingsStyle.selectedTabHighlight, .clear],
-                                startPoint: .top,
-                                endPoint: .center
-                            ),
-                            lineWidth: 1
-                        ))
-                        .overlay(shape.strokeBorder(SettingsStyle.selectedTabRim, lineWidth: 1))
-                }
-            }
+            .frame(width: 70, height: 44)
+            .background(shape.fill(isSelected ? SettingsStyle.selectedTab : .clear))
             .opacity(configuration.isPressed ? 0.75 : 1)
-            .modifier(SnoozyFocusRing(shape: shape))
+            .modifier(SnoozyFocusRing(shape: shape, color: SnoozyColors.menuAccent))
             .contentShape(shape)
     }
 }
@@ -139,11 +123,10 @@ struct SettingsGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if let title {
                 Text(title)
-                    .settingsType(14, .semibold)
-                    .tracking(-0.15)
+                    .settingsType(13, .semibold)
                     .foregroundStyle(SnoozyColors.ink)
                     .padding(.leading, 2)
                     .accessibilityAddTraits(.isHeader)
@@ -157,28 +140,6 @@ struct SettingsGroup<Content: View>: View {
     }
 }
 
-private struct SettingsRowInsetKey: EnvironmentKey {
-    static let defaultValue: CGFloat = 12
-}
-
-extension EnvironmentValues {
-    var settingsRowInset: CGFloat {
-        get { self[SettingsRowInsetKey.self] }
-        set { self[SettingsRowInsetKey.self] = newValue }
-    }
-}
-
-private struct SettingsRowPadding: ViewModifier {
-    @Environment(\.settingsRowInset) private var inset
-
-    func body(content: Content) -> some View {
-        content
-            .frame(minHeight: 26)
-            .padding(.horizontal, 16)
-            .padding(.vertical, inset)
-    }
-}
-
 extension View {
     func settingsType(_ size: CGFloat, _ weight: Font.Weight = .regular, lineSpacing: CGFloat = 1) -> some View {
         font(.system(size: size, weight: weight))
@@ -187,13 +148,20 @@ extension View {
     }
 
     func settingsCard() -> some View {
-        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
-        return background(shape.fill(SnoozyColors.card).shadow(color: SnoozyColors.cardShadow, radius: 1, y: 1))
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return background(shape.fill(SnoozyColors.card))
             .overlay(shape.strokeBorder(SnoozyColors.edge, lineWidth: 0.5).allowsHitTesting(false))
     }
 
     func settingsRowPadding() -> some View {
-        modifier(SettingsRowPadding())
+        frame(minHeight: 26)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+    }
+
+    func settingsSwitch() -> some View {
+        toggleStyle(SnoozySwitchStyle(accent: SnoozyColors.menuAccent))
+            .labelsHidden()
     }
 }
 
@@ -201,20 +169,19 @@ struct SettingsRowDivider: View {
     var body: some View {
         SnoozyColors.divider
             .frame(height: 0.5)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 12)
             .frame(height: 0, alignment: .top)
     }
 }
 
 struct SettingsRow<Accessory: View>: View {
-    var systemImage: String?
     let title: String
     var subtitle: String?
     @ViewBuilder let accessory: Accessory
 
     var body: some View {
-        HStack(spacing: 14) {
-            SettingsRowLabel(systemImage: systemImage, title: title, subtitle: subtitle)
+        HStack(spacing: 12) {
+            SettingsRowLabel(title: title, subtitle: subtitle)
             Spacer(minLength: 0)
             accessory
         }
@@ -223,56 +190,35 @@ struct SettingsRow<Accessory: View>: View {
 }
 
 struct SettingsRowLabel: View {
-    var systemImage: String?
     let title: String
     var subtitle: String?
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        HStack(spacing: 14) {
-            if let systemImage {
-                SettingsRowIcon(systemImage: systemImage)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .settingsType(13, .medium)
-                    .foregroundStyle(isEnabled ? SnoozyColors.ink : SnoozyColors.secondaryText)
-                if let subtitle {
-                    Text(subtitle)
-                        .settingsType(12)
-                        .foregroundStyle(SnoozyColors.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: 463, alignment: .leading)
-                }
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .settingsType(13)
+                .foregroundStyle(isEnabled ? SnoozyColors.ink : SnoozyColors.secondaryText)
+            if let subtitle {
+                Text(subtitle)
+                    .settingsType(11.5)
+                    .foregroundStyle(SnoozyColors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 463, alignment: .leading)
             }
         }
     }
 }
 
-struct SettingsRowIcon: View {
-    let systemImage: String
-
-    var body: some View {
-        Image(systemName: systemImage)
-            .symbolRenderingMode(.monochrome)
-            .font(.system(size: 17, weight: .medium))
-            .foregroundStyle(SnoozyColors.secondaryText)
-            .frame(width: 20, height: 20)
-            .accessibilityHidden(true)
-    }
-}
-
 struct SettingsToggleRow: View {
-    var systemImage: String?
     let title: String
     var subtitle: String?
     @Binding var isOn: Bool
 
     var body: some View {
-        SettingsRow(systemImage: systemImage, title: title, subtitle: subtitle) {
+        SettingsRow(title: title, subtitle: subtitle) {
             Toggle(title, isOn: $isOn)
-                .labelsHidden()
-                .toggleStyle(SnoozySwitchStyle())
+                .settingsSwitch()
                 .accessibilityHint(subtitle ?? "")
         }
     }
@@ -284,28 +230,10 @@ struct SettingsNote: View {
 
     var body: some View {
         Text(text)
-            .settingsType(12, lineSpacing: lineSpacing)
+            .settingsType(11.5, lineSpacing: lineSpacing)
             .foregroundStyle(SnoozyColors.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct SettingsHint: View {
-    let systemImage: String
-    let text: String
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: systemImage)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(SnoozyColors.secondaryText)
-                .frame(width: 15, height: 15)
-                .accessibilityHidden(true)
-            SettingsNote(text: text)
-        }
-        .padding(.horizontal, 2)
-        .padding(.top, -4)
     }
 }
 
@@ -346,52 +274,6 @@ struct SettingsStatusDot: View {
     }
 }
 
-struct SettingsChipToggleStyle: ToggleStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            HStack(spacing: 5) {
-                if configuration.isOn {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .semibold))
-                        .frame(width: 13, height: 13)
-                }
-                configuration.label
-            }
-        }
-        .buttonStyle(SettingsChipStyle(isSelected: configuration.isOn && isEnabled))
-        .focusEffectDisabled()
-        .accessibilityAddTraits(.isToggle)
-        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
-        .accessibilityValue(configuration.isOn ? "On" : "Off")
-    }
-}
-
-private struct SettingsChipStyle: ButtonStyle {
-    let isSelected: Bool
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .semibold))
-            .padding(.horizontal, 14)
-            .frame(height: 28)
-            .foregroundStyle(ink)
-            .background(Capsule().fill(isSelected ? SnoozyColors.button : SnoozyColors.neutralButton))
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .modifier(SnoozyFocusRing(shape: Capsule()))
-            .contentShape(Capsule())
-    }
-
-    private var ink: Color {
-        guard isEnabled else { return SnoozyColors.secondaryText }
-        return isSelected ? SnoozyColors.buttonInk : SnoozyColors.ink
-    }
-}
-
 struct HiddenWindowToolbarBackground: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15.0, *) {
@@ -403,9 +285,9 @@ struct HiddenWindowToolbarBackground: ViewModifier {
 }
 
 struct SettingsPaneScroll<Content: View>: View {
-    var topInset: CGFloat = 20
-    var bottomInset: CGFloat = 22
-    var spacing: CGFloat = 18
+    var topInset: CGFloat = 16
+    var bottomInset: CGFloat = 20
+    var spacing: CGFloat = 14
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -413,7 +295,7 @@ struct SettingsPaneScroll<Content: View>: View {
             VStack(alignment: .leading, spacing: spacing) {
                 content
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
             .padding(.top, topInset)
             .padding(.bottom, bottomInset)
             .frame(maxWidth: .infinity, alignment: .leading)

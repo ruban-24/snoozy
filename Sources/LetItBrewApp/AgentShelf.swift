@@ -14,16 +14,27 @@ struct AgentShelf: View {
     private var metrics: AgentShelfMetrics { .init(variant: variant) }
 
     var body: some View {
-        VStack(spacing: metrics.shelfSpacing) {
-            shelf(Array(items.prefix(Self.firstShelfCount)), width: metrics.width)
-            shelf(Array(items.dropFirst(Self.firstShelfCount)), width: metrics.width * 0.82)
+        switch variant {
+        case .welcome:
+            VStack(spacing: AgentShelfMetrics.shelfSpacing) {
+                shelf(Array(items.prefix(Self.firstShelfCount)), width: AgentShelfMetrics.width)
+                shelf(Array(items.dropFirst(Self.firstShelfCount)), width: AgentShelfMetrics.width * 0.82)
+            }
+            .frame(maxWidth: .infinity)
+        case .settings:
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: Self.firstShelfCount), spacing: 2) {
+                ForEach(items) { item in
+                    AgentShelfButton(item: item, variant: variant, metrics: metrics) { action(item) }
+                }
+            }
+            .padding(8)
+            .settingsCard()
         }
-        .frame(maxWidth: .infinity)
     }
 
     private func shelf(_ items: [AgentShelfItem], width: CGFloat) -> some View {
         let shares = items.map { $0.agent == .copilot ? Self.copilotShare : 1 }
-        let unit = (width - metrics.sideInset * 2) / max(shares.reduce(0, +), 1)
+        let unit = (width - AgentShelfMetrics.sideInset * 2) / max(shares.reduce(0, +), 1)
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         return HStack(alignment: .top, spacing: 0) {
             ForEach(Array(zip(items, shares)), id: \.0.id) { item, share in
@@ -31,8 +42,8 @@ struct AgentShelf: View {
                     .frame(width: unit * share)
             }
         }
-        .padding(.top, metrics.topInset)
-        .padding(.bottom, metrics.bottomInset)
+        .padding(.top, AgentShelfMetrics.topInset)
+        .padding(.bottom, AgentShelfMetrics.bottomInset)
         .frame(width: width)
         .background {
             shape
@@ -61,19 +72,22 @@ struct AgentShelf: View {
 private struct AgentShelfMetrics {
     let variant: TileVariant
 
+    static let width: CGFloat = 554
+    static let shelfSpacing: CGFloat = 20
+    static let sideInset: CGFloat = 9
+    static let topInset: CGFloat = 18
+    static let bottomInset: CGFloat = 15
+
     private var isWelcome: Bool { variant == .welcome }
     var panel: Color { isWelcome ? SnoozyColors.shelf : SnoozyColors.card }
-    var width: CGFloat { isWelcome ? 554 : 612 }
-    var shelfSpacing: CGFloat { isWelcome ? 20 : 18 }
-    var sideInset: CGFloat { isWelcome ? 9 : 12 }
-    var topInset: CGFloat { isWelcome ? 18 : 21 }
-    var bottomInset: CGFloat { isWelcome ? 15 : 19 }
-    var wellSide: CGFloat { isWelcome ? 64 : 70 }
-    var wellRadius: CGFloat { isWelcome ? 17 : 18 }
-    var nameGap: CGFloat { isWelcome ? 9 : 10 }
-    var nameSize: CGFloat { isWelcome ? 12 : 13 }
-    var nameHeight: CGFloat { isWelcome ? 16 : 17 }
-    var statusSize: CGFloat { isWelcome ? 11.5 : 12 }
+    var wellSide: CGFloat { isWelcome ? 64 : 44 }
+    var wellRadius: CGFloat { isWelcome ? 17 : 11 }
+    var logoSide: CGFloat { isWelcome ? 48 : 32 }
+    var nameGap: CGFloat { isWelcome ? 9 : 7 }
+    var nameSize: CGFloat { 12 }
+    var nameHeight: CGFloat { isWelcome ? 16 : 15 }
+    var statusSize: CGFloat { 11.5 }
+    var focusRing: Color { isWelcome ? SnoozyColors.accent : SnoozyColors.menuAccent }
 }
 
 private struct AgentShelfButton: View {
@@ -101,7 +115,7 @@ private struct AgentShelfButton: View {
             .overlay(alignment: .top) {
                 if item.agent == .codex, item.state != .notFound {
                     CodexTrustHint(isShown: $showsTrustHint, panel: metrics.panel)
-                        .offset(x: -29, y: -9)
+                        .offset(x: 3 - metrics.wellSide / 2, y: variant == .settings ? 1 : -9)
                 }
             }
             .zIndex(showsTrustHint ? 1 : 0)
@@ -120,22 +134,33 @@ private struct AgentShelfButton: View {
     }
 
     @ViewBuilder private var agentButton: some View {
+        let isSettings = variant == .settings
         let button = Button(action: action) {
             VStack(spacing: 0) {
                 well
                 Text(shown.agent.displayName)
-                    .font(.system(size: metrics.nameSize, weight: .semibold))
+                    .font(.system(size: metrics.nameSize, weight: isSettings ? .medium : .semibold))
                     .foregroundStyle(shown.state == .notFound ? SnoozyColors.secondaryText : SnoozyColors.ink)
                     .lineLimit(1)
+                    .minimumScaleFactor(isSettings ? 0.85 : 1)
                     .frame(height: metrics.nameHeight)
                     .padding(.top, metrics.nameGap)
                 status
                     .frame(height: 15)
                     .padding(.top, 1)
             }
+            .padding(.horizontal, isSettings ? 4 : 0)
+            .padding(.vertical, isSettings ? 10 : 0)
+            .frame(maxWidth: isSettings ? .infinity : nil)
+            .background {
+                if isSettings, isHovered, isEnabled, item.isEnabled {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(SettingsStyle.selectedTab)
+                }
+            }
             .contentShape(Rectangle())
         }
-        .buttonStyle(AgentShelfButtonStyle())
+        .buttonStyle(AgentShelfButtonStyle(ring: metrics.focusRing))
         .disabled(!item.isEnabled)
         .onHover { isHovered = $0 }
 
@@ -161,7 +186,7 @@ private struct AgentShelfButton: View {
         let shape = RoundedRectangle(cornerRadius: metrics.wellRadius, style: .continuous)
         let isPi = shown.agent == .pi
         return AgentLogo(toolID: shown.agent.rawValue)
-            .frame(width: 48, height: 48)
+            .frame(width: metrics.logoSide, height: metrics.logoSide)
             .frame(width: metrics.wellSide, height: metrics.wellSide)
             .background {
                 shape
@@ -170,17 +195,15 @@ private struct AgentShelfButton: View {
             }
             .overlay(shape.strokeBorder(isPi ? SnoozyColors.piWellEdge : SnoozyColors.shelfWellEdge, lineWidth: 0.5))
             .overlay {
-                if shown.isOutlined || (isHovered && isEnabled && item.isEnabled) {
-                    shape.inset(by: -4).strokeBorder(outline, lineWidth: 2)
+                if variant == .welcome, shown.isOutlined || (isHovered && isEnabled && item.isEnabled) {
+                    shape.inset(by: -4).strokeBorder(SnoozyColors.button, lineWidth: 2)
                 }
             }
             .overlay(alignment: .top) {
-                mark.offset(x: 29, y: -5)
+                mark
+                    .scaleEffect(variant == .settings ? 0.8 : 1)
+                    .offset(x: metrics.wellSide / 2 - 3, y: -5)
             }
-    }
-
-    private var outline: Color {
-        variant == .welcome ? SnoozyColors.button : SnoozyColors.accent
     }
 
     @ViewBuilder private var mark: some View {
@@ -227,9 +250,10 @@ private struct AgentShelfButton: View {
                 EmptyView()
             }
             Text(shown.status)
-                .fontWeight(shown.state == .connected ? .semibold : .regular)
+                .fontWeight(shown.state == .connected && variant == .welcome ? .semibold : .regular)
                 .foregroundStyle(statusInk)
                 .lineLimit(1)
+                .minimumScaleFactor(variant == .settings ? 0.85 : 1)
                 .contentTransition(.opacity)
         }
         .font(.system(size: metrics.statusSize))
@@ -237,19 +261,22 @@ private struct AgentShelfButton: View {
     }
 
     private var statusInk: Color {
-        switch shown.state {
-        case .connected: SnoozyColors.connectedText
-        case .needsAttention: SnoozyColors.needsYouText
-        case .available, .selected, .notFound, .disconnected, .checking: SnoozyColors.secondaryText
+        switch (shown.state, variant) {
+        case (.connected, .welcome): SnoozyColors.connectedText
+        case (.disconnected, .settings): SnoozyColors.menuAccent
+        case (.needsAttention, _): SnoozyColors.needsYouText
+        default: SnoozyColors.secondaryText
         }
     }
 }
 
 private struct AgentShelfButtonStyle: ButtonStyle {
+    let ring: Color
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.75 : 1)
-            .modifier(SnoozyFocusRing(shape: RoundedRectangle(cornerRadius: 10, style: .continuous)))
+            .modifier(SnoozyFocusRing(shape: RoundedRectangle(cornerRadius: 10, style: .continuous), color: ring))
     }
 }
 

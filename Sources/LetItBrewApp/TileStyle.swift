@@ -39,10 +39,12 @@ struct TileCheckBadge: View {
 }
 
 struct TileButtonStyle: ButtonStyle {
+    var ring = SnoozyColors.accent
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.75 : 1)
-            .modifier(SnoozyFocusRing(shape: RoundedRectangle(cornerRadius: TileStyle.cornerRadius, style: .continuous)))
+            .modifier(SnoozyFocusRing(shape: RoundedRectangle(cornerRadius: TileStyle.cornerRadius, style: .continuous), color: ring))
     }
 }
 
@@ -73,7 +75,7 @@ private struct TileBackground: ViewModifier {
         switch (variant, isSelected) {
         case (.welcome, true): SnoozyColors.button
         case (.welcome, false): TileStyle.welcomeEdge
-        case (.settings, true): SnoozyColors.accent
+        case (.settings, true): SnoozyColors.menuAccent
         case (.settings, false): SnoozyColors.edge
         }
     }
