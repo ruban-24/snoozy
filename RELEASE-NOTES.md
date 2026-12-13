@@ -2,7 +2,6 @@
 
 Snoozy keeps a Mac awake while selected local coding agents work.
 It lets the Mac sleep when no tracked session is Working.
-Releases before 2.0.0 were named Let It Brew, and their notes below keep that name.
 
 v0.6.0 and later are open source under the [Apache License 2.0](LICENSE).
 Releases are distributed as a
@@ -120,6 +119,8 @@ Used Let It Brew, Snoozy's earlier name? Uninstall it from its Settings → Abou
 first, then install Snoozy. Settings don't carry over.
 
 ---
+
+Releases before 2.0.0 were named Let It Brew, and their notes below keep that name.
 
 ## 1.0.1 (build 46)
 
