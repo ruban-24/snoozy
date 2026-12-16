@@ -40,10 +40,11 @@ public enum CodexHooks {
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> Bool {
         guard let cwd, !cwd.isEmpty else { return false }
-        let memories = hooksURL(home: home, environment: environment)
-            .deletingLastPathComponent()
-            .appendingPathComponent("memories", isDirectory: true)
-        return URL(fileURLWithPath: cwd).standardizedFileURL.path == memories.standardizedFileURL.path
+        let directory = URL(fileURLWithPath: cwd).standardizedFileURL
+        guard directory.lastPathComponent == "memories" || directory.lastPathComponent == "memories_v2"
+        else { return false }
+        let base = hooksURL(home: home, environment: environment).deletingLastPathComponent()
+        return directory.deletingLastPathComponent().path == base.standardizedFileURL.path
     }
 
     public struct RelativeCLIPath: Error, Equatable {

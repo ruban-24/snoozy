@@ -25,6 +25,22 @@ private func record(
     ).map(\.id) == ["v1|6:claude|4:live|0:"])
 }
 
+@Test func recentSessionsIgnoreStoredCodexMemoryWork() {
+    let now = Date()
+    let base = CodexHooks.hooksURL().deletingLastPathComponent()
+    var legacy = record("v1|5:codex|3:old|0:", tool: "codex", ageSeconds: 1, now: now)
+    legacy.cwd = base.appendingPathComponent("memories").path
+    var current = record("v1|5:codex|3:new|0:", tool: "codex", ageSeconds: 2, now: now)
+    current.cwd = base.appendingPathComponent("memories_v2").path
+    var other = record("v1|6:claude|4:live|0:", ageSeconds: 3, now: now)
+    other.cwd = current.cwd
+    let project = record("v1|5:codex|4:live|0:", tool: "codex", ageSeconds: 4, now: now)
+
+    #expect(SessionStore.recent(
+        records: [legacy, current, other, project], now: now, ttl: 43_200
+    ) == [other, project])
+}
+
 @Test func recentUsesAStrictNonnegativeAgeWindow() {
     let now = Date(timeIntervalSince1970: 1_000)
     let ttl: TimeInterval = 60

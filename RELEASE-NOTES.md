@@ -10,6 +10,12 @@ signed DMG, with Apple notarization attached, from
 
 ---
 
+## 2.0.1
+
+Fixed a bug that could keep your Mac awake after Codex finished updating
+its memories. Snoozy now ignores both `memories` and `memories_v2` in the
+Codex home folder, including sessions that older versions recorded.
+
 ## 2.0.0
 
 Snoozy is a little robot pet that keeps your Mac awake while your coding agents

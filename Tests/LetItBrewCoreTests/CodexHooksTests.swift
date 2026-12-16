@@ -342,5 +342,10 @@ private func requireSoleOwnedEntry(
     ))
     #expect(!CodexHooks.isMemoryWork(cwd: "/Users/someone/.codex/memories/skills", home: home, environment: [:]))
     #expect(!CodexHooks.isMemoryWork(cwd: "/Users/someone/code/memories", home: home, environment: [:]))
+    #expect(CodexHooks.isMemoryWork(cwd: "/Users/someone/.codex/memories_v2/", home: home, environment: [:]))
+    #expect(CodexHooks.isMemoryWork(
+        cwd: "/elsewhere/cdx/memories_v2", home: home, environment: ["CODEX_HOME": "/elsewhere/cdx"]
+    ))
+    #expect(!CodexHooks.isMemoryWork(cwd: "/Users/someone/code/memories_v2", home: home, environment: [:]))
     #expect(!CodexHooks.isMemoryWork(cwd: nil, home: home, environment: [:]))
 }
