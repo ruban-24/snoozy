@@ -14,6 +14,15 @@ If a safety or power test fails, stop with physical access to the Mac, preserve
 the original `SleepDisabled` baseline, record the exact reproduction, and stop
 using the affected feature until it is understood.
 
+## v2.0.1 release scope
+
+Record version 2.0.1, build 48, the full commit and the artifact hashes.
+
+If Snoozy 2.0.0 lists a Codex memory session as Working, update to 2.0.1.
+Make sure that the menu and `snoozy status` omit that session and still show
+active project work. When all other work and manual holds end, make sure
+that `pmset -g assertions` shows no idle sleep hold from Snoozy.
+
 ## v2.0.0 release scope
 
 Record version 2.0.0, build 47, the full commit, and artifact hashes, and

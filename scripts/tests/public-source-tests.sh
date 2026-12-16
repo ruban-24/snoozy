@@ -57,25 +57,25 @@ for image_target in $image_targets; do
     fi
 done
 
-if ! grep -qE '^[[:space:]]+MARKETING_VERSION: 2\.0\.0$' project.yml; then
-    fail "project.yml MARKETING_VERSION is not 2.0.0"
+if ! grep -qE '^[[:space:]]+MARKETING_VERSION: 2\.0\.1$' project.yml; then
+    fail "project.yml MARKETING_VERSION is not 2.0.1"
 fi
 
-if ! grep -qE '^[[:space:]]+CURRENT_PROJECT_VERSION: 47$' project.yml; then
-    fail "project.yml CURRENT_PROJECT_VERSION is not 47"
+if ! grep -qE '^[[:space:]]+CURRENT_PROJECT_VERSION: 48$' project.yml; then
+    fail "project.yml CURRENT_PROJECT_VERSION is not 48"
 fi
 
-if ! grep -Fq 'print("snoozy 2.0.0")' Sources/letitbrew/main.swift; then
-    fail "snoozy --version source is not 2.0.0"
+if ! grep -Fq 'print("snoozy 2.0.1")' Sources/letitbrew/main.swift; then
+    fail "snoozy --version source is not 2.0.1"
 fi
 
-if ! grep -Fxq '## 2.0.0' RELEASE-NOTES.md; then
-    fail "release notes have no 2.0.0 section"
+if ! grep -Fxq '## 2.0.1' RELEASE-NOTES.md; then
+    fail "release notes have no 2.0.1 section"
 fi
 
-if ! grep -Fq '## v2.0.0 release scope' docs/ATTENDED-UAT.md \
-    || ! grep -Fq 'Record version 2.0.0, build 47' docs/ATTENDED-UAT.md; then
-    fail "attended UAT release scope is not 2.0.0 build 47"
+if ! grep -Fq '## v2.0.1 release scope' docs/ATTENDED-UAT.md \
+    || ! grep -Fq 'Record version 2.0.1, build 48' docs/ATTENDED-UAT.md; then
+    fail "attended UAT release scope is not 2.0.1 build 48"
 fi
 
 if ! awk '

@@ -23,6 +23,7 @@ public enum SessionStore {
                 guard let parsed = HookRecordID(encoded: record.id),
                       parsed.agent.rawValue == record.tool
                 else { return false }
+                if parsed.agent == .codex, CodexHooks.isMemoryWork(cwd: record.cwd) { return false }
                 let age = now.timeIntervalSince(record.updatedAt)
                 return age >= 0 && age < ttl
             }
